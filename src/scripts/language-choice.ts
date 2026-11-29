@@ -20,13 +20,23 @@ export function placeFromTimeZone(timeZone: string | null | undefined): Place {
   return HOME_ZONES.has(zone) ? "home" : "abroad";
 }
 
-const NAMED_CRAWLERS =
-  /googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|bingbot|duckduckbot|yandexbot|baiduspider|applebot|facebookexternalhit|facebot|slackbot|slack-imgproxy|twitterbot|linkedinbot|discordbot|telegrambot|whatsapp|pinterestbot|redditbot|skypeuripreview|embedly|ia_archiver/i;
+const NAMED_CRAWLERS = new RegExp(
+  [
+    "googlebot|google-inspectiontool|googleother|google-extended|adsbot-google|mediapartners-google|storebot-google",
+    "bingbot|duckduckbot|yandexbot|baiduspider|applebot|amazonbot|petalbot|seznambot|sogou|bytespider|ccbot",
+    "ahrefsbot|semrushbot|mj12bot|dotbot|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot",
+    "facebookexternalhit|facebot|meta-externalagent|slackbot|slack-imgproxy|twitterbot|linkedinbot|discordbot",
+    "telegrambot|whatsapp|pinterestbot|redditbot|skypeuripreview|embedly|ia_archiver",
+  ].join("|"),
+  "i",
+);
 // Whole words only: "bot" inside a word, as in the Cubot phones' model names, is not a crawler.
 const CRAWLER_WORDS = /\b(bot|crawler|spider)\b/i;
+// A name that ends in "Bot" with a capital B, as crawlers write theirs. CUBOT and Cubot don't.
+const NAME_ENDS_IN_BOT = /Bot\b/;
 
 export function isCrawler(userAgent: string): boolean {
-  return NAMED_CRAWLERS.test(userAgent) || CRAWLER_WORDS.test(userAgent);
+  return NAMED_CRAWLERS.test(userAgent) || CRAWLER_WORDS.test(userAgent) || NAME_ENDS_IN_BOT.test(userAgent);
 }
 
 export function asLang(value: string | null | undefined): Lang | null {

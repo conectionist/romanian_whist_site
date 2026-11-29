@@ -697,12 +697,15 @@ at the browser's language setting.
 the browser script calls and the unit tests exercise. In this order:
 
 1. **No twin:** a page with no page of the same content in the other language (the 404 pages) stays.
-2. **A crawler,** recognised by its user agent: stays. The test is a list of named crawlers
-   (Googlebot, bingbot, DuckDuckBot, YandexBot, Baiduspider, Applebot and the link-preview fetchers,
-   such as facebookexternalhit, Slackbot and Twitterbot), plus `bot`, `crawler` and `spider` as whole
-   words. It never matches the letters "bot" inside another word: phone models such as CUBOT appear
-   in WebView user agents. It doesn't match `HeadlessChrome`, so the browser tests exercise the
-   script.
+2. **A crawler,** recognised by its user agent: stays. The test has three parts: a list of named
+   crawlers, whatever their capitals (Googlebot, bingbot, DuckDuckBot, YandexBot, Baiduspider,
+   Applebot, Amazonbot, PetalBot, AhrefsBot, SemrushBot, GPTBot, OAI-SearchBot and the like, and the
+   link-preview fetchers, such as facebookexternalhit, Slackbot and Twitterbot); `bot`, `crawler`
+   and `spider` as whole words; and any word that ends in `Bot` with a capital B and the rest
+   small, as crawlers write their names, so one that is not on the list is still caught. It never
+   matches the letters "bot" inside another word otherwise: phone models such as CUBOT and Cubot
+   appear in WebView user agents. It doesn't match `HeadlessChrome`, so the browser tests exercise
+   the script.
 3. **Not the first page of the visit** (below): stays. The visitor is moving through the site, and
    clicking a language link is such a move.
 4. **The language to show** is the visitor's pick when there is one (`localStorage`,

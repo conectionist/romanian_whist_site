@@ -37,7 +37,34 @@ describe("placeFromTimeZone", () => {
   });
 });
 
+const CAMEL_CASE_BOTS = [
+  "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+  "Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot) Chrome/119.0.6045.214 Safari/537.36",
+  "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)",
+  "Mozilla/5.0 (compatible; SomeNewBot/1.0)",
+  "UnlistedBot",
+];
+const CUBOT_BROWSERS = [
+  CUBOT_WEBVIEW,
+  "Mozilla/5.0 (Linux; Android 12; Cubot P60) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+  "Mozilla/5.0 (Linux; Android 11; CUBOT_X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+  "Mozilla/5.0 (Linux; Android 13; KINGKONG 9 Build/CUBOT) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+];
+
 describe("isCrawler", () => {
+  it.each(CAMEL_CASE_BOTS)("%s is a crawler", (userAgent) => {
+    expect(isCrawler(userAgent)).toBe(true);
+    expect(chooseLanguage(visit({ userAgent }))).toBeNull();
+  });
+
+  it.each(CUBOT_BROWSERS)("%s is a phone, not a crawler", (userAgent) => {
+    expect(isCrawler(userAgent)).toBe(false);
+    expect(chooseLanguage(visit({ userAgent }))).toBe("/en/");
+  });
+
   it.each([GOOGLEBOT, BINGBOT, FACEBOOK, SOME_BOT, "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "Twitterbot/1.0", "my crawler", "a spider/2"])(
     "%s is a crawler",
     (userAgent) => {
