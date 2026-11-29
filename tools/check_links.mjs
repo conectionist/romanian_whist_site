@@ -218,8 +218,10 @@ export function checkSite(dir, base) {
 
 function main() {
   const { values } = parseArgs({ options: { pages: { type: "boolean" }, dir: { type: "string" }, base: { type: "string" } } });
-  const dir = join(root, values.dir ?? (values.pages ? "build/pages-dist" : "dist"));
-  const base = values.base ?? (values.pages ? "/romanian_whist_site/" : "/");
+  // Without arguments it checks what the build beside it made: the same folder and base path.
+  const dir = join(root, values.dir ?? (values.pages ? "build/pages-dist" : process.env.OUT_DIR || "dist"));
+  const given = values.base ?? (values.pages ? "/romanian_whist_site/" : process.env.BASE_PATH || "/");
+  const base = given.endsWith("/") ? given : `${given}/`;
   if (!existsSync(dir)) {
     console.error(`There is no ${dir}: build the site first.`);
     process.exit(1);

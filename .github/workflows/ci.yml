@@ -1,0 +1,239 @@
+name: CI
+
+# A pull request is built by its pull_request run, so push builds only the two long-lived branches
+# and the version tags.
+on:
+  push:
+    branches: [master, site/v1]
+    tags: ['v*.*.*']
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the image to ghcr.io, tagged sha-<commit> and with the branch's name
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/conectionist/romanian_whist_site
+  # A pull request's run is of a merge commit that is nowhere in the repository; the site's source is its head.
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+# A new push to a PR cancels that PR's older run. A running run on master is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Name the commit the footer shows
+        run: echo "SITE_COMMIT=${HEAD_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Install
+        run: |
+          npm ci
+          npm audit --omit=dev
+
+      - name: Check the types
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build the site, and check its links and inline code
+        run: npm run build
+
+      - name: Every route from the dev server
+        run: |
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/dev.log" 2>&1 &
+          dev=$!
+          node tools/smoke.mjs --url http://127.0.0.1:4321 --dev --timeout 60 || { cat "$RUNNER_TEMP/dev.log"; exit 1; }
+          # The browser tests' preview takes the same port next.
+          kill "$dev"
+          wait "$dev" || true
+
+      # The site is built already; the browser tests also need the build for GitHub Pages.
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run build:pages
+          npx playwright test
+
+      - name: The browser tests' report
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+      - name: The built site
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: A tag must be the version in package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' package.json)
+          test -n "$version"
+          test "$TAG" = "v$version"
+
+      - name: Check the compose files
+        run: |
+          docker compose config -q
+          docker compose --profile dev config -q
+          SITE_ADDRESS=:80 SITE_TAG=ci docker compose -f deploy/docker-compose.yml config -q
+
+      - uses: docker/setup-buildx-action@v4
+
+      # latest and the version tags come from a push only: a manual run on master or on a tag would
+      # otherwise move them.
+      - name: Name the image's tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'push' }}
+            type=ref,event=branch,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=Romanian Whist website
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+
+      # Built with a local address, to test it; the name is the one compose.yaml gives its image.
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: romanian_whist_site:local
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            SITE_URL=http://127.0.0.1:8000
+            SITE_COMMIT=${{ env.HEAD_SHA }}
+          cache-from: type=gha,scope=site
+          cache-to: type=gha,scope=site,mode=max
+
+      - name: The image refuses to build without a SITE_URL
+        run: |
+          if docker build --quiet --target build . > /dev/null 2>&1; then
+            echo "The image built with no SITE_URL."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: The image as compose runs it
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 60 site
+          node tools/smoke.mjs --url http://127.0.0.1:8000
+
+      - name: The browser tests against the container
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts
+
+      # The sum of the layers: the size docker image inspect gives depends on the runner's image store.
+      - name: Check the image's size against its budget
+        run: |
+          bytes=$(docker history --human=false --format '{{.Size}}' romanian_whist_site:local | awk '{ sum += $1 } END { print sum }')
+          echo "The image is $((bytes / 1000000)) MB, of a budget of 80 MB." | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$bytes" -le 80000000
+
+      - name: The logs
+        if: ${{ !success() }}
+        run: docker compose logs || true
+
+      - name: The browser tests' report
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-docker
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  # Only master, a version tag, or a manual run that asks for it, and never a pull request. The
+  # pages name themselves by the address they are built with, so without the SITE_URL variable
+  # there is nothing to publish.
+  publish:
+    name: Publish the image
+    needs: [build, docker]
+    if: >-
+      vars.SITE_URL != '' &&
+      ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')))
+      || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ needs.docker.outputs.tags }}
+          labels: ${{ needs.docker.outputs.labels }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            SITE_COMMIT=${{ env.HEAD_SHA }}
+          cache-from: type=gha,scope=site

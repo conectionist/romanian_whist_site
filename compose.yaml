@@ -5,6 +5,7 @@
 #   SITE_COMMIT=$(git rev-parse --short HEAD) docker compose build site
 services:
   site:
+    image: romanian_whist_site:local
     build:
       context: .
       args:
