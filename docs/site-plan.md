@@ -131,6 +131,7 @@ components and data files.
 | M14 | The footer's links and the links inside sentences are about 22 px tall | Every target is at least 44 px high: the footer's links get padding, and a link in a sentence gets padding with an equal negative margin, so the text stays where the mock-up has it | Touch and pointer accuracy ([§10.1](#101-accessible-as-built)) |
 | M15 | `--ink-faint` is `#a9b5a6` | `#b1bdae` | The felt behind text is lighter than `--felt`, and `#a9b5a6` is 4.35:1 on it, under 4.5:1 ([§5.1](#51-colours)) |
 | M16 | The canvas opens in Romanian; the language is a setting the visitor changes | On the first page of a visit, a visitor from outside Romania and Moldova who lands on a Romanian page is sent to its English twin, and one from Romania or Moldova who lands on an English page to its Romanian twin; a language picked in the menu always wins | The owner's wish: the game is mostly played by Romanians, and the rest should read English ([§7.3](#73-picking-the-language-by-location), D5) |
+| M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -302,7 +303,7 @@ custom properties, and components use the properties, never the raw values.
 | `--gold-text` | `#f0cd7a` | Links, the outline buttons' text, badges |
 | `--gold-hover` | `#ffe3a3` | Links on hover |
 | `--gold-pale` | `#f8e1a0` | Top of the gold headings' gradient, the active OS tab |
-| `--gold-deep` | `#b98a33` | Foot of the gold headings' gradient |
+| `--gold-deep` | `#d6ab52` | Foot of the gold headings' gradient. The mock-up's `#b98a33` is too dark on the felt behind the titles (M17) |
 | `--gold-warm` | `#c8963b` | Foot of the "How to play" heading's gradient, which has two stops, not three |
 | `--button-top`, `--button-bottom` | `#f6da8f`, `#d4a347` | The gold button's gradient |
 | `--button-ink` | `#1d1a0e` | Text on the gold button and the active filter |
@@ -363,15 +364,24 @@ as failures and sample the rendered pixels behind text where axe can't
 ([§13.2](#132-in-the-browser-playwright)). Phase 1 measures the pixels behind each text token on
 the real page, and **proposes** a lighter value to the owner for any token that fails. Nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
-in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 is the one decided so far.
+in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 and M17 are the ones decided
+so far. **Three text tokens are still open:** on a phone, where the glow sits behind more of the
+text, `--ink-faint`, `--ink-soft` and `--ink-muted` measure under 4.5:1 where the mock-up puts them
+straight on the felt. Phase 2 measures them on Home's real text and brings the owner a proposal
+([Phase 2](#phase-2-home--m)).
 
-**A known problem: the gold page titles fail 3:1 on the lighter felt.** The gold headings' gradient
-ends in `--gold-deep` `#b98a33`, which is **2.3:1** on `rgb(34, 100, 64)`, and Home's `--gold-warm`
-`#c8963b` is **2.7:1**; large text needs 3:1. In `en-downloads.jpg` the lower part of "Play your
-way." measures about 2.6 to 3.1:1. The mock-up has this problem, and the site doesn't hide it. In
-phase 1 the owner is shown the measured ratios and a **proposed lighter foot stop** for the gradient,
-beside the mock-up's picture; if accepted, it is a new M-row. Until then the gold-heading check of
-[§13.2](#132-in-the-browser-playwright) reports these headings.
+**The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
+2026-11-29). The mock-up's gradient ends in `#b98a33`. Phase 1 measured the felt behind each title
+on the real pages, at the mock-up's heights: its lightest pixel is `rgb(36, 103, 66)`, behind the
+titles of Downloads, Screenshots and About, and on a phone behind Home's too. On it the top stop,
+`--gold-pale`, is 5.3:1 and the middle, `--gold`, 3.6:1, but `#b98a33` is **2.2:1** (2.4:1 on the
+median pixel), where large text needs 3:1. The site's `--gold-deep` is `#d6ab52`, the darkest gold
+on the line from the foot to the middle stop that clears 3.1:1 there, with a hair of margin:
+**3.17:1** on the lightest pixel and 3.5:1 on the median. The gradient keeps its three stops; its
+foot is a mid gold where the mock-up's is bronze. The gold-heading check of
+[§13.2](#132-in-the-browser-playwright) holds every gold title to 3:1, with no exception.
+`--gold-warm` `#c8963b`, the foot of Home's "How to play" heading, sits lower on the page, on darker
+felt, and is measured in phase 2.
 
 ### 5.2 Type
 
@@ -879,8 +889,10 @@ asked for less motion and the clip is on screen (an `IntersectionObserver`), and
 
 - **Fonts:** the three `@fontsource` packages, only the weights of [§5.2](#52-type), Latin and Latin
   Extended. The two used above the fold (Playfair Display 700, Alegreya Sans 400) are preloaded:
-  their Latin files on every page, and their Latin Extended files too on the Romanian pages, where
-  ă, ș and ț are. That is two files on an English page and four on a Romanian one.
+  their Latin files on every page; Alegreya Sans's Latin Extended file too on the Romanian pages,
+  whose header has ă; and Playfair Display's where the page's title has a letter outside the Latin
+  file, such as ă, ș or ț. That is two files on an English page and three or four on a Romanian
+  one.
   `font-display: swap`. Each font's OFL notice ships with it.
 - **Icons:** the mock-up's inline stroke SVGs, in `Icon.astro`, `currentColor`. **The Android robot**
   is drawn inline too, as a filled shape (the paths are in `canvas/Downloads.dc.html`): `--android`
@@ -975,7 +987,7 @@ play by themselves.
   block it ([§12](#12-security-and-privacy)).
 - **Speed:** static HTML; JavaScript only for the small scripts of [§4](#4-code-layout), a few
   kilobytes in all; responsive images, lazy below the fold, with their sizes set so nothing jumps;
-  two preloaded fonts (two files on an English page, four on a Romanian one:
+  two preloaded fonts (two files on an English page, three or four on a Romanian one:
   [§9.4](#94-fonts-icons-and-images-made-for-the-site)). **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
   each page's HTML, CSS and JavaScript together under 100 KB compressed, and the images a page
   loads before any scroll under 400 KB at 1440 px.
@@ -1471,9 +1483,25 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 
 ### Phase 2: Home — M
 
-- **Work:** [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
-  language, How to play, the platforms band; the page's phone layout; its text in both languages;
-  its e2e and axe tests.
+- **Work:**
+  - **first, the three text tokens that fail on a phone.** Phase 1 measured each text colour on the
+    site's felt wherever the mock-up puts text of that colour straight on the felt
+    ([§5.1](#51-colours)). At 1440 px all pass but one place (`--ink-faint` at 4.48:1 on the
+    Romanian Home). On a 390 px phone the glow sits behind more of the text, and three fail 4.5:1:
+
+    | Token | Value | Lowest contrast | Where | A value that would reach 4.6:1 there |
+    |---|---|---|---|---|
+    | `--ink-faint` | `#b1bdae` | 3.67:1 | Home, "Android (soon)" in the row of clients | `#cad2c8` |
+    | `--ink-soft` | `#c3cdbd` | 4.19:1 | Home's paragraph in the hero; About's paragraphs on the game | `#ced6c9` |
+    | `--ink-muted` | `#b9c4b3` | 4.37:1 | Home's lines under the four features | `#bfc9b9` |
+
+    The value that would fix `--ink-faint` is lighter than the other two are today, so the three
+    are decided together. Phase 2 measures them again on Home's real text on a phone and proposes
+    to the owner, with pictures, either lighter values for the three or a softer glow on phones.
+    No token changes before the owner decides;
+  - [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
+    language, How to play, the platforms band; the page's phone layout; its text in both languages;
+    its e2e and axe tests.
 - **Done when:** `compare-en-home`, `compare-ro-home` and their `-phone` are linked; no difference
   remains that the owner hasn't accepted; the owner approves.
 
@@ -1590,7 +1618,7 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 | The image's build has no network, or no token | The fallback, and the build says so; the token is a BuildKit secret, so it is never in a layer |
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
-| The gold page titles fail 3:1 on the lighter felt, in the mock-up too | Measured in phase 1; a lighter foot stop for the gradient is proposed to the owner, and is an M-row once accepted; the check of §13.2 reports them until then ([§5.1](#51-colours)) |
+| The gold page titles fail 3:1 on the lighter felt, in the mock-up | Measured in phase 1, and the owner accepted a lighter foot stop for the gradient, `#d6ab52` (M17); the check of §13.2 holds every gold title to 3:1 on the felt as rendered ([§5.1](#51-colours)). Home's `--gold-warm` heading is measured in phase 2 |
 | GitHub turns off a scheduled workflow after 60 days with no activity in the repository, so new releases would stop reaching the site | The deploy workflow's summary names the releases it found; the release trigger of §8 removes the need; until then, a push or a manual run re-enables it, and phase 7's outcome says so |
 | GitHub Pages' limits: no headers, a base path, a `robots.txt` that crawlers ignore | The `<meta>` CSP; `localizedPath` for every link, so the base path is one setting; the sitemap submitted by hand ([§11](#11-search-engines-sharing-and-speed)); all go with the VPS |
 | A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address replaces the time zone on the VPS ([§7.3](#73-picking-the-language-by-location)) |

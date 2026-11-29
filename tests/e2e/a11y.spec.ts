@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { groundOf, measure, textFacts, type ContrastResult } from "./support/contrast";
-import { KNOWN_GOLD_FAILURES } from "./support/gold";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "./support/mockup";
 import { everyPage, keepLanguage } from "./support/site";
 
@@ -28,30 +27,32 @@ const summary = (result: ContrastResult) =>
 /**
  * axe can't tell the contrast of text over a picture, and the felt is one: it lists such text as
  * incomplete. Each is measured here against the pixels behind it, and anything else left
- * incomplete fails.
+ * incomplete fails. The gold titles are measured whether axe lists them or not, since their
+ * letters have no colour for axe to read. Returns what was measured.
  */
-async function expectAccessible(page: Page, pageId: string, results: AxeResults): Promise<void> {
+async function expectAccessible(page: Page, results: AxeResults, within = "body"): Promise<ContrastResult[]> {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
 
   const unsettled = results.incomplete.filter((result) => result.id !== "color-contrast");
   expect(unsettled.map((result) => `${result.id}: ${result.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
 
-  const selectors = results.incomplete.flatMap((result) => result.nodes.map((node) => String(node.target[0])));
+  const gold = await page.locator(within).evaluate((scope) => {
+    const clipped = [...scope.querySelectorAll<HTMLElement>("*")].filter((element) => getComputedStyle(element).backgroundClip === "text");
+    clipped.forEach((element, index) => element.setAttribute("data-gold-check", String(index)));
+    return clipped.map((element, index) => `${element.tagName.toLowerCase()}[data-gold-check="${index}"]`);
+  });
+  const selectors = [...results.incomplete.flatMap((result) => result.nodes.map((node) => String(node.target[0]))), ...gold];
   if (selectors.length === 0) {
-    return;
+    return [];
   }
   const facts = [];
   for (const selector of selectors) {
     facts.push(await textFacts(page, selector));
   }
   const ground = await groundOf(page);
-  const failures = facts.flatMap((fact) => measure(fact, ground)).filter((result) => !result.passes);
-
-  const isKnown = (result: ContrastResult) => result.kind === "gold" && KNOWN_GOLD_FAILURES.some((known) => known.page === pageId && known.color === result.color);
-  for (const result of failures.filter(isKnown)) {
-    console.log(`known gold title failure, ${pageId}: ${summary(result)}`);
-  }
-  expect(failures.filter((result) => !isKnown(result)).map(summary)).toEqual([]);
+  const measured = facts.flatMap((fact) => measure(fact, ground));
+  expect(measured.filter((result) => !result.passes).map(summary)).toEqual([]);
+  return measured;
 }
 
 for (const { name, viewport } of sizes) {
@@ -64,7 +65,9 @@ for (const { name, viewport } of sizes) {
       const results = await new AxeBuilder({ page }).analyze();
       // Every text of these pages is over the felt, so a run that measures none has gone wrong.
       expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
-      await expectAccessible(page, id, results);
+      const measured = await expectAccessible(page, results);
+      const title = measured.filter((result) => result.kind === "gold" && result.selector.startsWith("h1["));
+      expect(title.length, "each colour of the title's gradient is measured").toBeGreaterThanOrEqual(3);
       await page.context().close();
     });
   }
@@ -76,7 +79,7 @@ for (const url of ["/", "/en/downloads/"]) {
     const page = await open(browser, WIDE, url);
     await page.locator(".lang-button:not([hidden])").click();
     await expect(page.locator("#lang-list")).toBeVisible();
-    await expectAccessible(page, "menu", await new AxeBuilder({ page }).include(".site-header").analyze());
+    await expectAccessible(page, await new AxeBuilder({ page }).include(".site-header").analyze(), ".site-header");
     await page.context().close();
   });
 
@@ -84,7 +87,7 @@ for (const url of ["/", "/en/downloads/"]) {
     const page = await open(browser, PHONE, url);
     await page.locator(".lang-button:not([hidden])").click();
     await expect(page.locator("#lang-list")).toBeVisible();
-    await expectAccessible(page, "menu", await new AxeBuilder({ page }).include(".site-header").analyze());
+    await expectAccessible(page, await new AxeBuilder({ page }).include(".site-header").analyze(), ".site-header");
     await page.context().close();
   });
 
@@ -92,7 +95,7 @@ for (const url of ["/", "/en/downloads/"]) {
     const page = await open(browser, PHONE, url);
     await page.locator(".menu-button:not([hidden])").click();
     await expect(page.locator("#site-menu")).toBeVisible();
-    await expectAccessible(page, "menu", await new AxeBuilder({ page }).include(".site-header").analyze());
+    await expectAccessible(page, await new AxeBuilder({ page }).include(".site-header").analyze(), ".site-header");
     await page.context().close();
   });
 }

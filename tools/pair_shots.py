@@ -13,7 +13,7 @@ it writes into the same folder
 
 and for each gold title, from the measurements in gold-titles.json,
 
-    compare-title-<name>.png    the title as it is, with the proposed foot colour, and the mock-up's
+    compare-title-<name>.png    the title beside the mock-up's, with its lowest contrast on the felt
 
 A picture the mock-up has none of, such as a 404 page, stands alone and is left as it is.
 
@@ -129,16 +129,12 @@ def main():
     titles = json.loads(titles_path.read_text()) if titles_path.is_file() else []
     for title in titles:
         name = title['name']
-        current = shots / f'title-{name}-current.png'
-        proposed = shots / f'title-{name}-proposed.png'
-        if not current.is_file() or not proposed.is_file():
+        picture = shots / f'title-{name}.png'
+        if not picture.is_file():
             continue
-        foot = title['stops'][-1]
-        pictures = [
-            (Image.open(current).convert('RGB'), f'site, foot {foot["color"]}: {foot["onLightest"]:.2f}:1'),
-            (Image.open(proposed).convert('RGB'),
-             f'site, foot {title["proposed"]["color"]}: {title["proposed"]["onLightest"]:.2f}:1'),
-        ]
+        lowest = min(title['stops'], key=lambda stop: stop['onLightest'])
+        pictures = [(Image.open(picture).convert('RGB'),
+                     f'site, lowest {lowest["color"]}: {lowest["onLightest"]:.2f}:1')]
         mockup_path = args.mockup / f'{name}.jpg'
         if mockup_path.is_file():
             clip, scale = title['clip'], title['scale']
