@@ -190,7 +190,8 @@ jobs:
           export UID GID="$(id -g)"
           docker compose --profile dev up -d dev
           node tools/smoke.mjs --url http://127.0.0.1:4321 --dev --timeout 300 || { docker compose --profile dev logs; exit 1; }
-          docker compose --profile dev down
+          # Only what this step started: down would take the site's container with it.
+          docker compose --profile dev rm --stop --force dev dev-modules
           owned=$(find . -user root | head)
           if [ -n "$owned" ]; then
             echo "The dev container left these owned by root:"
