@@ -5,7 +5,6 @@ export type Lang = "ro" | "en";
 export type { Dictionary };
 
 export const languages: readonly Lang[] = ["ro", "en"];
-export const defaultLang: Lang = "ro";
 
 const dictionaries: Record<Lang, Dictionary> = { ro, en };
 
