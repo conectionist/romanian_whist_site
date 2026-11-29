@@ -20,9 +20,11 @@
 
 	# An error that file_server gives skips the headers above, so they are set again for errors.
 	# A missing address gets the 404 page of its language, with the status the error has.
+	# Nor does it pass through encode, so the 404 pages are compressed here.
 	handle_errors 404 {
 		import site_headers
 		root * /srv
+		encode zstd gzip
 		@english path /en /en/*
 		handle @english {
 			rewrite * /en/404/index.html

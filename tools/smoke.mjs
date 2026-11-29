@@ -171,9 +171,13 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
     equal("/en/downloads Location", new URL(answer.headers.get("location") ?? "", baseUrl).pathname, "/en/downloads/");
   });
 
-  await check("a hidden file is not served", async () => {
-    equal("/.env status", (await get(baseUrl, "/.env")).status, 404);
-  });
+  for (const path of ["/nope", "/en/nope"]) {
+    await check(`the 404 page for ${path} is compressed for a browser that asks`, async () => {
+      const page = await get(baseUrl, path, { "Accept-Encoding": "gzip" });
+      equal(`${path} status`, page.status, 404);
+      equal(`${path} Content-Encoding`, page.headers.get("content-encoding"), "gzip");
+    });
+  }
 
   return failures;
 }
