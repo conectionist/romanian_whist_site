@@ -200,6 +200,8 @@ const items = [
   .menu-panel a {
     display: flex;
     align-items: center;
+    /* The design's rows are 52 px and the rule under each is one more. */
+    box-sizing: content-box;
     min-height: 52px;
     padding: 0 6px;
     border-bottom: 1px solid color-mix(in srgb, var(--gold) 15%, transparent);
