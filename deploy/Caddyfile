@@ -1,0 +1,57 @@
+(site_headers) {
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+# The built pages.
+#   SITE_ADDRESS  a domain name gets HTTPS by itself; :80 serves plain HTTP
+{$SITE_ADDRESS::80} {
+	root * /srv
+	encode zstd gzip
+	file_server {
+		hide .*
+	}
+
+	import site_headers
+
+	# An error that file_server gives skips the headers above, so they are set again for errors.
+	# A missing address gets the 404 page of its language, with the status the error has.
+	handle_errors 404 {
+		import site_headers
+		root * /srv
+		@english path /en /en/*
+		handle @english {
+			rewrite * /en/404/index.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+	handle_errors {
+		import site_headers
+		respond "{err.status_code} {err.status_text}"
+	}
+
+	# The caching headers go on successful answers only, so that an error is never cached for long.
+	@hashed path /_astro/*
+	header @hashed {
+		Cache-Control "public, max-age=31536000, immutable"
+		match status 2xx 304
+	}
+	@page path */ *.html
+	header @page {
+		Cache-Control no-cache
+		match status 2xx 304
+	}
+	@other not path /_astro/* */ *.html
+	header @other {
+		Cache-Control "public, max-age=3600"
+		match status 2xx 304
+	}
+}

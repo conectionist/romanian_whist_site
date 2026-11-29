@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+// Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
+// Against the image: every page, each language's 404 page, the headers and the caching.
+// --dev is the short form for a dev server: every route and the language script.
+
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+// The site's content-security-policy. Every place that sends it carries this exact string.
+export const SITE_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+const ROUTES = ["/", "/downloads/", "/screenshots/", "/about/"];
+const PAGES = [...ROUTES.map((path) => ({ path, lang: "ro" })), ...ROUTES.map((path) => ({ path: `/en${path}`, lang: "en" }))];
+const KEPT = /public|immutable|max-age=[1-9]|s-maxage=[1-9]/;
+
+async function get(baseUrl, path, headers = {}) {
+  const response = await fetch(new URL(path, baseUrl), { headers, redirect: "manual", signal: AbortSignal.timeout(10000) });
+  return { status: response.status, headers: response.headers, text: await response.text() };
+}
+
+async function waitFor(baseUrl, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await get(baseUrl, "/");
+      return;
+    } catch (error) {
+      if (Date.now() > until) {
+        throw new Error(`${baseUrl} did not answer within ${timeoutMs / 1000} s: ${error.message}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+
+const langOf = (html) => /<html[^>]*\slang="([^"]*)"/.exec(html)?.[1];
+const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => !/type="module"/.test(attributes));
+
+// Runs every check, so that one run shows all that is wrong. A check throws to fail.
+export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log = console.log } = {}) {
+  let failures = 0;
+  const check = async (name, run) => {
+    try {
+      const note = await run();
+      log(`ok   ${name}${note ? ` (${note})` : ""}`);
+    } catch (error) {
+      failures += 1;
+      log(`FAIL ${name}: ${error.message}`);
+    }
+  };
+  const equal = (what, got, want) => {
+    if (got !== want) {
+      throw new Error(`${what} is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+    }
+  };
+  const securityHeaders = (path, headers) => {
+    equal(`${path} Content-Security-Policy`, headers.get("content-security-policy"), SITE_CSP);
+    equal(`${path} X-Content-Type-Options`, headers.get("x-content-type-options"), "nosniff");
+    equal(`${path} Referrer-Policy`, headers.get("referrer-policy"), "no-referrer");
+    equal(`${path} Server`, headers.get("server"), null);
+  };
+
+  await waitFor(baseUrl, timeoutMs);
+
+  let home = "";
+  for (const { path, lang } of PAGES) {
+    await check(`GET ${path} is the ${lang} page`, async () => {
+      const page = await get(baseUrl, path);
+      equal(`${path} status`, page.status, 200);
+      equal(`${path} type`, (page.headers.get("content-type") ?? "").split(";")[0], "text/html");
+      equal(`${path} <html lang>`, langOf(page.text), lang);
+      if (!dev) {
+        securityHeaders(path, page.headers);
+        equal(`${path} Cache-Control`, page.headers.get("cache-control"), "no-cache");
+      }
+      if (path === "/") {
+        home = page.text;
+      }
+    });
+  }
+
+  await check("the language script is a classic script", async () => {
+    const attributes = classicScript(home);
+    const src = /src="([^"]*)"/.exec(attributes ?? "")?.[1];
+    if (!src) {
+      throw new Error("the home page names no classic script");
+    }
+    const script = await get(baseUrl, src);
+    equal(`${src} status`, script.status, 200);
+    if (!/javascript/.test(script.headers.get("content-type") ?? "")) {
+      throw new Error(`${src} is ${script.headers.get("content-type")}`);
+    }
+    if (!script.text.startsWith("(function(){") || /(^|[;{}\s])(import|export)[\s{*("']/.test(script.text)) {
+      throw new Error(`${src} is not one self-contained function`);
+    }
+    if (!dev) {
+      equal(`${src} Cache-Control`, script.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    }
+    return src;
+  });
+
+  if (dev) {
+    return failures;
+  }
+
+  for (const [path, lang, title] of [
+    ["/nope", "ro", "Cartea asta nu e în pachet."],
+    ["/nope/deeper/", "ro", "Cartea asta nu e în pachet."],
+    ["/en/nope", "en", "This card isn&#39;t in the deck."],
+    ["/en/nope/deeper/", "en", "This card isn&#39;t in the deck."],
+  ]) {
+    await check(`GET ${path} is the ${lang} 404 page`, async () => {
+      const page = await get(baseUrl, path);
+      equal(`${path} status`, page.status, 404);
+      equal(`${path} <html lang>`, langOf(page.text), lang);
+      if (!page.text.includes(title) && !page.text.includes(title.replace("&#39;", "'"))) {
+        throw new Error(`${path} does not say ${JSON.stringify(title)}`);
+      }
+      if (!/<meta name="robots" content="[^"]*noindex/.test(page.text)) {
+        throw new Error(`${path} is not noindex`);
+      }
+      securityHeaders(path, page.headers);
+      const cache = page.headers.get("cache-control") ?? "";
+      if (KEPT.test(cache)) {
+        throw new Error(`${path} would be kept by a cache: ${cache}`);
+      }
+    });
+  }
+
+  await check("the hashed files are kept for a year", async () => {
+    const files = [...new Set([...home.matchAll(/(?:href|src)="(\/_astro\/[^"]+)"/g)].map(([, file]) => file))];
+    if (files.length < 4) {
+      throw new Error(`the home page names only ${files.length} files under /_astro/`);
+    }
+    for (const file of files) {
+      const answer = await get(baseUrl, file);
+      equal(`${file} status`, answer.status, 200);
+      equal(`${file} Cache-Control`, answer.headers.get("cache-control"), "public, max-age=31536000, immutable");
+      securityHeaders(file, answer.headers);
+    }
+    return `${files.length} files`;
+  });
+
+  await check("the other files are kept for an hour", async () => {
+    for (const [file, type] of [
+      ["/favicon.ico", /icon/],
+      ["/favicon.svg", /svg/],
+      ["/sitemap-index.xml", /xml/],
+      ["/licenses/playfair-display-OFL.txt", /text\/plain/],
+    ]) {
+      const answer = await get(baseUrl, file);
+      equal(`${file} status`, answer.status, 200);
+      if (!type.test(answer.headers.get("content-type") ?? "")) {
+        throw new Error(`${file} is ${answer.headers.get("content-type")}`);
+      }
+      equal(`${file} Cache-Control`, answer.headers.get("cache-control"), "public, max-age=3600");
+    }
+  });
+
+  await check("a page is compressed for a browser that asks", async () => {
+    const page = await get(baseUrl, "/", { "Accept-Encoding": "gzip" });
+    equal("/ Content-Encoding", page.headers.get("content-encoding"), "gzip");
+  });
+
+  await check("an address without its last slash is sent to the one with it", async () => {
+    const answer = await get(baseUrl, "/en/downloads");
+    if (answer.status < 300 || answer.status > 399) {
+      throw new Error(`/en/downloads answered ${answer.status}`);
+    }
+    equal("/en/downloads Location", new URL(answer.headers.get("location") ?? "", baseUrl).pathname, "/en/downloads/");
+  });
+
+  await check("a hidden file is not served", async () => {
+    equal("/.env status", (await get(baseUrl, "/.env")).status, 404);
+  });
+
+  return failures;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({ options: { url: { type: "string" }, dev: { type: "boolean" }, timeout: { type: "string", default: "30" } } });
+  if (!values.url) {
+    console.error("Usage: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev] [--timeout seconds]");
+    process.exit(2);
+  }
+  const failures = await checkSite(values.url, { dev: values.dev, timeoutMs: Number(values.timeout) * 1000 });
+  console.log(failures === 0 ? "All checks passed." : `${failures} checks failed.`);
+  process.exit(failures === 0 ? 0 : 1);
+}

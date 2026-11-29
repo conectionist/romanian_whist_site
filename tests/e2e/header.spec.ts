@@ -101,7 +101,7 @@ test.describe("at 390 px", () => {
   test("the links fold behind the Menu button", async ({ page }) => {
     await page.goto("/en/screenshots/");
     await expect(page.locator(".nav-links")).toBeHidden();
-    const button = page.getByRole("button", { name: "Menu" });
+    const button = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Menu" });
     const panel = page.locator("#site-menu");
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(button).toHaveAttribute("aria-controls", "site-menu");

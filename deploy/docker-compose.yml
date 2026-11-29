@@ -1,0 +1,27 @@
+# The Romanian Whist website from its published image, with automatic HTTPS.
+# Put this file beside a .env made from .env.example, then: docker compose pull && docker compose up -d
+name: whist-site
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  site:
+    image: ghcr.io/conectionist/romanian_whist_site:${SITE_TAG:?set SITE_TAG in .env to a version, such as 1.0.0}
+    restart: unless-stopped
+    # Caddy writes only to its two volumes and /tmp, and needs only the right to bind ports 80 and 443.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, such as whist.example.org, or :80 for plain HTTP}
+    volumes: [caddy_data:/data, caddy_config:/config]
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
