@@ -44,7 +44,8 @@ Nothing but Docker is needed. Build one image at a time.
   export `UID`, so a user other than 1000 runs `export UID GID=$(id -g)` first, or puts both in a
   `.env` file beside `compose.yaml`. The packages live in a Docker volume, `node_modules`, not in
   the checkout: a one-shot service, `dev-modules`, gives that volume to your user before the dev
-  server starts, since Docker makes a new volume root's. npm's cache and the user's home are in
+  server starts, since Docker makes a new volume root's. It also makes the empty `node_modules`
+  folder the volume is mounted on, as yours: Docker would make a missing one as root. npm's cache and the user's home are in
   the container's `/tmp`. The container may use two processors at most.
 - **Any other image build** needs its address: `docker build --build-arg
   SITE_URL=https://the.site.address .` fails without one, because the canonical links, the

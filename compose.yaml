@@ -20,13 +20,16 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
-  # Runs once before dev: a new volume belongs to root, and the dev server runs as you.
+  # Runs once before dev, which runs as you. A new volume belongs to root, and so would the folder
+  # the volume is mounted on, which Docker makes in the checkout when it is missing.
   dev-modules:
     profiles: [dev]
     image: node:26.13.1-trixie-slim
     user: root
-    command: chown ${UID:-1000}:${GID:-1000} /src/node_modules
-    volumes: [node_modules:/src/node_modules]
+    command: sh -c "mkdir -p /checkout/node_modules && chown ${UID:-1000}:${GID:-1000} /checkout/node_modules /modules"
+    volumes:
+      - .:/checkout
+      - node_modules:/modules
 
   dev:
     profiles: [dev]

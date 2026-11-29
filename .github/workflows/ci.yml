@@ -183,6 +183,21 @@ jobs:
           docker compose up -d --no-build --wait --wait-timeout 60 site
           node tools/smoke.mjs --url http://127.0.0.1:8000
 
+      # Before npm ci, so the checkout has no node_modules, as a new clone has none. The runner's
+      # user is not 1000, so the container is told who it is.
+      - name: The dev container, in a checkout with nothing installed
+        run: |
+          export UID GID="$(id -g)"
+          docker compose --profile dev up -d dev
+          node tools/smoke.mjs --url http://127.0.0.1:4321 --dev --timeout 300 || { docker compose --profile dev logs; exit 1; }
+          docker compose --profile dev down
+          owned=$(find . -user root | head)
+          if [ -n "$owned" ]; then
+            echo "The dev container left these owned by root:"
+            echo "$owned"
+            exit 1
+          fi
+
       - name: The browser tests against the container
         run: |
           npm ci
