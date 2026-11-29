@@ -1,5 +1,5 @@
 // Turns each menu of the header from a <details>, which works without this script, into a button
-// that shows and hides its list, so that Escape, a click elsewhere and opening the other menu close it.
+// that shows and hides its list, so that Escape, a click or focus elsewhere and the other menu close it.
 
 interface Disclosure {
   button: HTMLButtonElement;
@@ -45,6 +45,28 @@ document.addEventListener("keydown", (event) => {
     if (isOpen(disclosure)) {
       setOpen(disclosure, false);
       disclosure.button.focus();
+    }
+  }
+});
+
+// Focus that moves on, with Tab or otherwise, leaves the menu behind, so the menu closes.
+document.addEventListener("focusin", (event) => {
+  const target = event.target;
+  if (!(target instanceof Node)) {
+    return;
+  }
+  for (const disclosure of disclosures) {
+    if (isOpen(disclosure) && !disclosure.button.contains(target) && !disclosure.panel.contains(target)) {
+      setOpen(disclosure, false);
+    }
+  }
+});
+
+// A page brought back by the back button comes as it was left, with the menu that led away open.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    for (const disclosure of disclosures) {
+      setOpen(disclosure, false);
     }
   }
 });

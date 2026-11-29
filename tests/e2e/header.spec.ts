@@ -78,6 +78,34 @@ test("a click outside closes the language menu", async ({ page }) => {
   await expect(page.locator("#lang-list")).toBeHidden();
 });
 
+test("the language menu closes when the focus tabs out of it", async ({ page }) => {
+  await page.goto("/en/");
+  const button = page.getByRole("button", { name: "EN Language: English" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#lang-list")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#lang-list")).toBeHidden();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+
+  await button.click();
+  await expect(page.locator("#lang-list")).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#lang-list")).toBeHidden();
+});
+
+test("a page that comes back from the back button has its menu closed", async ({ page }) => {
+  await page.goto("/en/");
+  await page.getByRole("button", { name: "EN Language: English" }).click();
+  await expect(page.locator("#lang-list")).toBeVisible();
+  // What the browser sends a page it kept whole and shows again.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(page.locator("#lang-list")).toBeHidden();
+  await expect(page.getByRole("button", { name: "EN Language: English" })).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the skip link is the first thing the keyboard reaches, and goes to the page's content", async ({ page }) => {
   await page.goto("/en/about/");
   await page.keyboard.press("Tab");
@@ -135,6 +163,20 @@ test.describe("at 390 px", () => {
     await expect(page.locator("#site-menu")).toBeVisible();
     await expect(page.locator("#lang-list")).toBeHidden();
     await expect(language).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the phone menu closes when the focus tabs out of it", async ({ page }) => {
+    await page.goto("/en/");
+    const menu = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Menu" });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    for (let link = 0; link < 4; link += 1) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#site-menu")).toBeVisible();
+    }
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#site-menu")).toBeHidden();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Escape closes the phone menu and gives the button the focus", async ({ page }) => {
