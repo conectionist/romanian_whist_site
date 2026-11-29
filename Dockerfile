@@ -7,16 +7,16 @@ ENV UV_THREADPOOL_SIZE=2 \
     VIPS_CONCURRENCY=1 \
     ASTRO_TELEMETRY_DISABLED=1
 WORKDIR /src
+# The address the pages name themselves by: canonical links, hreflang and the sitemap. The image
+# has none of its own, and the npm script would quietly fill a local one, so it is asked for first.
+ARG SITE_URL
+RUN test -n "$SITE_URL" || { echo "SITE_URL is not set: build with --build-arg SITE_URL=https://the.site.address" >&2; exit 1; }
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 COPY . .
-# The address the pages name themselves by: canonical links, hreflang and the sitemap. The image
-# has none of its own, and the npm script would quietly fill a local one, so it is asked for here.
-ARG SITE_URL
 ARG BASE_PATH=/
 # The commit the footer names. The build context has no git history to ask.
 ARG SITE_COMMIT=""
-RUN test -n "$SITE_URL" || { echo "SITE_URL is not set: build with --build-arg SITE_URL=https://the.site.address" >&2; exit 1; }
 RUN SITE_URL="$SITE_URL" BASE_PATH="$BASE_PATH" SITE_COMMIT="$SITE_COMMIT" nice -n 19 npm run build
 
 FROM caddy:2.11.9-alpine
