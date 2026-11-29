@@ -1,0 +1,105 @@
+---
+import Icon from "./Icon.astro";
+import { languages, localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** The page's Romanian address; each language's link goes to its own copy of it. */
+  path: string;
+}
+
+const { lang, path } = Astro.props;
+const text = t(lang);
+// The design lists English first.
+const listed = [...languages].reverse();
+---
+
+{/* The name a screen reader hears holds the letters shown, so that someone who speaks to their browser can ask for them. */}
+<div class="lang">
+  <button class="lang-button" type="button" hidden aria-expanded="false" aria-controls="lang-list" data-disclosure>
+    <Icon name="globe" size={22} />
+    <span class="code">{text.languageCodes[lang]}</span>
+    <span class="visually-hidden">{text.header.langLabel}</span>
+    <Icon name="chevron-down" size={14} />
+  </button>
+  <details name="site-header">
+    <summary class="lang-button">
+      <Icon name="globe" size={22} />
+      <span class="code">{text.languageCodes[lang]}</span>
+      <span class="visually-hidden">{text.header.langLabel}</span>
+      <Icon name="chevron-down" size={14} />
+    </summary>
+    <ul class="lang-list" id="lang-list">
+      {
+        listed.map((other) => (
+          <li>
+            <a href={localizedPath(other, path)} lang={other} hreflang={other} aria-current={other === lang ? "true" : undefined} data-lang-pick={other}>
+              {text.languages[other]}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </details>
+</div>
+
+<script>
+  import "../scripts/language.ts";
+</script>
+
+<style>
+  .lang {
+    position: relative;
+  }
+
+  .lang-button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--target);
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-strong);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .lang-button::-webkit-details-marker {
+    display: none;
+  }
+
+  .code {
+    font-size: 15px;
+  }
+
+  .lang-list {
+    position: absolute;
+    right: 0;
+    top: 48px;
+    z-index: 6;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    min-width: 160px;
+    border-radius: var(--radius-note);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    background: var(--menu-bg);
+    box-shadow: var(--shadow-menu);
+  }
+
+  .lang-list a {
+    display: flex;
+    align-items: center;
+    min-height: var(--target);
+    padding: 0 12px;
+    border-radius: 8px;
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .lang-list a:hover,
+  .lang-list a[aria-current] {
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+  }
+</style>

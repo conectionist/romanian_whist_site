@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+---
+
+<Base lang={lang} page="downloads">
+  <section class="page-top" aria-labelledby="page-title">
+    <h1 id="page-title" class="gold-title">{t(lang).downloads.title}</h1>
+  </section>
+</Base>

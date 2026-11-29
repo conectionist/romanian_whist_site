@@ -1,0 +1,187 @@
+---
+import Icon from "./Icon.astro";
+import { links } from "../data/links";
+import { pagePaths } from "../data/pages";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const dictionary = t(lang);
+const text = dictionary.footer;
+const to = (path: string) => localizedPath(lang, path);
+
+const columns = [
+  {
+    id: "footer-play",
+    title: text.play,
+    items: [
+      { label: text.playOnline, href: links.game },
+      { label: text.downloads, href: to(pagePaths.downloads) },
+      { label: text.screenshots, href: to(pagePaths.screenshots) },
+      { label: text.rules, href: to(`${pagePaths.about}#rules`) },
+    ],
+  },
+  {
+    id: "footer-source",
+    title: text.source,
+    items: [
+      { label: text.engine, href: links.repos.engine },
+      { label: dictionary.clients.desktop, href: links.repos.desktop },
+      { label: dictionary.clients.terminal, href: links.repos.terminal },
+      { label: dictionary.clients.browser, href: links.repos.browser },
+      { label: dictionary.clients.server, href: links.repos.server },
+    ],
+  },
+  {
+    id: "footer-help",
+    title: text.help,
+    items: [
+      { label: text.report, href: links.issues },
+      { label: text.about, href: to(pagePaths.about) },
+    ],
+  },
+];
+
+const commit = import.meta.env.SITE_COMMIT;
+const copyright = `© ${new Date().getFullYear()} ${dictionary.brand} · `;
+const version = `v${import.meta.env.SITE_VERSION}`;
+const commitLine = commit === "unknown" ? text.commitUnknown : text.commit.replace("{commit}", commit);
+---
+
+<footer class="site-footer">
+  <div class="top">
+    <div class="about">
+      <a class="brand" href={to(pagePaths.home)}>
+        <Icon name="spade" size={28} />
+        <span class="brand-name">{dictionary.brand}</span>
+      </a>
+      <p class="motto">{text.motto}</p>
+      <p class="blurb">{text.blurb}</p>
+    </div>
+    {
+      columns.map((column) => (
+        <nav class="column" aria-labelledby={column.id}>
+          <h2 id={column.id}>{column.title}</h2>
+          <ul>
+            {column.items.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+  </div>
+  <div class="last">
+    <span>{copyright}<span title={commitLine}>{version}</span></span>
+    <span>{text.licences}</span>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    width: 100%;
+    border-top: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    background: var(--footer-bg);
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  .top,
+  .last {
+    max-width: var(--width-wide);
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .top {
+    padding: 44px var(--gutter) 28px;
+    gap: 36px 64px;
+  }
+
+  .about {
+    flex: 2 1 300px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 10px;
+    min-height: var(--target);
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .brand :global(svg) {
+    color: var(--gold);
+  }
+
+  .brand-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 20px;
+  }
+
+  .motto {
+    max-width: 340px;
+    font-family: var(--font-script);
+    font-style: italic;
+    font-size: 21px;
+    color: var(--ink-motto);
+  }
+
+  .blurb {
+    max-width: 360px;
+  }
+
+  .column {
+    flex: 1 1 160px;
+  }
+
+  .column h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .column ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Each link is a full touch target, so the rows sit closer than the design's text lines would. */
+  .column a {
+    display: flex;
+    align-items: center;
+    min-height: var(--target);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .column a:hover {
+    color: var(--gold-hover);
+  }
+
+  .last {
+    padding: 16px var(--gutter) 28px;
+    justify-content: space-between;
+    gap: 8px 24px;
+    border-top: 1px solid color-mix(in srgb, var(--gold) 18%, transparent);
+    font-size: 14px;
+    color: var(--ink-faint);
+  }
+</style>

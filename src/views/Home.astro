@@ -1,0 +1,79 @@
+---
+import Base from "../layouts/Base.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const lines = t(lang).home.titleLines;
+---
+
+<Base lang={lang} page="home">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="intro">
+      <h1 id="hero-title" class="gold-title">
+        {
+          lines.map((line, index) => (
+            <>
+              <span>{line}</span>
+              {index < lines.length - 1 ? " " : ""}
+            </>
+          ))
+        }
+      </h1>
+    </div>
+    <div class="fan" aria-hidden="true"></div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    max-width: var(--width-wide);
+    margin: 0 auto;
+    padding: 72px var(--gutter) 56px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 40px;
+  }
+
+  .intro {
+    flex: 1 1 460px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 22px;
+  }
+
+  .gold-title {
+    font-size: clamp(60px, 7.4vw, 108px);
+    line-height: 0.98;
+    letter-spacing: -0.5px;
+    --gold-middle: 52%;
+  }
+
+  /* One word a line, as the design breaks it. */
+  .gold-title span {
+    display: block;
+  }
+
+  .fan {
+    flex: 1 1 520px;
+    min-width: 0;
+    height: 500px;
+  }
+
+  @media (max-width: 600px) {
+    .hero {
+      padding-top: 44px;
+    }
+
+    .fan {
+      height: 230px;
+    }
+  }
+</style>

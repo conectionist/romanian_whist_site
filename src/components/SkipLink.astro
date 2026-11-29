@@ -1,0 +1,34 @@
+---
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+---
+
+<a class="skip-link" href="#main">{t(lang).skipToContent}</a>
+
+<style>
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    min-height: var(--target);
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    background: var(--menu-bg);
+    border: 1px solid var(--gold);
+    color: var(--ink-strong);
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+</style>
