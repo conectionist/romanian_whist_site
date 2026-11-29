@@ -31,10 +31,10 @@ test("a missing address outside English stays on the Romanian 404 page", async (
 });
 
 test("the Romanian 404 page at a depth still finds its files and its links", async ({ page }) => {
-  const errors = watchErrors(page);
+  const errors = watchErrors(page, { missingPage: true });
   await page.goto(at("a/b/c/"));
   await page.evaluate(() => document.fonts.ready);
-  expect(errors.filter((error) => !error.includes("404"))).toEqual([]);
+  expect(errors).toEqual([]);
   await expect(page.locator(".site-header .brand")).toHaveAttribute("href", PAGES_BASE);
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain("felt");
   await page.getByRole("button", { name: "RO Limba: română" }).click();

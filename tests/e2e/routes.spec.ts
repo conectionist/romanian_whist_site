@@ -18,13 +18,13 @@ const headings = {
 
 for (const { lang, id, url } of everyPage) {
   test(`${url} loads in its language with nothing refused`, async ({ page }) => {
-    const errors = watchErrors(page);
-    const response = await page.goto(url);
-    await page.evaluate(() => document.fonts.ready);
     // A missing address is answered with status 404, which the browser logs as an error of its own.
     const expected = id === "notFound" && lang === "ro" ? 404 : 200;
+    const errors = watchErrors(page, { missingPage: expected === 404 });
+    const response = await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
     expect(response?.status()).toBe(expected);
-    expect(errors.filter((error) => expected === 200 || !error.includes("404"))).toEqual([]);
+    expect(errors).toEqual([]);
 
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page).toHaveTitle(titles[lang][id]);
@@ -68,3 +68,20 @@ test("the sitemap pairs the languages and leaves the 404 pages out", async ({ re
   expect(sitemap.match(/hreflang="en"/g)).toHaveLength(8);
   expect(sitemap.match(/hreflang="ro"/g)).toHaveLength(8);
 });
+
+// The Latin Extended files hold ă, ș and ț: Alegreya Sans's for every Romanian header, and
+// Playfair Display's only for a title that has such a letter.
+for (const [url, files] of [
+  ["/en/", ["playfair-display-latin-700", "alegreya-sans-latin-400"]],
+  ["/en/downloads/", ["playfair-display-latin-700", "alegreya-sans-latin-400"]],
+  ["/", ["playfair-display-latin-700", "alegreya-sans-latin-400", "alegreya-sans-latin-ext-400"]],
+  ["/about/", ["playfair-display-latin-700", "alegreya-sans-latin-400", "alegreya-sans-latin-ext-400"]],
+  ["/downloads/", ["playfair-display-latin-700", "playfair-display-latin-ext-700", "alegreya-sans-latin-400", "alegreya-sans-latin-ext-400"]],
+  ["/screenshots/", ["playfair-display-latin-700", "playfair-display-latin-ext-700", "alegreya-sans-latin-400", "alegreya-sans-latin-ext-400"]],
+] as const) {
+  test(`${url} preloads the fonts its first screen uses, and no other`, async ({ page }) => {
+    await page.goto(url);
+    const preloaded = await page.locator('link[rel="preload"][as="font"]').evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    expect(preloaded.map((href) => href.replace(/^.*\/(.+)-normal\.[^.]+\.woff2$/, "$1"))).toEqual([...files]);
+  });
+}

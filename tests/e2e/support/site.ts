@@ -42,12 +42,23 @@ export async function keepLanguage(target: Pick<Page, "addInitScript">, basePath
   );
 }
 
-/** What a page complained of while it loaded: console errors, which include refusals by the content-security-policy. */
-export function watchErrors(page: Page): string[] {
+/**
+ * What a page complained of while it loaded: console errors, which include refusals by the
+ * content-security-policy, and every file that was answered with an error. With `missingPage`,
+ * the page itself is expected to be answered with 404, and only that one answer is let through.
+ */
+export function watchErrors(page: Page, { missingPage = false } = {}): string[] {
   const errors: string[] = [];
+  const isDocument = (url: string) => missingPage && url === page.mainFrame().url();
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    if (message.type() === "error" && !(isDocument(message.location().url) && message.text().includes("404"))) {
       errors.push(message.text());
+    }
+  });
+  page.on("response", (response) => {
+    const document = response.request().isNavigationRequest() && response.request().frame() === page.mainFrame();
+    if (response.status() >= 400 && !(document && missingPage && response.status() === 404)) {
+      errors.push(`${response.url()} answered ${response.status()}`);
     }
   });
   page.on("pageerror", (error) => errors.push(String(error)));
