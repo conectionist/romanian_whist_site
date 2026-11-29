@@ -1,0 +1,65 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+export type Lang = "ro" | "en";
+export const langs: readonly Lang[] = ["ro", "en"];
+
+export const pages = [
+  { id: "home", path: "/" },
+  { id: "downloads", path: "/downloads/" },
+  { id: "screenshots", path: "/screenshots/" },
+  { id: "about", path: "/about/" },
+] as const;
+
+export type PageId = (typeof pages)[number]["id"];
+
+/** The address of a page in a language, and of each language's 404 page as a server answers with it. */
+export function address(lang: Lang, path: string): string {
+  return lang === "en" ? `/en${path}` : path;
+}
+
+export const notFound = { ro: "/no-such-page/", en: "/en/404/" } as const;
+
+/** Every page of the site, the two 404 pages included. */
+export const everyPage = langs.flatMap((lang) => [
+  ...pages.map((page) => ({ lang, id: page.id as PageId | "notFound", url: address(lang, page.path) })),
+  { lang, id: "notFound" as const, url: notFound[lang] },
+]);
+
+export const PICK_KEY = "whist-site-lang";
+export const VISIT_KEY = "whist-site-visit";
+
+/** Stores the pick of each page's own language before the page's scripts run, so the language script never moves it. */
+export async function keepLanguage(target: Pick<Page, "addInitScript">, basePath = "/"): Promise<void> {
+  await target.addInitScript(
+    ({ key, english }) => {
+      try {
+        localStorage.setItem(key, location.pathname.startsWith(english) ? "en" : "ro");
+      } catch {
+        // A page with no storage is never moved either.
+      }
+    },
+    { key: PICK_KEY, english: `${basePath}en/` },
+  );
+}
+
+/** What a page complained of while it loaded: console errors, which include refusals by the content-security-policy. */
+export function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("requestfailed", (request) => errors.push(`${request.url()} failed: ${request.failure()?.errorText}`));
+  return errors;
+}
+
+export const test = base.extend({
+  context: async ({ context }, use) => {
+    await keepLanguage(context);
+    await use(context);
+  },
+});
+
+export { expect };
