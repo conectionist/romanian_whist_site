@@ -1,0 +1,51 @@
+version: 2
+
+# Dependabot reads this file from master only, and the site is built on the feature branch until
+# it is merged, so every update is proposed against that branch. One pull request per ecosystem.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: site/v1
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns:
+          - "*"
+    ignore:
+      # @astrojs/check, the only checker of .astro files, accepts TypeScript 5 and 6 only.
+      - dependency-name: typescript
+        versions: [">=7"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: site/v1
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # The two base images in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    target-branch: site/v1
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns:
+          - "*"
+
+  # The docker ecosystem reads Dockerfiles only: this one keeps compose.yaml's dev image in step
+  # with the Dockerfile's.
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: site/v1
+    schedule:
+      interval: monthly
+    groups:
+      compose:
+        patterns:
+          - "*"
