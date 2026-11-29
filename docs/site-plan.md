@@ -162,9 +162,11 @@ checking (`npm outdated`, the actions' and the images' latest tags) and updating
 own, before its work. Dependabot proposes updates between phases, monthly, as pull requests against
 the feature branch ([§14.6](#146-ci-and-automation)); the phase's own check is still the one that
 decides, since it also settles the exceptions below. Versions are pinned exactly in
-`package-lock.json`, the workflows and the Dockerfile, so a build is the same build tomorrow.
+`package.json`, `package-lock.json` and the Dockerfile, so a build is the same build tomorrow. The
+actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
+theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-11-26:
+The latest on 2026-11-29:
 
 | What | Version |
 |---|---|
@@ -174,12 +176,13 @@ The latest on 2026-11-26:
 | `@playwright/test` | 1.65.1 |
 | `@axe-core/playwright` | 4.14.1 |
 | `vitest` | 5.1.2 |
-| `sharp` | 0.35.5 |
+| `sharp` | 0.35.6 |
+| `vite` | 8.4.0. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.13.1 (`node:26.13.1-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
-| The actions | as the browser client's workflow: `actions/checkout@v7`, `actions/setup-node@v7`, `docker/build-push-action@v7`, … checked again in phase 1 |
+| The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
 
 **The exceptions, and why:**
 
@@ -872,7 +875,9 @@ asked for less motion and the clip is on screen (an `IntersectionObserver`), and
 ### 9.4 Fonts, icons and images made for the site
 
 - **Fonts:** the three `@fontsource` packages, only the weights of [§5.2](#52-type), Latin and Latin
-  Extended. The two used above the fold (Playfair Display 700, Alegreya Sans 400) are preloaded.
+  Extended. The two used above the fold (Playfair Display 700, Alegreya Sans 400) are preloaded:
+  their Latin files on every page, and their Latin Extended files too on the Romanian pages, where
+  ă, ș and ț are. That is two files on an English page and four on a Romanian one.
   `font-display: swap`. Each font's OFL notice ships with it.
 - **Icons:** the mock-up's inline stroke SVGs, in `Icon.astro`, `currentColor`. **The Android robot**
   is drawn inline too, as a filled shape (the paths are in `canvas/Downloads.dc.html`): `--android`
@@ -967,7 +972,8 @@ play by themselves.
   block it ([§12](#12-security-and-privacy)).
 - **Speed:** static HTML; JavaScript only for the small scripts of [§4](#4-code-layout), a few
   kilobytes in all; responsive images, lazy below the fold, with their sizes set so nothing jumps;
-  two preloaded fonts. **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
+  two preloaded fonts (two files on an English page, four on a Romanian one:
+  [§9.4](#94-fonts-icons-and-images-made-for-the-site)). **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
   each page's HTML, CSS and JavaScript together under 100 KB compressed, and the images a page
   loads before any scroll under 400 KB at 1440 px.
 
