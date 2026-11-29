@@ -5,9 +5,10 @@
 // classic script. --pages checks the build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -219,8 +220,8 @@ export function checkSite(dir, base) {
 function main() {
   const { values } = parseArgs({ options: { pages: { type: "boolean" }, dir: { type: "string" }, base: { type: "string" } } });
   // Without arguments it checks what the build beside it made: the same folder and base path.
-  const dir = join(root, values.dir ?? (values.pages ? "build/pages-dist" : process.env.OUT_DIR || "dist"));
-  const given = values.base ?? (values.pages ? "/romanian_whist_site/" : process.env.BASE_PATH || "/");
+  const dir = resolve(root, values.dir ?? (values.pages ? PAGES_OUT_DIR : process.env.OUT_DIR || "dist"));
+  const given = values.base ?? (values.pages ? PAGES_BASE_PATH : process.env.BASE_PATH || "/");
   const base = given.endsWith("/") ? given : `${given}/`;
   if (!existsSync(dir)) {
     console.error(`There is no ${dir}: build the site first.`);

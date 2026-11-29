@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Serves build/pages-dist as GitHub Pages does: under the repository's name, with the root
+// Serves the build for GitHub Pages as Pages does: under the repository's name, with the root
 // 404.html as the answer to every missing address, English ones included.
 
 import { createReadStream, existsSync, statSync } from "node:fs";
@@ -7,10 +7,14 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { PAGES_BASE_PATH as BASE, PAGES_OUT_DIR } from "../../../tools/pages.mjs";
 
-const BASE = "/romanian_whist_site/";
-const root = fileURLToPath(new URL("../../../build/pages-dist/", import.meta.url));
-const { values } = parseArgs({ options: { port: { type: "string", default: "4322" } } });
+const root = fileURLToPath(new URL(`../../../${PAGES_OUT_DIR}/`, import.meta.url));
+const { values } = parseArgs({ options: { port: { type: "string" } } });
+if (!values.port) {
+  console.error("Usage: node tests/e2e/support/pages-server.mjs --port PORT");
+  process.exit(2);
+}
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",

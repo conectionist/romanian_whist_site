@@ -80,13 +80,13 @@ nice -n 19 npx vitest run --maxWorkers=2
 nice -n 19 npm run e2e
 ```
 
-The browser tests start their own servers on ports 4321 and 4322; `SITE_PORT` and `PAGES_PORT`
-choose others. To run them against the image instead, with the container up:
+The browser tests start their own servers on ports 4391 and 4392, so they run while the dev server
+is up; `SITE_PORT` and `PAGES_PORT` choose others. To run them against the image instead, with the container up:
 `SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts`, and
 `node tools/smoke.mjs --url http://127.0.0.1:8000` checks its pages, 404 pages, headers and caching.
 
 Astro starts `dev` and `preview` in the background when a coding agent runs them: `npx astro dev
-stop` stops such a server.
+stop` and `npx astro preview stop` stop such a server.
 
 ### The pictures and the icons
 
