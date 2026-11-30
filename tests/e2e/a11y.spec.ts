@@ -25,10 +25,9 @@ const summary = (result: ContrastResult) =>
   `${result.selector} "${result.text}": ${result.color} on ${result.against} is ${result.ratio.toFixed(2)}:1, under ${result.needed}:1`;
 
 /**
- * axe can't tell the contrast of text over a picture, and the felt is one: it lists such text as
- * incomplete. Each is measured here against the pixels behind it, and anything else left
- * incomplete fails. The gold titles are measured whether axe lists them or not, since their
- * letters have no colour for axe to read. Returns what was measured.
+ * axe lists text over a picture, as the felt is, as incomplete: each is measured here against the
+ * pixels behind it, and anything else left incomplete fails. The gold titles are measured whether
+ * axe lists them or not, since their letters have no colour for axe to read.
  */
 async function expectAccessible(page: Page, results: AxeResults, within = "body"): Promise<ContrastResult[]> {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);

@@ -95,8 +95,11 @@ test("a language opened in a new tab with the middle button is a pick too", asyn
   await context.close();
 });
 
-for (const userAgent of ["Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)", "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)"]) {
-  test(`a crawler that names itself in CamelCase is not moved: ${userAgent.slice(25, 34)}`, async ({ browser }) => {
+for (const [name, userAgent] of [
+  ["AhrefsBot", "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"],
+  ["GPTBot", "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)"],
+] as const) {
+  test(`a crawler that names itself in CamelCase is not moved: ${name}`, async ({ browser }) => {
     const { context, path } = await land(browser, { timezoneId: "America/New_York", userAgent }, "/");
     expect(path()).toBe("/");
     await context.close();
