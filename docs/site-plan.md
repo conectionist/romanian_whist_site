@@ -1,10 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: plan, 2026-11-26. Nothing is built yet.** Phase 0, the mock-up and this plan, is
-> complete (2026-11-26, PR #1, merged into `master`). The feature branch, `site/v1`, is made from
-> `master`, and phase 1 starts on a branch of its own off it ([§15](#15-phases)). The owner has
-> settled the decisions marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the
-> defaults of the others.
+> **Status: phase 1 of 8 is built, 2026-11-30.** Phase 0, the mock-up and this plan, is complete
+> (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30, PR #3,
+> merged into the feature branch, `site/v1`): the project, the look, the header and footer, both
+> languages and the language choice, the tests, Docker and CI. The four pages have their title and
+> an empty body; phase 2 builds Home ([§15](#15-phases)). The owner has settled the decisions
+> marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the
+> others.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -756,18 +758,21 @@ no twin.
 `<head>` so the page doesn't flash in the wrong language, reads the browser's time zone with
 `Intl.DateTimeFormat().resolvedOptions().timeZone`:
 
-- `Europe/Bucharest` or `Europe/Chisinau` counts as Romania or Moldova;
-- `UTC` and `Etc/*` count as "can't tell", and so does no time zone at all: a browser that hides
-  its time zone (Tor Browser, Firefox with `resistFingerprinting`) reports UTC, and UTC isn't a
-  location, so the script stays;
+- `Europe/Bucharest`, `Europe/Chisinau` or `Europe/Tiraspol`, which older systems name for
+  Moldova, counts as Romania or Moldova;
+- `UTC`, its other names (`GMT`, `UCT`, `Zulu`, `Universal`, `Greenwich`) and `Etc/*` count as
+  "can't tell", and so does no time zone at all: a browser that hides its time zone (Tor Browser,
+  Firefox with `resistFingerprinting`) reports UTC, and UTC isn't a location, so the script stays;
 - anything else counts as abroad.
 
 Nothing leaves the browser. The script is a classic script, not a module: an Astro `<script>` is a
 deferred module, which would run after the first paint. It is built into one small classic script,
-an IIFE, from `src/scripts/language-redirect.ts`, with Vite or rolldown, which Astro 7 depends on
-(Vite 8 lists esbuild only as an optional peer, so it can't be relied on), and loaded with
-`<script src>`, like every script of the site ([§12](#12-security-and-privacy)); phase 1 settles the
-mechanism and writes it down. Without JavaScript the page stays as asked.
+an IIFE, from `src/scripts/language-redirect.ts`, by a small integration
+(`integrations/language-script.mjs`) that calls Vite's own `build()` in library mode and writes the
+result to `_astro/language.<hash>.js` (Vite 8 lists esbuild only as an optional peer, so it can't
+be relied on). It is loaded with `<script src>`, like every script of the site
+([§12](#12-security-and-privacy)); phase 1's outcome has the details
+([Phase 1](#phase-1-the-base--m--complete)). Without JavaScript the page stays as asked.
 
 **The English 404 page on GitHub Pages.** Pages answers every missing path with the root
 `404.html`, the Romanian page, including paths under `/en/`, which then have no English twin. The
@@ -1448,7 +1453,7 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 - **Where the work departed from the workflow:** this outcome's first draft was written before the
   first review, which the first review caught; it was taken out and written again here, after both.
 
-### Phase 1: the base — M
+### Phase 1: the base — M ✅ COMPLETE
 
 - **Work:**
   - **first, a small pull request of its own, against `master`:** `.github/dependabot.yml`, with
@@ -1496,6 +1501,95 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
     on a phone, with the language menu and the phone menu open;
   - the owner approves.
 
+**Outcome** (branch `site/phase-1-base`, PR #3, merged into `site/v1` with a merge commit; the
+Dependabot file by PR #2, merged into `master`):
+
+- **Built as listed,** with these additions: the two 404 pages are whole (the ornament, the title,
+  one line and the gold button to Home), not left for phase 6, since they are where `Ornament` and
+  `Button` are first seen and tested; `Panel` is written and first used in phase 2. The image is
+  about 67 MB of its 80 MB budget.
+- **The owner's decisions:**
+  - the gold headings' foot stop becomes `#d6ab52` (M17): the mock-up's `#b98a33` measured 2.18:1
+    on the lightest felt behind a title on the real page, and the new value 3.17:1 at its lowest;
+  - the three text tokens that fail on a phone (`--ink-faint`, `--ink-soft`, `--ink-muted`) are
+    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m));
+  - the text the mock-up doesn't have is accepted as proposed: each page's description, the skip
+    link, the 404 pages' line and button, and the version in the footer's last line, with the
+    commit in its `title` (M11);
+  - the actions are pinned by major tag and CI's Node by its major version
+    ([§3.1](#31-always-the-latest-versions));
+  - a second build, with GitHub Pages' base path, is made and tested now (`npm run build:pages`),
+    so that a base-path mistake shows before phase 7;
+  - for this phase only, the implementer ran on Fable 5.2 at medium effort and the reviewers on
+    Fable 5.2 at high effort. [§15.2](#152-how-each-phase-runs) is unchanged.
+- **Astro 7 against what this plan assumed** ([§16](#16-risks)):
+  - i18n with Romanian unprefixed, `build.inlineStylesheets: 'never'` and
+    `vite.build.assetsInlineLimit: 0` work as assumed: no stylesheet and no script is inlined, which
+    the check over `dist/` and a browser test confirm;
+  - `src/pages/en/404.astro` is built as `dist/en/404/index.html`, which Astro doesn't document; the
+    Caddyfile and the smoke script follow it;
+  - the sitemap pairs the two languages and leaves the 404 pages out by itself. It writes no
+    `x-default`; that is only in each page's `<head>`;
+  - `compressHTML` now defaults to `'jsx'`, which drops the space between two inline elements
+    unless it is written as `{" "}`;
+  - `import.meta.env.BASE_URL` ends in a slash when `trailingSlash` says so, not when `base` does,
+    so the site sets `trailingSlash: 'always'` with `build.format: 'directory'`;
+  - Astro 7 puts `dev` and `preview` in the background when it detects a coding agent, so the
+    Playwright configurations and CI start them with `--ignore-lock`.
+- **How the language script is built** ([§7.3](#73-picking-the-language-by-location)): a small
+  integration, `integrations/language-script.mjs`, calls Vite's own `build()` in library mode on
+  `src/scripts/language-redirect.ts` (`formats: ['iife']`, minified, `write: false`, no
+  configuration file), names the result by its content, `_astro/language.<hash>.js`, and writes it
+  into the output when the build is done. `Base.astro` gets that name from a virtual module and
+  loads the file with a plain `<script src>` after the `hreflang` links. In dev a middleware serves
+  the script, built on each request. `vite` is a direct dependency for this.
+- **Where the build departed from this plan:**
+  - `tools/astro.mjs` runs Astro for every npm script, so the build's two caps and the three
+    variables are set in one place and in any shell;
+  - `fonts.css` is hand-written `@font-face` rules over the `@fontsource` files, WOFF2 only: the
+    packages' stylesheets for one subset have no `unicode-range`, so Latin Extended would be
+    fetched on every page;
+  - the time zones: `Europe/Tiraspol` counts as Moldova, and `GMT`, `UCT`, `Zulu`, `Universal` and
+    `Greenwich` count as "can't tell", like `UTC`;
+  - a crawler is also any name that ends in `Bot` with a capital B;
+  - a menu also closes when focus leaves it and when the page comes back from the browser's
+    history, and a language opened with the middle button is a pick;
+  - the language button's accessible name starts with its visible "EN" or "RO";
+  - the footer's Rules link, `/about/#rules`, has no target until phase 5 builds About; the link
+    check passes it from a named list until then;
+  - the dev container gets its `node_modules` volume from a one-shot service, `dev-modules`, so
+    nothing in the checkout ends up owned by root;
+  - the browser tests' two servers have ports of their own (4391 and 4392), so they run while the
+    dev server is up;
+  - the asset import reads each file from the sibling repository's `origin/master`, not from its
+    working tree; the four browser screenshots and the clips wait for phase 4, where they are used.
+- **Two cold reviews,** each by a fresh agent, read-only:
+  - the first, of the whole PR, found 20 problems, none above severity 4. 19 were fixed; the
+    twentieth, the actions' and Node's pinning, stays as it is by the owner's decision. Two it
+    could not confirm without running the code were real: a `node_modules` folder left owned by
+    root by the dev container, and the 404 pages served uncompressed;
+  - the second, of the fix commits, found 10, none above severity 2. Five were fixed in the code
+    and three in this plan; one is written down as a known limit (the browser's own "Open link in
+    new tab" keeps no language pick, [§7.3](#73-picking-the-language-by-location)); one waits for
+    phase 8 (the Dockerfile's early `SITE_URL` check, which makes the install run again when the
+    address differs).
+
+  The owner chose no third review.
+- **What CI caught that the owner's machine did not,** both in the first round of fixes: a dev
+  server started through `npm` outlived its step and held its port, and a `docker compose down`
+  for the dev container took the site's container with it. Both steps now stop only what they
+  started, and check it.
+- **The pictures** (`build/shots/phase-1/`): the header, the language menu and the phone menu
+  match the mock-up to within a pixel or two of text. The footer is taller than the mock-up's,
+  since each of its links is 44 px high (M14), and its last line has the version (M11). At
+  1440 px the licences line runs about 11 px narrower than the mock-up's, with the same size and
+  styles in both sources; the cause is not traced.
+- **Left open:** the three text tokens (phase 2); `--gold-warm`, measured in phase 2; the
+  Romanian Home's title, which starts 38 px higher than the mock-up's at 1440 px until phase 2
+  builds the hero that centres it; the CSP
+  `<meta>` and the size budgets (phase 6); `deploy.yml`, which GitHub can run only from `master`,
+  so it is first tried in phase 7.
+
 ### Phase 2: Home — M
 
 - **Work:**
@@ -1516,7 +1610,8 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
     No token changes before the owner decides;
   - [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
     language, How to play, the platforms band; the page's phone layout; its text in both languages;
-    its e2e and axe tests.
+    its e2e and axe tests. The Romanian title is one line and the mock-up centres it against the
+    card fan, so it starts 38 px lower at 1440 px than phase 1 left it.
 - **Done when:** `compare-en-home`, `compare-ro-home` and their `-phone` are linked; no difference
   remains that the owner hasn't accepted; the owner approves.
 
@@ -1558,7 +1653,8 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 
 ### Phase 6: finish — M
 
-- **Work:** the 404 pages ([§6.6](#66-the-404-pages)); the metadata, sitemap, `robots.txt`, the
+- **Work:** a last look at the 404 pages, which phase 1 built whole
+  ([§6.6](#66-the-404-pages)); the metadata, sitemap, `robots.txt`, the
   sharing pictures and the structured data ([§11](#11-search-engines-sharing-and-speed)); the CSP,
   one policy for both the headers and the `<meta>`, and its tests ([§12](#12-security-and-privacy));
   the size budgets; a full keyboard and screen reader pass over every page (NVDA or VoiceOver, by
