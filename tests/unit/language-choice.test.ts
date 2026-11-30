@@ -46,7 +46,10 @@ const CAMEL_CASE_BOTS = [
   "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)",
   "Mozilla/5.0 (compatible; SomeNewBot/1.0)",
   "UnlistedBot",
+  "Sogou web spider/4.0(+http://www.sogou.com/docs/help/webmasters.htm#07)",
 ];
+const SOGOU_PHONE =
+  "Mozilla/5.0 (Linux; Android 10; MI 9 Build/QKQ1.190825.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/78.0.3904.96 Mobile Safari/537.36 SogouMSE,SogouMobileBrowser/5.25.10";
 const CUBOT_BROWSERS = [
   CUBOT_WEBVIEW,
   "Mozilla/5.0 (Linux; Android 12; Cubot P60) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
@@ -58,6 +61,11 @@ describe("isCrawler", () => {
   it.each(CAMEL_CASE_BOTS)("%s is a crawler", (userAgent) => {
     expect(isCrawler(userAgent)).toBe(true);
     expect(chooseLanguage(visit({ userAgent }))).toBeNull();
+  });
+
+  it("Sogou's phone browser is a browser, though Sogou has crawlers", () => {
+    expect(isCrawler(SOGOU_PHONE)).toBe(false);
+    expect(chooseLanguage(visit({ userAgent: SOGOU_PHONE }))).toBe("/en/");
   });
 
   it.each(CUBOT_BROWSERS)("%s is a phone, not a crawler", (userAgent) => {

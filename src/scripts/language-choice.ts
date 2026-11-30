@@ -23,7 +23,7 @@ export function placeFromTimeZone(timeZone: string | null | undefined): Place {
 const NAMED_CRAWLERS = new RegExp(
   [
     "googlebot|google-inspectiontool|googleother|google-extended|adsbot-google|mediapartners-google|storebot-google",
-    "bingbot|duckduckbot|yandexbot|baiduspider|applebot|amazonbot|petalbot|seznambot|sogou|bytespider|ccbot",
+    "bingbot|duckduckbot|yandexbot|baiduspider|applebot|amazonbot|petalbot|seznambot|bytespider|ccbot",
     "ahrefsbot|semrushbot|mj12bot|dotbot|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot",
     "facebookexternalhit|facebot|meta-externalagent|slackbot|slack-imgproxy|twitterbot|linkedinbot|discordbot",
     "telegrambot|whatsapp|pinterestbot|redditbot|skypeuripreview|embedly|ia_archiver",
