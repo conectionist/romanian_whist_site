@@ -1,0 +1,60 @@
+# The site on this machine, one image build at a time:
+#   docker compose build site, then docker compose up site      the image, at http://127.0.0.1:8000
+#   docker compose --profile dev up dev                         the dev server, at http://127.0.0.1:4321
+# Another port: SITE_PORT or DEV_PORT. The commit the footer names:
+#   SITE_COMMIT=$(git rev-parse --short HEAD) docker compose build site
+services:
+  site:
+    image: romanian_whist_site:local
+    build:
+      context: .
+      args:
+        SITE_URL: http://127.0.0.1:${SITE_PORT:-8000}
+        SITE_COMMIT: ${SITE_COMMIT:-}
+    environment:
+      SITE_ADDRESS: ":80"
+    ports: ["127.0.0.1:${SITE_PORT:-8000}:80"]
+    # Caddy writes only its own state, which a container that is thrown away has no use for.
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  # Runs once before dev, which runs as you. A new volume belongs to root, and so would the folder
+  # the volume is mounted on, which Docker makes in the checkout when it is missing: this makes it
+  # first, as yours. A node_modules that is already there keeps its owner.
+  dev-modules:
+    profiles: [dev]
+    image: node:26.13.1-trixie-slim
+    user: root
+    command: >-
+      sh -ec "if [ ! -e /checkout/node_modules ]; then
+      mkdir /checkout/node_modules; chown ${UID:-1000}:${GID:-1000} /checkout/node_modules; fi;
+      chown ${UID:-1000}:${GID:-1000} /modules"
+    volumes:
+      - .:/checkout
+      - node_modules:/modules
+
+  dev:
+    profiles: [dev]
+    image: node:26.13.1-trixie-slim
+    depends_on:
+      dev-modules: { condition: service_completed_successfully }
+    # As you, so that it leaves no root-owned file in the checkout. Most shells don't export UID:
+    # a user other than 1000 runs export UID GID=$(id -g) first, or sets both in .env.
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /src
+    environment:
+      # The user has no home in the image, and npm and Astro each want a folder to write to.
+      HOME: /tmp
+      npm_config_cache: /tmp/.npm
+      ASTRO_TELEMETRY_DISABLED: "1"
+    command: sh -c "nice -n 19 npm ci --no-audit --no-fund && exec nice -n 19 npm run dev -- --host 0.0.0.0"
+    volumes:
+      - .:/src
+      - node_modules:/src/node_modules
+    ports: ["127.0.0.1:${DEV_PORT:-4321}:4321"]
+    cpus: 2
+
+volumes:
+  node_modules:

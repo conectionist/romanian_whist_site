@@ -1,10 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: plan, 2026-11-26. Nothing is built yet.** Phase 0, the mock-up and this plan, is
-> complete (2026-11-26, PR #1, merged into `master`). The feature branch, `site/v1`, is made from
-> `master`, and phase 1 starts on a branch of its own off it ([§15](#15-phases)). The owner has
-> settled the decisions marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the
-> defaults of the others.
+> **Status: phase 1 of 8 is built, 2026-11-30.** Phase 0, the mock-up and this plan, is complete
+> (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30, PR #3,
+> merged into the feature branch, `site/v1`): the project, the look, the header and footer, both
+> languages and the language choice, the tests, Docker and CI. The four pages have their title and
+> an empty body; phase 2 builds Home ([§15](#15-phases)). The owner has settled the decisions
+> marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the
+> others.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -131,6 +133,7 @@ components and data files.
 | M14 | The footer's links and the links inside sentences are about 22 px tall | Every target is at least 44 px high: the footer's links get padding, and a link in a sentence gets padding with an equal negative margin, so the text stays where the mock-up has it | Touch and pointer accuracy ([§10.1](#101-accessible-as-built)) |
 | M15 | `--ink-faint` is `#a9b5a6` | `#b1bdae` | The felt behind text is lighter than `--felt`, and `#a9b5a6` is 4.35:1 on it, under 4.5:1 ([§5.1](#51-colours)) |
 | M16 | The canvas opens in Romanian; the language is a setting the visitor changes | On the first page of a visit, a visitor from outside Romania and Moldova who lands on a Romanian page is sent to its English twin, and one from Romania or Moldova who lands on an English page to its Romanian twin; a language picked in the menu always wins | The owner's wish: the game is mostly played by Romanians, and the rest should read English ([§7.3](#73-picking-the-language-by-location), D5) |
+| M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -162,9 +165,11 @@ checking (`npm outdated`, the actions' and the images' latest tags) and updating
 own, before its work. Dependabot proposes updates between phases, monthly, as pull requests against
 the feature branch ([§14.6](#146-ci-and-automation)); the phase's own check is still the one that
 decides, since it also settles the exceptions below. Versions are pinned exactly in
-`package-lock.json`, the workflows and the Dockerfile, so a build is the same build tomorrow.
+`package.json`, `package-lock.json` and the Dockerfile, so a build is the same build tomorrow. The
+actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
+theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-11-26:
+The latest on 2026-11-29:
 
 | What | Version |
 |---|---|
@@ -174,12 +179,13 @@ The latest on 2026-11-26:
 | `@playwright/test` | 1.65.1 |
 | `@axe-core/playwright` | 4.14.1 |
 | `vitest` | 5.1.2 |
-| `sharp` | 0.35.5 |
+| `sharp` | 0.35.6 |
+| `vite` | 8.4.0. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.13.1 (`node:26.13.1-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
-| The actions | as the browser client's workflow: `actions/checkout@v7`, `actions/setup-node@v7`, `docker/build-push-action@v7`, … checked again in phase 1 |
+| The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
 
 **The exceptions, and why:**
 
@@ -255,7 +261,11 @@ tests/
   e2e/                  Playwright: pages, behaviour, accessibility
   look/                 Playwright: the comparison screenshots (§13.5)
 tools/
+  astro.mjs             runs Astro for every npm script: the build's two caps, and SITE_URL,
+                        BASE_PATH and SITE_COMMIT when they are unset (§14.1)
+  pages.mjs             GitHub Pages' address, base path and output folder, in one place
   import_assets.py      copies the art and screenshots from the sibling repositories (§9)
+  make_icons.mjs        the PNG and ICO icons, from public/favicon.svg (§9.4)
   make_clips.sh         the GIFs to video (§9.3)
   pair_shots.py         the site's pictures beside the mock-up's
   check_links.mjs       every internal link and anchor in dist/ resolves, in both languages;
@@ -299,7 +309,7 @@ custom properties, and components use the properties, never the raw values.
 | `--gold-text` | `#f0cd7a` | Links, the outline buttons' text, badges |
 | `--gold-hover` | `#ffe3a3` | Links on hover |
 | `--gold-pale` | `#f8e1a0` | Top of the gold headings' gradient, the active OS tab |
-| `--gold-deep` | `#b98a33` | Foot of the gold headings' gradient |
+| `--gold-deep` | `#d6ab52` | Foot of the gold headings' gradient. The mock-up's `#b98a33` is too dark on the felt behind the titles (M17) |
 | `--gold-warm` | `#c8963b` | Foot of the "How to play" heading's gradient, which has two stops, not three |
 | `--button-top`, `--button-bottom` | `#f6da8f`, `#d4a347` | The gold button's gradient |
 | `--button-ink` | `#1d1a0e` | Text on the gold button and the active filter |
@@ -351,24 +361,36 @@ mock-up's pictures it is about `rgb(25, 81, 49)` behind notes, captions and Home
 and as light as `rgb(34, 100, 64)` at the glow's centre, behind each page's title. The contrast of
 `--ink-faint` is what that changes: the mock-up's `#a9b5a6` is 7.2:1 on `--felt` but **4.35:1 on
 `rgb(25, 81, 49)`**, under 4.5:1. The site's `#b1bdae` is 4.76:1 there (and 7.9:1 on `--felt`),
-still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15).
+still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15). Those figures
+are from the mock-up's pictures; on the site's own felt the glow reaches further, and `#b1bdae`
+measures lower in places, which is the open question below.
 
 Every pair of text and background is checked for a contrast of 4.5:1 at least (3:1 for large
 text), **on the felt as rendered, not on `--felt`**. axe reports text over a background image as
 "incomplete", not as a violation, so the browser tests count its incomplete colour-contrast results
 as failures and sample the rendered pixels behind text where axe can't
-([§13.2](#132-in-the-browser-playwright)). Phase 1 measures the pixels behind each text token on
-the real page, and **proposes** a lighter value to the owner for any token that fails. Nothing
+([§13.2](#132-in-the-browser-playwright)). Phase 1 measured the pixels behind each text token on
+the real page. A token that fails comes to the owner with a **proposed** lighter value: nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
-in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 is the one decided so far.
+in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 and M17 are the ones decided
+so far. **Three text tokens are still open:** on a phone, where the glow sits behind more of the
+text, `--ink-faint`, `--ink-soft` and `--ink-muted` measure under 4.5:1 where the mock-up puts them
+straight on the felt, and `--ink-faint` is just under it in one place at 1440 px too (4.48:1).
+Phase 2 measures them on Home's real text and brings the owner a proposal
+([Phase 2](#phase-2-home--m)).
 
-**A known problem: the gold page titles fail 3:1 on the lighter felt.** The gold headings' gradient
-ends in `--gold-deep` `#b98a33`, which is **2.3:1** on `rgb(34, 100, 64)`, and Home's `--gold-warm`
-`#c8963b` is **2.7:1**; large text needs 3:1. In `en-downloads.jpg` the lower part of "Play your
-way." measures about 2.6 to 3.1:1. The mock-up has this problem, and the site doesn't hide it. In
-phase 1 the owner is shown the measured ratios and a **proposed lighter foot stop** for the gradient,
-beside the mock-up's picture; if accepted, it is a new M-row. Until then the gold-heading check of
-[§13.2](#132-in-the-browser-playwright) reports these headings.
+**The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
+2026-11-29). The mock-up's gradient ends in `#b98a33`. Phase 1 measured the felt behind each title
+on the real pages, at the mock-up's heights: its lightest pixel is `rgb(36, 103, 66)`, behind the
+titles of Downloads, Screenshots and About, and on a phone behind Home's too. On it the top stop,
+`--gold-pale`, is 5.3:1 and the middle, `--gold`, 3.6:1, but `#b98a33` is **2.2:1** (2.4:1 on the
+median pixel), where large text needs 3:1. The site's `--gold-deep` is `#d6ab52`, the darkest gold
+on the line from the foot to the middle stop that clears 3.1:1 there, with a hair of margin:
+**3.17:1** on the lightest pixel and 3.5:1 on the median. The gradient keeps its three stops; its
+foot is a mid gold where the mock-up's is bronze. The gold-heading check of
+[§13.2](#132-in-the-browser-playwright) holds every gold title to 3:1, with no exception.
+`--gold-warm` `#c8963b`, the foot of Home's "How to play" heading, sits lower on the page, on darker
+felt, and is measured in phase 2.
 
 ### 5.2 Type
 
@@ -694,12 +716,15 @@ at the browser's language setting.
 the browser script calls and the unit tests exercise. In this order:
 
 1. **No twin:** a page with no page of the same content in the other language (the 404 pages) stays.
-2. **A crawler,** recognised by its user agent: stays. The test is a list of named crawlers
-   (Googlebot, bingbot, DuckDuckBot, YandexBot, Baiduspider, Applebot and the link-preview fetchers,
-   such as facebookexternalhit, Slackbot and Twitterbot), plus `bot`, `crawler` and `spider` as whole
-   words. It never matches the letters "bot" inside another word: phone models such as CUBOT appear
-   in WebView user agents. It doesn't match `HeadlessChrome`, so the browser tests exercise the
-   script.
+2. **A crawler,** recognised by its user agent: stays. The test has three parts: a list of named
+   crawlers, whatever their capitals (Googlebot, bingbot, DuckDuckBot, YandexBot, Baiduspider,
+   Applebot, Amazonbot, PetalBot, AhrefsBot, SemrushBot, GPTBot, OAI-SearchBot and the like, and the
+   link-preview fetchers, such as facebookexternalhit, Slackbot and Twitterbot); `bot`, `crawler`
+   and `spider` as whole words; and any word that ends in `Bot` with a capital B and the rest
+   small, as crawlers write their names, so one that is not on the list is still caught. It never
+   matches the letters "bot" inside another word otherwise: phone models such as CUBOT and Cubot
+   appear in WebView user agents. It doesn't match `HeadlessChrome`, so the browser tests exercise
+   the script.
 3. **Not the first page of the visit** (below): stays. The visitor is moving through the site, and
    clicking a language link is such a move.
 4. **The language to show** is the visitor's pick when there is one (`localStorage`,
@@ -718,6 +743,13 @@ to decide. When `sessionStorage` can't be used (every access has a `try`/`catch`
 nothing, because it could not tell the first page from the rest, and moving a visitor on every page
 would trap them in a language they have just left.
 
+**A language link opened in a new tab** starts a new visit there, so the pick must already be
+stored when the tab opens. A click stores it, and so does the middle button. **A known limit:** the
+browser's own menu ("Open link in new tab") tells the page nothing, so that tab has no pick, and a
+visitor abroad who opens "Română" that way is sent back to English. Storing the pick when the menu
+opens would also store it for a visitor who only copies the link, which is worse; a plain click
+on the link is the way out.
+
 **The twin's address** comes from the page's own `<link rel="alternate" hreflang>`, and the script
 keeps only its path, so a preview or a mirror stays on its own origin. A page with no such link has
 no twin.
@@ -726,18 +758,21 @@ no twin.
 `<head>` so the page doesn't flash in the wrong language, reads the browser's time zone with
 `Intl.DateTimeFormat().resolvedOptions().timeZone`:
 
-- `Europe/Bucharest` or `Europe/Chisinau` counts as Romania or Moldova;
-- `UTC` and `Etc/*` count as "can't tell", and so does no time zone at all: a browser that hides
-  its time zone (Tor Browser, Firefox with `resistFingerprinting`) reports UTC, and UTC isn't a
-  location, so the script stays;
+- `Europe/Bucharest`, `Europe/Chisinau` or `Europe/Tiraspol`, which older systems name for
+  Moldova, counts as Romania or Moldova;
+- `UTC`, its other names (`GMT`, `UCT`, `Zulu`, `Universal`, `Greenwich`) and `Etc/*` count as
+  "can't tell", and so does no time zone at all: a browser that hides its time zone (Tor Browser,
+  Firefox with `resistFingerprinting`) reports UTC, and UTC isn't a location, so the script stays;
 - anything else counts as abroad.
 
 Nothing leaves the browser. The script is a classic script, not a module: an Astro `<script>` is a
 deferred module, which would run after the first paint. It is built into one small classic script,
-an IIFE, from `src/scripts/language-redirect.ts`, with Vite or rolldown, which Astro 7 depends on
-(Vite 8 lists esbuild only as an optional peer, so it can't be relied on), and loaded with
-`<script src>`, like every script of the site ([§12](#12-security-and-privacy)); phase 1 settles the
-mechanism and writes it down. Without JavaScript the page stays as asked.
+an IIFE, from `src/scripts/language-redirect.ts`, by a small integration
+(`integrations/language-script.mjs`) that calls Vite's own `build()` in library mode and writes the
+result to `_astro/language.<hash>.js` (Vite 8 lists esbuild only as an optional peer, so it can't
+be relied on). It is loaded with `<script src>`, like every script of the site
+([§12](#12-security-and-privacy)); phase 1's outcome has the details
+([Phase 1](#phase-1-the-base--m--complete)). Without JavaScript the page stays as asked.
 
 **The English 404 page on GitHub Pages.** Pages answers every missing path with the root
 `404.html`, the Romanian page, including paths under `/en/`, which then have no English twin. The
@@ -872,7 +907,11 @@ asked for less motion and the clip is on screen (an `IntersectionObserver`), and
 ### 9.4 Fonts, icons and images made for the site
 
 - **Fonts:** the three `@fontsource` packages, only the weights of [§5.2](#52-type), Latin and Latin
-  Extended. The two used above the fold (Playfair Display 700, Alegreya Sans 400) are preloaded.
+  Extended. The two used above the fold (Playfair Display 700, Alegreya Sans 400) are preloaded:
+  their Latin files on every page; Alegreya Sans's Latin Extended file too on the Romanian pages,
+  whose header has ă; and Playfair Display's where the page's title has a letter outside the Latin
+  file, such as ă, ș or ț. That is two files on an English page and three or four on a Romanian
+  one.
   `font-display: swap`. Each font's OFL notice ships with it.
 - **Icons:** the mock-up's inline stroke SVGs, in `Icon.astro`, `currentColor`. **The Android robot**
   is drawn inline too, as a filled shape (the paths are in `canvas/Downloads.dc.html`): `--android`
@@ -967,7 +1006,8 @@ play by themselves.
   block it ([§12](#12-security-and-privacy)).
 - **Speed:** static HTML; JavaScript only for the small scripts of [§4](#4-code-layout), a few
   kilobytes in all; responsive images, lazy below the fold, with their sizes set so nothing jumps;
-  two preloaded fonts. **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
+  two preloaded fonts (two files on an English page, three or four on a Romanian one:
+  [§9.4](#94-fonts-icons-and-images-made-for-the-site)). **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
   each page's HTML, CSS and JavaScript together under 100 KB compressed, and the images a page
   loads before any scroll under 400 KB at 1440 px.
 
@@ -1137,9 +1177,10 @@ starts each page with the pick for its language stored, so the language script d
 | `npm run dev` | The dev server at `http://localhost:4321` |
 | `npm run check` | `astro check`: types in `.astro` and `.ts` |
 | `npm run build` | `astro build` into `dist/`, then the link check and the budgets. The script sets `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1`: Astro's image step otherwise runs as many tasks at once as there are cores |
+| `npm run build:pages` | The same build as GitHub Pages serves it, with its address and base path, into `build/pages-dist/`, then the link check |
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Vitest |
-| `npm run e2e` | Builds, then Playwright's e2e tests |
+| `npm run e2e` | Runs both builds, then Playwright's e2e tests |
 | `npm run shots` | The comparison pictures and their pairs ([§13.5](#135-comparing-with-the-mock-up)) |
 | `npm run releases:update` | Refreshes `releases.fallback.json` |
 | `docker compose --profile dev up dev` | The dev server in a container, at `http://127.0.0.1:4321`, reloading as files change |
@@ -1155,7 +1196,7 @@ absolute canonical or `hreflang` URLs, so the language script finds no twin
 | Build | `SITE_URL` | `BASE_PATH` | Set by |
 |---|---|---|---|
 | `npm run dev`, `build`, `preview`, `e2e` and `shots`, on a machine and in CI's `build` job | `http://localhost:4321` | `/` | the npm scripts, unless the variable is already set |
-| `deploy.yml`, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | the workflow |
+| `npm run build:pages`, which `deploy.yml` and `npm run e2e` run, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | `tools/pages.mjs`, the one place that names them |
 | The image built from compose, and CI's `docker` job | `http://127.0.0.1:8000` | `/` | the compose file's build argument |
 | The published image (phase 8) | the VPS address, the repository variable `SITE_URL` | `/` | the `publish` job |
 | The image with no argument | none | | the Dockerfile fails |
@@ -1412,7 +1453,7 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 - **Where the work departed from the workflow:** this outcome's first draft was written before the
   first review, which the first review caught; it was taken out and written again here, after both.
 
-### Phase 1: the base — M
+### Phase 1: the base — M ✅ COMPLETE
 
 - **Work:**
   - **first, a small pull request of its own, against `master`:** `.github/dependabot.yml`, with
@@ -1431,9 +1472,9 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
   - `.github/`: CI with its three jobs, the `publish` job waiting for the `SITE_URL` variable,
     `deploy.yml` turned off until phase 7;
   - `tokens.css` and `global.css` ([§5](#5-the-look-tokens-and-parts)), the fonts, the felt, with
-    the pixels behind each text token measured on the real page; a lighter value **proposed to the
-    owner** for any token that fails, the gold headings' foot stop first
-    ([§5.1](#51-colours)), each accepted one written as an M-row;
+    the pixels behind each text token measured on the real page; a lighter foot stop for the gold
+    headings **proposed to the owner** and written as an M-row once accepted
+    ([§5.1](#51-colours)); the text tokens that fail handed to phase 2 with their figures;
   - `Base.astro`, the header (logo, links, current page, the language menu, the Menu button and its
     list), the footer, the skip link, `Icon`, `Ornament`, `Button`, `Panel`;
   - the i18n machinery and both dictionaries with the header's, footer's and metadata's text;
@@ -1460,11 +1501,117 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
     on a phone, with the language menu and the phone menu open;
   - the owner approves.
 
+**Outcome** (branch `site/phase-1-base`, PR #3, merged into `site/v1` with a merge commit; the
+Dependabot file by PR #2, merged into `master`):
+
+- **Built as listed,** with these additions: the two 404 pages are whole (the ornament, the title,
+  one line and the gold button to Home), not left for phase 6, since they are where `Ornament` and
+  `Button` are first seen and tested; `Panel` is written and first used in phase 2. The image is
+  about 67 MB of its 80 MB budget.
+- **The owner's decisions:**
+  - the gold headings' foot stop becomes `#d6ab52` (M17): the mock-up's `#b98a33` measured 2.18:1
+    on the lightest felt behind a title on the real page, and the new value 3.17:1 at its lowest;
+  - the three text tokens that fail on a phone (`--ink-faint`, `--ink-soft`, `--ink-muted`) are
+    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m));
+  - the text the mock-up doesn't have is accepted as proposed: each page's description, the skip
+    link, the 404 pages' line and button, and the version in the footer's last line, with the
+    commit in its `title` (M11);
+  - the actions are pinned by major tag and CI's Node by its major version
+    ([§3.1](#31-always-the-latest-versions));
+  - a second build, with GitHub Pages' base path, is made and tested now (`npm run build:pages`),
+    so that a base-path mistake shows before phase 7;
+  - for this phase only, the implementer ran on Fable 5.2 at medium effort and the reviewers on
+    Fable 5.2 at high effort. [§15.2](#152-how-each-phase-runs) is unchanged.
+- **Astro 7 against what this plan assumed** ([§16](#16-risks)):
+  - i18n with Romanian unprefixed, `build.inlineStylesheets: 'never'` and
+    `vite.build.assetsInlineLimit: 0` work as assumed: no stylesheet and no script is inlined, which
+    the check over `dist/` and a browser test confirm;
+  - `src/pages/en/404.astro` is built as `dist/en/404/index.html`, which Astro doesn't document; the
+    Caddyfile and the smoke script follow it;
+  - the sitemap pairs the two languages and leaves the 404 pages out by itself. It writes no
+    `x-default`; that is only in each page's `<head>`;
+  - `compressHTML` now defaults to `'jsx'`, which drops the space between two inline elements
+    unless it is written as `{" "}`;
+  - `import.meta.env.BASE_URL` ends in a slash when `trailingSlash` says so, not when `base` does,
+    so the site sets `trailingSlash: 'always'` with `build.format: 'directory'`;
+  - Astro 7 puts `dev` and `preview` in the background when it detects a coding agent, so the
+    Playwright configurations and CI start them with `--ignore-lock`.
+- **How the language script is built** ([§7.3](#73-picking-the-language-by-location)): a small
+  integration, `integrations/language-script.mjs`, calls Vite's own `build()` in library mode on
+  `src/scripts/language-redirect.ts` (`formats: ['iife']`, minified, `write: false`, no
+  configuration file), names the result by its content, `_astro/language.<hash>.js`, and writes it
+  into the output when the build is done. `Base.astro` gets that name from a virtual module and
+  loads the file with a plain `<script src>` after the `hreflang` links. In dev a middleware serves
+  the script, built on each request. `vite` is a direct dependency for this.
+- **Where the build departed from this plan:**
+  - `tools/astro.mjs` runs Astro for every npm script, so the build's two caps and the three
+    variables are set in one place and in any shell;
+  - `fonts.css` is hand-written `@font-face` rules over the `@fontsource` files, WOFF2 only: the
+    packages' stylesheets for one subset have no `unicode-range`, so Latin Extended would be
+    fetched on every page;
+  - the time zones: `Europe/Tiraspol` counts as Moldova, and `GMT`, `UCT`, `Zulu`, `Universal` and
+    `Greenwich` count as "can't tell", like `UTC`;
+  - a crawler is also any name that ends in `Bot` with a capital B;
+  - a menu also closes when focus leaves it and when the page comes back from the browser's
+    history, and a language opened with the middle button is a pick;
+  - the language button's accessible name starts with its visible "EN" or "RO";
+  - the footer's Rules link, `/about/#rules`, has no target until phase 5 builds About; the link
+    check passes it from a named list until then;
+  - the dev container gets its `node_modules` volume from a one-shot service, `dev-modules`, so
+    nothing in the checkout ends up owned by root;
+  - the browser tests' two servers have ports of their own (4391 and 4392), so they run while the
+    dev server is up;
+  - the asset import reads each file from the sibling repository's `origin/master`, not from its
+    working tree; the four browser screenshots and the clips wait for phase 4, where they are used.
+- **Two cold reviews,** each by a fresh agent, read-only:
+  - the first, of the whole PR, found 20 problems, none above severity 4. 19 were fixed; the
+    twentieth, the actions' and Node's pinning, stays as it is by the owner's decision. Two it
+    could not confirm without running the code were real: a `node_modules` folder left owned by
+    root by the dev container, and the 404 pages served uncompressed;
+  - the second, of the fix commits, found 10, none above severity 2. Five were fixed in the code
+    and three in this plan; one is written down as a known limit (the browser's own "Open link in
+    new tab" keeps no language pick, [§7.3](#73-picking-the-language-by-location)); one waits for
+    phase 8 (the Dockerfile's early `SITE_URL` check, which makes the install run again when the
+    address differs).
+
+  The owner chose no third review.
+- **What CI caught that the owner's machine did not,** both in the first round of fixes: a dev
+  server started through `npm` outlived its step and held its port, and a `docker compose down`
+  for the dev container took the site's container with it. Both steps now stop only what they
+  started, and check it.
+- **The pictures** (`build/shots/phase-1/`): the header, the language menu and the phone menu
+  match the mock-up to within a pixel or two of text. The footer is taller than the mock-up's,
+  since each of its links is 44 px high (M14), and its last line has the version (M11). At
+  1440 px the licences line runs about 11 px narrower than the mock-up's, with the same size and
+  styles in both sources; the cause is not traced.
+- **Left open:** the three text tokens (phase 2); `--gold-warm`, measured in phase 2; the
+  Romanian Home's title, which starts 38 px higher than the mock-up's at 1440 px until phase 2
+  builds the hero that centres it; the CSP
+  `<meta>` and the size budgets (phase 6); `deploy.yml`, which GitHub can run only from `master`,
+  so it is first tried in phase 7.
+
 ### Phase 2: Home — M
 
-- **Work:** [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
-  language, How to play, the platforms band; the page's phone layout; its text in both languages;
-  its e2e and axe tests.
+- **Work:**
+  - **first, the three text tokens that fail on a phone.** Phase 1 measured each text colour on the
+    site's felt wherever the mock-up puts text of that colour straight on the felt
+    ([§5.1](#51-colours)). At 1440 px all pass but one place (`--ink-faint` at 4.48:1 on the
+    Romanian Home). On a 390 px phone the glow sits behind more of the text, and three fail 4.5:1:
+
+    | Token | Value | Lowest contrast | Where | A value that would reach 4.6:1 there |
+    |---|---|---|---|---|
+    | `--ink-faint` | `#b1bdae` | 3.67:1 | Home, "Android (soon)" in the row of clients | `#cad2c8` |
+    | `--ink-soft` | `#c3cdbd` | 4.19:1 | Home's paragraph in the hero; About's paragraphs on the game | `#ced6c9` |
+    | `--ink-muted` | `#b9c4b3` | 4.37:1 | Home's lines under the four features | `#bfc9b9` |
+
+    The value that would fix `--ink-faint` is lighter than the other two are today, so the three
+    are decided together. Phase 2 measures them again on Home's real text on a phone and proposes
+    to the owner, with pictures, either lighter values for the three or a softer glow on phones.
+    No token changes before the owner decides;
+  - [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
+    language, How to play, the platforms band; the page's phone layout; its text in both languages;
+    its e2e and axe tests. The Romanian title is one line and the mock-up centres it against the
+    card fan, so it starts 38 px lower at 1440 px than phase 1 left it.
 - **Done when:** `compare-en-home`, `compare-ro-home` and their `-phone` are linked; no difference
   remains that the owner hasn't accepted; the owner approves.
 
@@ -1506,7 +1653,8 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 
 ### Phase 6: finish — M
 
-- **Work:** the 404 pages ([§6.6](#66-the-404-pages)); the metadata, sitemap, `robots.txt`, the
+- **Work:** a last look at the 404 pages, which phase 1 built whole
+  ([§6.6](#66-the-404-pages)); the metadata, sitemap, `robots.txt`, the
   sharing pictures and the structured data ([§11](#11-search-engines-sharing-and-speed)); the CSP,
   one policy for both the headers and the `<meta>`, and its tests ([§12](#12-security-and-privacy));
   the size budgets; a full keyboard and screen reader pass over every page (NVDA or VoiceOver, by
@@ -1542,7 +1690,10 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
     Caddy or the game's, its address, HTTPS;
   - **the repository variable `SITE_URL` set to that address, and the image published** for the
     first time, so the first image is of this phase's own tag
-    ([§14.2](#142-versions-tags-and-the-changelog));
+    ([§14.2](#142-versions-tags-and-the-changelog)). The Dockerfile asks for `SITE_URL` above
+    `npm ci`, so that a missing address fails at once; the cost is that the install runs again
+    whenever the address differs, as it will in the `publish` job. Weigh the two then: the check in
+    a stage of its own, or the seconds accepted;
   - **the language by IP address** ([§7.3](#73-picking-the-language-by-location)): the Caddy build
     with a GeoIP module, the country database (DB-IP Lite Country or MaxMind GeoLite2, the owner
     choosing) and its monthly refresh, the `/country` endpoint the script asks (D23), the time zone
@@ -1581,7 +1732,7 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 | The image's build has no network, or no token | The fallback, and the build says so; the token is a BuildKit secret, so it is never in a layer |
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
-| The gold page titles fail 3:1 on the lighter felt, in the mock-up too | Measured in phase 1; a lighter foot stop for the gradient is proposed to the owner, and is an M-row once accepted; the check of §13.2 reports them until then ([§5.1](#51-colours)) |
+| The gold page titles fail 3:1 on the lighter felt, in the mock-up | Measured in phase 1, and the owner accepted a lighter foot stop for the gradient, `#d6ab52` (M17); the check of §13.2 holds every gold title to 3:1 on the felt as rendered ([§5.1](#51-colours)). Home's `--gold-warm` heading is measured in phase 2 |
 | GitHub turns off a scheduled workflow after 60 days with no activity in the repository, so new releases would stop reaching the site | The deploy workflow's summary names the releases it found; the release trigger of §8 removes the need; until then, a push or a manual run re-enables it, and phase 7's outcome says so |
 | GitHub Pages' limits: no headers, a base path, a `robots.txt` that crawlers ignore | The `<meta>` CSP; `localizedPath` for every link, so the base path is one setting; the sitemap submitted by hand ([§11](#11-search-engines-sharing-and-speed)); all go with the VPS |
 | A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address replaces the time zone on the VPS ([§7.3](#73-picking-the-language-by-location)) |

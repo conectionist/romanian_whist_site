@@ -8,20 +8,93 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
-**Status:** planned. The design is approved and the plan is written; nothing is built yet.
+**Status:** being built. The base is in place: the project, the look, the header and footer, both
+languages and the choice between them, the tests, Docker and CI. The four pages have their titles,
+and their content comes next.
 
 - [`docs/site-plan.md`](docs/site-plan.md) is the plan: the technology, every page, and the phases
   that build it.
 - [`docs/site-mockup/`](docs/site-mockup/README.md) is the design the site is built to, with a
   picture of every page in both languages.
 
-It will be a static site, built with [Astro](https://astro.build/) and TypeScript, for wide windows
-and phones alike. It runs in Docker, as Caddy serving the built pages, with Docker Compose, and is
-published on GitHub Pages until it moves to its own server. Building and running it are described
-here once phase 1 has set it up.
+It is a static site, built with [Astro](https://astro.build/) and TypeScript, for wide windows and
+phones alike. It runs in Docker, as Caddy serving the built pages, with Docker Compose, and will be
+published on GitHub Pages until it moves to its own server.
 
 The game is called Romanian Whist in English and Whist in Romanian. The site's Romanian pages are at
 the root (`/downloads/`) and its English pages under `/en/` (`/en/downloads/`).
+
+## Building and running
+
+### With Docker alone
+
+Nothing but Docker is needed. Build one image at a time.
+
+| Command | Does |
+|---|---|
+| `docker compose build site`, then `docker compose up site` | The site as it is deployed, Caddy serving the built pages, at <http://127.0.0.1:8000> |
+| `docker compose --profile dev up dev` | The dev server, at <http://127.0.0.1:4321>, reloading as files change |
+
+- **Another port:** `SITE_PORT=8001 docker compose build site` and the same for `up` (the pages name
+  themselves by the address they are built with), or `DEV_PORT=4400` for the dev server.
+- **The commit in the footer:** the image's build has no git history to ask, so it is told:
+  `SITE_COMMIT=$(git rev-parse --short HEAD) docker compose build site`.
+- **The dev server runs as you,** not as root, so it leaves no root-owned file in the checkout. It
+  takes your user from `UID` and `GID`, and 1000 for each when they are unset. Most shells don't
+  export `UID`, so a user other than 1000 runs `export UID GID=$(id -g)` first, or puts both in a
+  `.env` file beside `compose.yaml`. The packages live in a Docker volume, `node_modules`, not in
+  the checkout: a one-shot service, `dev-modules`, gives that volume to your user before the dev
+  server starts, since Docker makes a new volume root's. It also makes the empty `node_modules`
+  folder the volume is mounted on, as yours: Docker would make a missing one as root. npm's cache and the user's home are in
+  the container's `/tmp`. The container may use two processors at most.
+- **Any other image build** needs its address: `docker build --build-arg
+  SITE_URL=https://the.site.address .` fails without one, because the canonical links, the
+  `hreflang` links and the sitemap are made from it.
+
+`deploy/docker-compose.yml` runs the published image with automatic HTTPS, with the settings named
+in `deploy/.env.example`. No image is published yet.
+
+### With Node
+
+Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
+
+| Command | Does |
+|---|---|
+| `npm run dev` | The dev server at <http://localhost:4321> |
+| `npm run check` | The types, in `.astro` and `.ts` files |
+| `npm test` | The unit tests |
+| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language and that nothing is inline |
+| `npm run preview` | Serves `dist/` |
+| `npm run e2e` | Builds twice, as served here and as GitHub Pages serves it, then runs the browser tests. `npx playwright install chromium` once first |
+| `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
+
+Every script runs Astro through `tools/astro.mjs`, which caps the image step at two threads, so a
+build doesn't take every core, and gives the build a local address (`SITE_URL`,
+`http://localhost:4321`), base path (`BASE_PATH`, `/`) and commit (`SITE_COMMIT`) unless they are
+set. A bare `astro build` fails for want of `SITE_URL`.
+
+On a machine someone is using, run the heavy ones under `nice`, with few workers, one at a time:
+
+```
+nice -n 19 npm run build
+nice -n 19 npx vitest run --maxWorkers=2
+nice -n 19 npm run e2e
+```
+
+The browser tests start their own servers on ports 4391 and 4392, so they run while the dev server
+is up; `SITE_PORT` and `PAGES_PORT` choose others. To run them against the image instead, with the container up:
+`SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts`, and
+`node tools/smoke.mjs --url http://127.0.0.1:8000` checks its pages, 404 pages, headers and caching.
+
+Astro starts `dev` and `preview` in the background when a coding agent runs them: `npx astro dev
+stop` and `npx astro preview stop` stop such a server.
+
+### The pictures and the icons
+
+`python3 tools/import_assets.py` copies the cards, the felt and the clients' screenshots from
+checkouts of the other repositories beside this one, at their `origin/master`, and writes
+`src/assets/SOURCES.md`. `node tools/make_icons.mjs` makes the icons in `public/` from
+`public/favicon.svg`. Both outputs are committed, so neither tool runs in a build.
 
 ## The game
 

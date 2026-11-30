@@ -1,0 +1,81 @@
+---
+import alegreyaLatinExt from "@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-400-normal.woff2?url";
+import alegreyaLatin from "@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2?url";
+import playfairLatinExt from "@fontsource/playfair-display/files/playfair-display-latin-ext-700-normal.woff2?url";
+import playfairLatin from "@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2?url";
+import { languageScriptPath } from "virtual:language-script";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import SkipLink from "../components/SkipLink.astro";
+import { pagePaths, type PageId } from "../data/pages";
+import { assetPath, languages, localizedPath, t, type Lang } from "../i18n";
+import "../styles/fonts.css";
+import "../styles/tokens.css";
+import "../styles/global.css";
+
+// A character that is not in the fonts' Latin files: the complement of their unicode-range.
+const beyondLatin = /[^\u0000-\u00FF\u0131\u0152\u0153\u02BB\u02BC\u02C6\u02DA\u02DC\u0304\u0308\u0329\u2000-\u206F\u20AC\u2122\u2191\u2193\u2212\u2215\uFEFF\uFFFD]/;
+
+interface Props {
+  lang: Lang;
+  /** One of the four pages, or the 404 page. */
+  page: PageId | "notFound";
+}
+
+const { lang, page } = Astro.props;
+const text = t(lang);
+const current = page === "notFound" ? null : page;
+const title = page === "home" ? text.brand : `${text.pageTitles[page]} · ${text.brand}`;
+const absolute = (language: Lang, path: string) => new URL(localizedPath(language, path), Astro.site).href;
+
+// Romanian's ă, ș and ț are in the Latin Extended files. Every Romanian page has them in its
+// header, set in Alegreya Sans; Playfair Display's file is for the title, where only some do.
+const heading = page === "home" ? text.home.titleLines.join(" ") : text[page].title;
+const preloads = [
+  playfairLatin,
+  ...(beyondLatin.test(heading) ? [playfairLatinExt] : []),
+  alegreyaLatin,
+  ...(lang === "ro" ? [alegreyaLatinExt] : []),
+];
+
+// GitHub Pages answers every missing address with the Romanian 404 page: these tell the script
+// which addresses are English ones, and where the English 404 page is.
+const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix": localizedPath("en", "/"), "data-english-not-found": localizedPath("en", "/404/") } : {};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={text.descriptions[page]} />
+    <meta name="theme-color" content="#0b2a1e" />
+    {
+      current ? (
+        <>
+          <link rel="canonical" href={absolute(lang, pagePaths[current])} />
+          {languages.map((language) => (
+            <link rel="alternate" hreflang={language} href={absolute(language, pagePaths[current])} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={absolute("en", pagePaths[current])} />
+        </>
+      ) : (
+        <meta name="robots" content="noindex" />
+      )
+    }
+    <script is:inline src={assetPath(languageScriptPath)} {...pagesRule}></script>
+    <link rel="icon" href={assetPath("/favicon.ico")} sizes="32x32" />
+    <link rel="icon" href={assetPath("/favicon.svg")} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={assetPath("/apple-touch-icon.png")} />
+    {preloads.map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+  </head>
+  <body class:list={{ "glow-home": page === "home" }}>
+    <SkipLink lang={lang} />
+    <Header lang={lang} current={current} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer lang={lang} />
+  </body>
+</html>

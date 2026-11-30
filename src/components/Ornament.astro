@@ -1,0 +1,48 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  /** Home's is larger than the other pages'. */
+  size?: "large" | "small";
+}
+
+const { size = "small" } = Astro.props;
+---
+
+<div class:list={["ornament", size]} aria-hidden="true">
+  <span class="line"></span>
+  <span class="diamond"></span>
+  <Icon name="spade" size={size === "large" ? 22 : 20} />
+  <span class="diamond"></span>
+  <span class="line end"></span>
+</div>
+
+<style>
+  .ornament {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--gold);
+  }
+
+  .line {
+    width: 90px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold));
+  }
+
+  .line.end {
+    background: linear-gradient(90deg, var(--gold), transparent);
+  }
+
+  .large .line {
+    width: 110px;
+  }
+
+  .diamond {
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    border: 1px solid var(--gold);
+  }
+</style>

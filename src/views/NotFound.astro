@@ -1,0 +1,37 @@
+---
+import Button from "../components/Button.astro";
+import Ornament from "../components/Ornament.astro";
+import Base from "../layouts/Base.astro";
+import { pagePaths } from "../data/pages";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).notFound;
+---
+
+<Base lang={lang} page="notFound">
+  <section class="page-top" aria-labelledby="page-title">
+    <Ornament />
+    <h1 id="page-title" class="gold-title">{text.title}</h1>
+    <p class="line">{text.line}</p>
+    <div class="action">
+      <Button href={localizedPath(lang, pagePaths.home)}>{text.home}</Button>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .line {
+    max-width: 520px;
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+
+  .action {
+    margin-top: 12px;
+  }
+</style>

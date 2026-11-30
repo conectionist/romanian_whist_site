@@ -1,0 +1,58 @@
+import type { Dictionary } from "./en";
+
+// The Romanian text, the default language. The game's words are the clients' own translations.
+export const ro: Dictionary = {
+  brand: "Whist",
+  skipToContent: "Sari la conținut",
+  languages: { en: "English", ro: "Română" },
+  languageCodes: { en: "EN", ro: "RO" },
+  clients: { desktop: "Desktop", terminal: "Terminal", browser: "Browser", server: "Server" },
+  pageTitles: {
+    downloads: "Descărcări",
+    screenshots: "Imagini",
+    about: "Despre",
+    notFound: "Pagină negăsită",
+  },
+  descriptions: {
+    home: "Jocul de cărți în care spui exact câte mâini faci, apoi faci exact atâtea. Împotriva roboților sau online, cu prietenii.",
+    downloads: "Joacă cum vrei. Pe desktop, în terminal sau în browser.",
+    screenshots: "Vezi jocul în acțiune. Jocuri reale, din fiecare versiune.",
+    about: "Spune câte mâini faci. Apoi fă exact atâtea.",
+    notFound: "Pagina pe care ai cerut-o nu există sau a fost mutată.",
+  },
+  header: {
+    navLabel: "Principal",
+    play: "Joacă online",
+    downloads: "Descărcări",
+    screenshots: "Imagini",
+    about: "Despre",
+    langLabel: "Limba: română",
+    menu: "Meniu",
+  },
+  footer: {
+    motto: "Un singur joc. Oriunde.",
+    blurb: "Gratuit și open source. Toate versiunile sunt construite pe același motor de joc.",
+    play: "Joacă",
+    playOnline: "Joacă online",
+    downloads: "Descărcări",
+    screenshots: "Imagini",
+    rules: "Regulament",
+    source: "Cod sursă",
+    engine: "Motorul de joc",
+    help: "Ajutor",
+    report: "Raportează o problemă",
+    about: "Despre",
+    licences: "Aplicațiile sub GPL-3.0; motorul, serverul și pagina web sub AGPL-3.0",
+    commit: "Commit {commit}",
+    commitUnknown: "Commit necunoscut",
+  },
+  home: { titleLines: ["Whist"] },
+  downloads: { title: "Joacă cum vrei." },
+  screenshots: { title: "Vezi jocul în acțiune." },
+  about: { title: "Despre joc" },
+  notFound: {
+    title: "Cartea asta nu e în pachet.",
+    line: "Pagina pe care ai cerut-o nu există sau a fost mutată.",
+    home: "Înapoi la pagina principală",
+  },
+};

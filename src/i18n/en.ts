@@ -1,0 +1,58 @@
+// The English text: the source, and the shape ro.ts must match.
+export const en = {
+  brand: "Romanian Whist",
+  skipToContent: "Skip to content",
+  languages: { en: "English", ro: "Română" },
+  languageCodes: { en: "EN", ro: "RO" },
+  clients: { desktop: "Desktop", terminal: "Terminal", browser: "Browser", server: "Server" },
+  pageTitles: {
+    downloads: "Downloads",
+    screenshots: "Screenshots",
+    about: "About",
+    notFound: "Page not found",
+  },
+  descriptions: {
+    home: "The trick-taking game where you say exactly how many tricks you will take, then take exactly that many. Against computer players, or with friends online.",
+    downloads: "Play your way. On your desktop, in your terminal, or in your browser.",
+    screenshots: "See it in play. Real games, from every version.",
+    about: "Say how many tricks you will take. Then take exactly that many.",
+    notFound: "The page you asked for doesn't exist, or it has moved.",
+  },
+  header: {
+    navLabel: "Main",
+    play: "Play Online",
+    downloads: "Downloads",
+    screenshots: "Screenshots",
+    about: "About",
+    langLabel: "Language: English",
+    menu: "Menu",
+  },
+  footer: {
+    motto: "One game. Everywhere.",
+    blurb: "Free and open source. Every version is built on the same game engine.",
+    play: "Play",
+    playOnline: "Play online",
+    downloads: "Downloads",
+    screenshots: "Screenshots",
+    rules: "Rules",
+    source: "Source code",
+    engine: "Engine",
+    help: "Help",
+    report: "Report a problem",
+    about: "About",
+    licences: "Apps under GPL-3.0; the engine, server and browser page under AGPL-3.0",
+    commit: "Commit {commit}",
+    commitUnknown: "Unknown commit",
+  },
+  home: { titleLines: ["Romanian", "Whist"] },
+  downloads: { title: "Play your way." },
+  screenshots: { title: "See it in play." },
+  about: { title: "About the game" },
+  notFound: {
+    title: "This card isn't in the deck.",
+    line: "The page you asked for doesn't exist, or it has moved.",
+    home: "Back to the home page",
+  },
+};
+
+export type Dictionary = typeof en;

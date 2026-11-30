@@ -1,0 +1,49 @@
+---
+interface Props {
+  href: string;
+  variant?: "gold" | "outline";
+}
+
+const { href, variant = "gold" } = Astro.props;
+---
+
+<a class:list={["button", variant]} href={href}><slot name="icon" /><slot /></a>
+
+<style>
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 54px;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    font-size: 19px;
+    text-decoration: none;
+  }
+
+  .gold {
+    padding: 0 32px;
+    background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+    color: var(--button-ink);
+    box-shadow:
+      0 8px 22px color-mix(in srgb, var(--button-bottom) 28%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .gold:hover {
+    color: var(--button-ink);
+    filter: brightness(1.07);
+  }
+
+  .outline {
+    padding: 0 30px;
+    border: 1.5px solid var(--gold);
+    background: rgba(0, 0, 0, 0.15);
+    color: var(--gold-text);
+  }
+
+  .outline:hover {
+    color: var(--gold-text);
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+  }
+</style>

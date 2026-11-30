@@ -1,0 +1,38 @@
+{
+  "name": "romanian_whist_site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The website of Romanian Whist",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "node tools/astro.mjs dev",
+    "check": "node tools/astro.mjs check",
+    "build": "node tools/astro.mjs build && node tools/check_links.mjs",
+    "build:pages": "node tools/astro.mjs --pages build && node tools/check_links.mjs --pages",
+    "preview": "node tools/astro.mjs preview",
+    "test": "vitest run",
+    "e2e": "npm run build && npm run build:pages && playwright test",
+    "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "3.7.6",
+    "@fontsource/alegreya-sans": "5.3.0",
+    "@fontsource/cormorant-garamond": "5.3.0",
+    "@fontsource/playfair-display": "5.3.0",
+    "astro": "7.4.13",
+    "sharp": "0.35.6",
+    "vite": "8.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
