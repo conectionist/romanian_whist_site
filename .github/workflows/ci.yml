@@ -167,11 +167,12 @@ jobs:
 
       - name: The image refuses to build without a SITE_URL
         run: |
-          if docker build --target build . > "$RUNNER_TEMP/no-url.log" 2>&1; then
+          if docker build --progress=plain --target build . > "$RUNNER_TEMP/no-url.log" 2>&1; then
             echo "The image built with no SITE_URL."
             exit 1
           fi
-          grep -q "SITE_URL is not set" "$RUNNER_TEMP/no-url.log" || { cat "$RUNNER_TEMP/no-url.log"; exit 1; }
+          # The line the check itself printed. The log also quotes the Dockerfile's line, which holds the same words.
+          grep -qE '^#[0-9]+ [0-9.]+ SITE_URL is not set' "$RUNNER_TEMP/no-url.log" || { cat "$RUNNER_TEMP/no-url.log"; exit 1; }
 
       - uses: actions/setup-node@v7
         with:
