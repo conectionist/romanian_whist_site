@@ -259,7 +259,11 @@ tests/
   e2e/                  Playwright: pages, behaviour, accessibility
   look/                 Playwright: the comparison screenshots (§13.5)
 tools/
+  astro.mjs             runs Astro for every npm script: the build's two caps, and SITE_URL,
+                        BASE_PATH and SITE_COMMIT when they are unset (§14.1)
+  pages.mjs             GitHub Pages' address, base path and output folder, in one place
   import_assets.py      copies the art and screenshots from the sibling repositories (§9)
+  make_icons.mjs        the PNG and ICO icons, from public/favicon.svg (§9.4)
   make_clips.sh         the GIFs to video (§9.3)
   pair_shots.py         the site's pictures beside the mock-up's
   check_links.mjs       every internal link and anchor in dist/ resolves, in both languages;
@@ -355,19 +359,22 @@ mock-up's pictures it is about `rgb(25, 81, 49)` behind notes, captions and Home
 and as light as `rgb(34, 100, 64)` at the glow's centre, behind each page's title. The contrast of
 `--ink-faint` is what that changes: the mock-up's `#a9b5a6` is 7.2:1 on `--felt` but **4.35:1 on
 `rgb(25, 81, 49)`**, under 4.5:1. The site's `#b1bdae` is 4.76:1 there (and 7.9:1 on `--felt`),
-still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15).
+still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15). Those figures
+are from the mock-up's pictures; on the site's own felt the glow reaches further, and `#b1bdae`
+measures lower in places, which is the open question below.
 
 Every pair of text and background is checked for a contrast of 4.5:1 at least (3:1 for large
 text), **on the felt as rendered, not on `--felt`**. axe reports text over a background image as
 "incomplete", not as a violation, so the browser tests count its incomplete colour-contrast results
 as failures and sample the rendered pixels behind text where axe can't
-([§13.2](#132-in-the-browser-playwright)). Phase 1 measures the pixels behind each text token on
-the real page, and **proposes** a lighter value to the owner for any token that fails. Nothing
+([§13.2](#132-in-the-browser-playwright)). Phase 1 measured the pixels behind each text token on
+the real page. A token that fails comes to the owner with a **proposed** lighter value: nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
 in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 and M17 are the ones decided
 so far. **Three text tokens are still open:** on a phone, where the glow sits behind more of the
 text, `--ink-faint`, `--ink-soft` and `--ink-muted` measure under 4.5:1 where the mock-up puts them
-straight on the felt. Phase 2 measures them on Home's real text and brings the owner a proposal
+straight on the felt, and `--ink-faint` is just under it in one place at 1440 px too (4.48:1).
+Phase 2 measures them on Home's real text and brings the owner a proposal
 ([Phase 2](#phase-2-home--m)).
 
 **The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
@@ -733,6 +740,13 @@ reads a marker in `sessionStorage` (`whist-site-visit`), and when there is none,
 to decide. When `sessionStorage` can't be used (every access has a `try`/`catch`), the script does
 nothing, because it could not tell the first page from the rest, and moving a visitor on every page
 would trap them in a language they have just left.
+
+**A language link opened in a new tab** starts a new visit there, so the pick must already be
+stored when the tab opens. A click stores it, and so does the middle button. **A known limit:** the
+browser's own menu ("Open link in new tab") tells the page nothing, so that tab has no pick, and a
+visitor abroad who opens "Română" that way is sent back to English. Storing the pick when the menu
+opens would also store it for a visitor who only copies the link, which is worse; a plain click
+on the link is the way out.
 
 **The twin's address** comes from the page's own `<link rel="alternate" hreflang>`, and the script
 keeps only its path, so a preview or a mirror stays on its own origin. A page with no such link has
@@ -1158,9 +1172,10 @@ starts each page with the pick for its language stored, so the language script d
 | `npm run dev` | The dev server at `http://localhost:4321` |
 | `npm run check` | `astro check`: types in `.astro` and `.ts` |
 | `npm run build` | `astro build` into `dist/`, then the link check and the budgets. The script sets `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1`: Astro's image step otherwise runs as many tasks at once as there are cores |
+| `npm run build:pages` | The same build as GitHub Pages serves it, with its address and base path, into `build/pages-dist/`, then the link check |
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Vitest |
-| `npm run e2e` | Builds, then Playwright's e2e tests |
+| `npm run e2e` | Runs both builds, then Playwright's e2e tests |
 | `npm run shots` | The comparison pictures and their pairs ([§13.5](#135-comparing-with-the-mock-up)) |
 | `npm run releases:update` | Refreshes `releases.fallback.json` |
 | `docker compose --profile dev up dev` | The dev server in a container, at `http://127.0.0.1:4321`, reloading as files change |
@@ -1176,7 +1191,7 @@ absolute canonical or `hreflang` URLs, so the language script finds no twin
 | Build | `SITE_URL` | `BASE_PATH` | Set by |
 |---|---|---|---|
 | `npm run dev`, `build`, `preview`, `e2e` and `shots`, on a machine and in CI's `build` job | `http://localhost:4321` | `/` | the npm scripts, unless the variable is already set |
-| `deploy.yml`, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | the workflow |
+| `npm run build:pages`, which `deploy.yml` and `npm run e2e` run, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | `tools/pages.mjs`, the one place that names them |
 | The image built from compose, and CI's `docker` job | `http://127.0.0.1:8000` | `/` | the compose file's build argument |
 | The published image (phase 8) | the VPS address, the repository variable `SITE_URL` | `/` | the `publish` job |
 | The image with no argument | none | | the Dockerfile fails |
@@ -1452,9 +1467,9 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
   - `.github/`: CI with its three jobs, the `publish` job waiting for the `SITE_URL` variable,
     `deploy.yml` turned off until phase 7;
   - `tokens.css` and `global.css` ([§5](#5-the-look-tokens-and-parts)), the fonts, the felt, with
-    the pixels behind each text token measured on the real page; a lighter value **proposed to the
-    owner** for any token that fails, the gold headings' foot stop first
-    ([§5.1](#51-colours)), each accepted one written as an M-row;
+    the pixels behind each text token measured on the real page; a lighter foot stop for the gold
+    headings **proposed to the owner** and written as an M-row once accepted
+    ([§5.1](#51-colours)); the text tokens that fail handed to phase 2 with their figures;
   - `Base.astro`, the header (logo, links, current page, the language menu, the Menu button and its
     list), the footer, the skip link, `Icon`, `Ornament`, `Button`, `Panel`;
   - the i18n machinery and both dictionaries with the header's, footer's and metadata's text;
@@ -1579,7 +1594,10 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
     Caddy or the game's, its address, HTTPS;
   - **the repository variable `SITE_URL` set to that address, and the image published** for the
     first time, so the first image is of this phase's own tag
-    ([§14.2](#142-versions-tags-and-the-changelog));
+    ([§14.2](#142-versions-tags-and-the-changelog)). The Dockerfile asks for `SITE_URL` above
+    `npm ci`, so that a missing address fails at once; the cost is that the install runs again
+    whenever the address differs, as it will in the `publish` job. Weigh the two then: the check in
+    a stage of its own, or the seconds accepted;
   - **the language by IP address** ([§7.3](#73-picking-the-language-by-location)): the Caddy build
     with a GeoIP module, the country database (DB-IP Lite Country or MaxMind GeoLite2, the owner
     choosing) and its monthly refresh, the `/country` endpoint the script asks (D23), the time zone
