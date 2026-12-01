@@ -81,7 +81,10 @@ for (const size of sizes) {
   test(`en-screenshot-viewer${size.suffix}`, async ({ browser }) => {
     const page = await openPage(browser, size, "en", "screenshots");
     await page.locator("a[data-tile]").first().click();
-    await page.locator("#screenshot-viewer img").evaluate((image: HTMLImageElement) => image.decode());
+    await page.waitForFunction(() => {
+      const image = document.querySelector<HTMLImageElement>("#screenshot-viewer img");
+      return image !== null && !image.classList.contains("pending") && image.complete && image.naturalWidth > 0;
+    });
     await page.screenshot({ path: join(outDir, `en-screenshot-viewer${size.suffix}.png`), animations: "disabled" });
     await page.context().close();
   });

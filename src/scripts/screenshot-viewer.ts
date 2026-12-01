@@ -19,12 +19,29 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   let tiles: HTMLAnchorElement[] = [];
   let current = 0;
   let opener: HTMLElement | null = null;
+  // Which picture is the one being waited for, so that a file that arrives late is not taken for the current one.
+  let loading = 0;
+
+  // The browser paints the old picture until the new file has come: it is hidden instead, in a box of the new one's shape.
+  const load = (tile: HTMLAnchorElement): void => {
+    const token = ++loading;
+    const thumbnail = tile.querySelector("img");
+    image.style.setProperty("--ratio", String(Number(thumbnail?.getAttribute("width")) / Number(thumbnail?.getAttribute("height"))));
+    image.classList.add("pending");
+    image.src = tile.href;
+    const ready = (): void => {
+      if (token === loading) {
+        image.classList.remove("pending");
+      }
+    };
+    image.decode().then(ready, ready);
+  };
 
   const show = (index: number): void => {
     current = index;
     const tile = tiles[index];
     const words = tile.querySelector<HTMLElement>("[data-caption]");
-    image.src = tile.href;
+    load(tile);
     image.alt = words?.textContent?.trim() ?? "";
     client.textContent = tile.querySelector("[data-badge]")?.textContent ?? "";
     // A copy of the caption's nodes, so that a word of another language keeps its own `lang`.
@@ -45,6 +62,10 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
         return;
       }
       event.preventDefault();
+      // A close that has not been announced yet is of the opening before this one: its tile gets the focus now.
+      if (!dialog.open) {
+        giveFocusBack();
+      }
       opener = tile;
       show(index);
       dialog.showModal();
@@ -57,9 +78,18 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   part<HTMLButtonElement>("[data-viewer-close]")?.addEventListener("click", () => dialog.close());
 
   // Safari doesn't focus a link that was clicked, so the browser has no tile to give focus back to.
-  dialog.addEventListener("close", () => {
+  const giveFocusBack = (): void => {
     opener?.focus();
     opener = null;
+  };
+  // The event comes as a task of its own, so the viewer may be open again by then: that close was already dealt with.
+  dialog.addEventListener("close", () => {
+    if (dialog.open) {
+      return;
+    }
+    loading += 1;
+    image.removeAttribute("src");
+    giveFocusBack();
   });
 
   dialog.addEventListener("keydown", (event) => {

@@ -335,6 +335,106 @@ for (const lang of langs) {
       await expect(tile).toBeFocused();
     });
 
+    test("shows no picture under another's caption: the old one goes while the next one loads", async ({ page }) => {
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[1], async (route) => {
+        await gate;
+        await route.continue();
+      });
+
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      // The caption is the next picture's at once, and the picture that was there is not shown under it.
+      expect((await shownIn(page)).caption).toBe(page_.captions.bidding);
+      await expect(picture).toBeHidden();
+      expect(await picture.evaluate((image: HTMLImageElement) => image.complete)).toBe(false);
+      // Its box is held, so that the caption does not move when the picture comes.
+      const held = (await picture.boundingBox())!;
+      const caption = (await viewer(page).locator("figcaption").boundingBox())!;
+      expect(held.width).toBeGreaterThan(300);
+
+      release();
+      await expect(picture).toBeVisible();
+      const now = await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
+      expect(now).toEqual({ width: 1920, path: hrefs[1] });
+      const after = (await picture.boundingBox())!;
+      expect(Math.abs(after.height - held.height)).toBeLessThan(3);
+      expect(Math.abs((await viewer(page).locator("figcaption").boundingBox())!.y - caption.y)).toBeLessThan(3);
+    });
+
+    test("ignores a picture that arrives after the visitor has moved on", async ({ page }) => {
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[1], async (route) => {
+        await gate;
+        await route.continue();
+      });
+
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      await expect(picture).toBeHidden();
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      await expect(picture).toBeVisible();
+      const current = () => picture.evaluate((image: HTMLImageElement) => new URL(image.currentSrc).pathname);
+      expect(await current()).toBe(hrefs[2]);
+
+      // The slow one answers now, for a picture nobody is looking at.
+      release();
+      await page.waitForTimeout(400);
+      expect(await current()).toBe(hrefs[2]);
+      await expect(picture).toBeVisible();
+      expect((await shownIn(page)).position).toBe(position(lang, 3, 18));
+      expect((await shownIn(page)).caption).toBe(page_.captions.sixPlayers);
+    });
+
+    test("opens another tile with no trace of the last picture, and clears it when it closes", async ({ page }) => {
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      await openFrom(page, 0);
+      await expect(picture).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(viewer(page)).not.toHaveJSProperty("open", true);
+      await expect(picture).not.toHaveAttribute("src");
+
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[4], async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await openFrom(page, 4);
+      expect((await shownIn(page)).caption).toBe(page_.captions.finalResults);
+      await expect(picture).toBeHidden();
+      expect(await picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(false);
+
+      release();
+      await expect(picture).toBeVisible();
+      expect(await picture.evaluate((image: HTMLImageElement) => new URL(image.currentSrc).pathname)).toBe(hrefs[4]);
+    });
+
+    test("is not confused by a close that is announced after it opened again", async ({ page }) => {
+      // The dialog's close event comes as a later task: close it and open another tile in the same one.
+      await openFrom(page, 2);
+      await page.evaluate(() => {
+        const dialog = document.querySelector("#screenshot-viewer") as HTMLDialogElement;
+        dialog.close();
+        document.querySelectorAll<HTMLAnchorElement>("a[data-tile]")[5].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      });
+      await page.waitForTimeout(100);
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      expect((await shownIn(page)).position).toBe(position(lang, 6, 18));
+      await expect(viewer(page).locator("img")).toBeVisible();
+      expect(await viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1920);
+
+      await page.keyboard.press("Escape");
+      await expect(tiles(page).nth(5)).toBeFocused();
+    });
+
     test("keeps the Tab key off the page behind, both ways round", async ({ page }) => {
       await openFrom(page);
       // The dialog has three controls. After the last the browser may take the focus to its own, and the page has none to give it: it never goes to the page behind.

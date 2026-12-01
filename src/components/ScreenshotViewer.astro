@@ -118,6 +118,13 @@ const text = t(lang).screenshots;
     box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
   }
 
+  /* While its file loads, the picture is not shown and its box keeps the shape the file will have, so the caption stays where it is. */
+  .figure img.pending {
+    visibility: hidden;
+    width: min(100%, calc(78vh * var(--ratio)));
+    aspect-ratio: var(--ratio);
+  }
+
   figcaption {
     display: flex;
     flex-wrap: wrap;
