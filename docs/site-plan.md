@@ -1,12 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phase 1 of 8 is built, 2026-11-30.** Phase 0, the mock-up and this plan, is complete
-> (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30, PR #3,
-> merged into the feature branch, `site/v1`): the project, the look, the header and footer, both
-> languages and the language choice, the tests, Docker and CI. The four pages have their title and
-> an empty body; phase 2 builds Home ([§15](#15-phases)). The owner has settled the decisions
-> marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the
-> others.
+> **Status: phases 1 and 2 of 8 are built, 2026-12-01.** Phase 0, the mock-up and this plan, is
+> complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30,
+> PR #3, merged into the feature branch, `site/v1`): the project, the look, the header and footer,
+> both languages and the language choice, the tests, Docker and CI. Phase 2, Home, is complete
+> (2026-12-01, PR #4). The other three pages have their title and an empty body; phase 3 builds
+> Downloads and the release data ([§15](#15-phases)). The owner has settled the decisions marked
+> "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -135,6 +135,7 @@ components and data files.
 | M16 | The canvas opens in Romanian; the language is a setting the visitor changes | On the first page of a visit, a visitor from outside Romania and Moldova who lands on a Romanian page is sent to its English twin, and one from Romania or Moldova who lands on an English page to its Romanian twin; a language picked in the menu always wins | The owner's wish: the game is mostly played by Romanians, and the rest should read English ([§7.3](#73-picking-the-language-by-location), D5) |
 | M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
 | M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
+| M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -225,7 +226,8 @@ src/
     ro.ts               the Romanian text, the default
     index.ts            Lang ('ro' | 'en'), t(lang), localizedPath(), otherLang()
   data/
-    releases.ts         the build-time fetch from GitHub, mapped to platforms (§8)
+    release-fetch.ts    asks GitHub for a client's latest release and keeps what the site uses (§8)
+    releases.ts         the build's release data: the files of each system, or the fallback (§8)
     releases.fallback.json  the last good answer, for a build that can't reach GitHub
     screenshots.ts      the 18 screenshots: file, client, caption key
     computer-players.ts the nine computer players
@@ -240,7 +242,7 @@ src/
     Header.astro  Footer.astro  LanguageMenu.astro  SkipLink.astro
     Button.astro  Ornament.astro  Icon.astro  Panel.astro  SectionTitle.astro
     CardFan.astro  FeatureList.astro  HowToPlay.astro  PlatformBand.astro
-    DownloadCard.astro  OsSwitch.astro  ReleaseFacts.astro  MottoBand.astro
+    DownloadCard.astro  OsSwitch.astro  ReleaseFacts.astro  SplitButton.astro  MottoBand.astro
     ScreenshotGrid.astro  ScreenshotViewer.astro  Clip.astro
     RulesSteps.astro  ScoreTable.astro  PlayerTable.astro  RepoList.astro  Credits.astro
   layouts/
@@ -266,6 +268,9 @@ tools/
                         BASE_PATH and SITE_COMMIT when they are unset (§14.1)
   pages.mjs             GitHub Pages' address, base path and output folder, in one place
   import_assets.py      copies the art and screenshots from the sibling repositories (§9)
+  browser_shots.mjs     takes the browser client's four screenshots from its look page (§9.2)
+  update_releases.mjs   refreshes releases.fallback.json (§8)
+  check_downloads.mjs   checks a built Downloads page's files against GitHub (§13.3)
   make_icons.mjs        the PNG and ICO icons, from public/favicon.svg (§9.4)
   make_clips.sh         the GIFs to video (§9.3)
   pair_shots.py         the site's pictures beside the mock-up's
@@ -511,7 +516,9 @@ line, "© 2026" with the game's name, and the licences. The year is the build's 
    picture across their top, an icon, a title, a line, a badge, and their actions.
    - **Desktop:** the badge is the release's version and date; the OS switch (Windows, Linux,
      macOS); the gold button "Download for Windows" to the file; then **File** (its name, in mono,
-     and its size) and **Start** (how to start it, per system, below).
+     and its size) and **Start** (how to start it, per system, below). **On Linux the button is a
+     split button** (M19, D24): the button downloads the AppImage, and an arrow at its end opens a
+     list of the AppImage, then the tarball, each with its size.
    - **Terminal:** the same, for the terminal client.
    - **Browser:** "Nothing to install", a paragraph, and an outline button, Play now, to the game.
    - **Android:** muted, and only that it is coming: the mock-up's picture of a phone holding two
@@ -545,12 +552,19 @@ Silicon, and Ubuntu 24.04 on Linux). When they are fixed, the warning's first se
 The Home page's platform chips still say "Windows, Linux, macOS": the label is where the download
 is.
 
-**How to start each one**, from the mock-up:
+**How to start each one**, from the mock-up; the AppImage's line is the desktop README's:
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Desktop | Unzip it and run `bin\romanian_whist_desktop.exe`. | Unpack it and run `bin/romanian_whist_desktop`. Ubuntu 22.04 or later. | Unpack it and open `romanian_whist_desktop.app`. |
+| Desktop | Unzip it and run `bin\romanian_whist_desktop.exe`. | The AppImage: Make it executable, then double-click it. Ubuntu 22.04 or later. The tarball: Unpack it and run `bin/romanian_whist_desktop`. Ubuntu 22.04 or later. | Unpack it and open `romanian_whist_desktop.app`. |
 | Terminal | Run it from Windows Terminal or PowerShell. | Make it executable (`chmod +x`), then run it. Ubuntu 24.04 or later. | Make it executable (`chmod +x`), then run it from Terminal. |
+
+**The split button** (M19). Where a system has more than one file, which today is only the desktop
+client on Linux, the gold button keeps its label and downloads the first file, and an arrow at its
+end is a button of its own (`aria-expanded`, `aria-controls`) that opens a list of the files, each
+a download link with its format and size. Picking a file from the list downloads it, and the
+card's File, SHA-256 and Start lines then describe that file. Escape, a click elsewhere or focus
+leaving the list closes it. A system with one file keeps the whole button.
 
 **The OS switch.** Three buttons with `aria-pressed`, in a group labelled for its client. Picking
 one changes that card's button, file and start line; the two cards switch on their own. **The
@@ -560,8 +574,11 @@ on macOS; a Mac user picks it themselves and sees its warning. The owner chose t
 people won't install the experimental builds. The system comes from
 `navigator.userAgentData.platform`, else the user-agent string (Android's says Linux too, and is not
 Linux here); a Mac user-agent with `navigator.maxTouchPoints` above 1 is an iPad (iPadOS says it is
-a Mac), which is not Linux and starts on Windows. **Without JavaScript** the switch is not shown,
-and the card lists all three files, each with its own link and start line.
+a Mac), which is not Linux and starts on Windows. **Without JavaScript** the switch and the arrow
+are not shown, and the card lists every file (the desktop client's four, the terminal client's
+three), each with its own button and start line. The script that runs before the first paint
+([§7.3](#73-picking-the-language-by-location)) also names the starting system on `<html>`, so the
+page is drawn once, with the right file, and a browser that runs no script gets the whole list.
 
 **Release facts** come from [§8](#8-release-data). The date is written in the page's language with
 `Intl.DateTimeFormat` and `timeZone: 'UTC'`, so it is the release's own day wherever the build runs:
@@ -825,24 +842,33 @@ GET https://api.github.com/repos/conectionist/romanian_whist_terminal/releases/l
 
 with the workflow's `GITHUB_TOKEN` when it is set (CI), and without it locally. From each answer it
 keeps `tag_name`, `published_at`, `html_url`, and for each asset its `name`, `size`,
-`browser_download_url` and `digest`. It picks the asset of each system by the end of its name:
+`browser_download_url` and `digest`. It picks the assets of each system by the end of their names.
+Where a system has two, the first is the button's and the list has both (M19):
 
 | Client | Windows | Linux | macOS |
 |---|---|---|---|
-| Desktop (`romanian_whist_desktop-<v>-…`) | `-windows.zip` | `-linux.tar.gz` | `-macos.tar.gz` |
+| Desktop (`romanian_whist_desktop-<v>-…`) | `-windows.zip` | `-linux-x86_64.AppImage`, then `-linux.tar.gz` | `-macos.tar.gz` |
 | Terminal (`terminal_romanian_whist-<v>-…`) | `-windows.exe` | `-linux` | `-macos` |
 
-These are the names of the current releases, desktop `v2.1.2` and terminal `v2.5.7`, checked on
-2026-11-26: the desktop's are 31 to 44 MB, the terminal's 0.3 to 0.6 MB, and each has a SHA-256
-digest.
+These are the names of the current releases, desktop `v2.3.0` and terminal `v2.5.7`, checked on
+2026-12-01: the desktop's are 31 to 44 MB, the terminal's 0.3 to 0.6 MB, and each has a SHA-256
+digest. The AppImage is new in `v2.3.0`.
+
+**Known places only** ([§12](#12-security-and-privacy)): a file whose address is not under
+`https://github.com/conectionist/<repository>/releases/` is treated as missing.
 
 **When it fails**, because GitHub can't be reached or an expected file is missing:
 
 - the build uses `src/data/releases.fallback.json`, the last good answer, committed, and says so
-  in its log and in the CI job's summary;
-- a missing system's button falls back to that client's releases page;
+  in its log and in the CI job's summary, which names the releases it found either way;
+- a missing system's button falls back to that client's releases page; when only the AppImage is
+  missing, the tarball is the button, with no arrow;
 - a deploy build from `master` fails instead, unless it is the scheduled rebuild, so a broken
-  mapping is noticed rather than published (the scheduled one keeps the site up).
+  mapping is noticed rather than published (the scheduled one keeps the site up). The deploy
+  workflow asks for that with `RELEASES_STRICT=1`.
+
+`RELEASES_API_URL` names another address for the API, which is how a test builds the site with
+GitHub out of reach. The request gives up after ten seconds.
 
 `npm run releases:update` refreshes the fallback file by hand.
 
@@ -891,9 +917,12 @@ npx vite preview --mode look --outDir dist-look --port 4174
 ```
 
 then `look.html?shot=menu`, `hand-8-cards`, `sheet-online` and `sheet-lobby` at 1920×1080
-(the mock-up's four). The import tool can drive this with Playwright, or the four PNGs are taken
-once and kept. Its phone-width pictures are not used: the browser client is not laid out for upright
-phones yet.
+(the mock-up's four). **The import tool does this, with `--browser-shots`** (phase 3, since
+Downloads' Browser card shows `sheet-online`): it exports the browser client's `origin/master` and
+its server submodule into a temporary folder, so the checkout beside this repository is not
+touched, builds the look page under `nice`, and `tools/browser_shots.mjs` takes the four pictures
+with Playwright into `src/assets/screenshots/browser-*.png`. Its phone-width pictures are not used:
+the browser client is not laid out for upright phones yet.
 
 ### 9.3 The clips
 
@@ -1135,6 +1164,11 @@ play by themselves.
 - `tools/check_links.mjs` walks `dist/`: every internal link and `#anchor` resolves, every page has
   its other-language twin (the 404 pages excepted), every picture exists, and no page has inline
   code or a `data:` address ([§12](#12-security-and-privacy)).
+- `tools/check_downloads.mjs` (`npm run check:downloads`) reads the built Downloads pages, or a
+  running site's, asks GitHub for the latest release of each client, and checks every download
+  link: its file's name, address, size and digest, and that the file answers. It needs the
+  network, so it is a command of its own, not a part of the build; CI runs it on `dist/` and
+  against the container.
 - the size budgets of [§11](#11-search-engines-sharing-and-speed).
 
 ### 13.4 The image
@@ -1182,6 +1216,7 @@ starts each page with the pick for its language stored, so the language script d
 | `npm run e2e` | Runs both builds, then Playwright's e2e tests |
 | `npm run shots` | The comparison pictures and their pairs ([§13.5](#135-comparing-with-the-mock-up)) |
 | `npm run releases:update` | Refreshes `releases.fallback.json` |
+| `npm run check:downloads` | Checks the built Downloads pages' files against GitHub ([§13.3](#133-after-the-build)) |
 | `docker compose --profile dev up dev` | The dev server in a container, at `http://127.0.0.1:4321`, reloading as files change |
 | `docker compose build site` then `docker compose up site` | The image built from this checkout, at `http://127.0.0.1:8000` |
 
@@ -1237,8 +1272,10 @@ As the server and the browser client do:
    as the browser client's runs its build under `nice`: the image step must not take every core of
    a machine someone is using. The build reads the release data from GitHub
    ([§8](#8-release-data)), with the token passed as a BuildKit secret (`--secret
-   id=github_token`), never a build argument or a layer; without it, or with no network, it uses
-   the fallback and says so. **`SITE_URL` is a build argument with no default**: the Dockerfile
+   id=github_token`), never a build argument or a layer; without it the build asks GitHub with no
+   token, and with no network it uses the fallback and says so. A build argument,
+   `RELEASES_REFRESH`, sits just above the build's step: CI gives it a new value on each run, so a
+   cached layer never keeps an older release. **`SITE_URL` is a build argument with no default**: the Dockerfile
    fails without it, since the image has no address of its own
    ([§14.1](#141-scripts), [§14.2](#142-versions-tags-and-the-changelog)). `BASE_PATH` is one too,
    `/` by default. The commit is a build argument too, as the browser
@@ -1712,11 +1749,15 @@ Dependabot file by PR #2, merged into `master`):
 - **Work:** [§8](#8-release-data) (the fetch, the mapping, the fallback, their tests,
   `releases:update`, the token as a secret in the image's build); [§6.3](#63-downloads): the four
   cards, the OS switch with its no-JavaScript fallback (starting on Linux for Linux, else Windows),
-  the macOS warning with its requirement, the Android card (robot and "Coming soon" only), the
-  release facts, the notes, the motto band; the phone layout; tests.
+  the split button for the desktop client's two Linux files (M19), the macOS warning with its
+  requirement, the Android card (robot and "Coming soon" only), the release facts, the notes, the
+  motto band; the phone layout; tests. **The browser client's four screenshots**
+  ([§9.2](#92-the-browser-screenshots)), since the Browser card shows one of them.
 - **Done when:**
   - every download button is the right file of the latest release, checked against GitHub by a
     test that reads the built page;
+  - on Linux the Desktop card's button downloads the AppImage, and its list has the AppImage, then
+    the tarball;
   - picking macOS shows the warning and the "(experimental)" button, on both cards, with and
     without JavaScript;
   - a build with GitHub unreachable still produces the page, from the fallback, and says so;
@@ -1728,7 +1769,8 @@ Dependabot file by PR #2, merged into `master`):
 
 - **Work:** [§6.4](#64-screenshots): the data, the thumbnails and full sizes from the image
   pipeline, the grid of 16:10 boxes, the filters, the `<dialog>` viewer, the clips
-  ([§9.3](#93-the-clips)); the phone layout; tests.
+  ([§9.3](#93-the-clips)); the phone layout; tests. The browser client's four screenshots are
+  already in `src/assets/`, from phase 3.
 - **Done when:** `compare-en-screenshots`, `compare-ro-screenshots`, their `-phone`,
   `compare-en-screenshot-viewer` and `compare-en-screenshot-viewer-phone` are linked; the viewer
   passes its keyboard and focus tests; the page is within its budget; the owner approves.
@@ -1871,6 +1913,7 @@ The plan assumes each default until the owner decides otherwise.
 | D21 | The feature branch's name? | `site/v1` |
 | D22 | How does each phase run? | **Decided by the owner, 2026-11-26:** [§15.2](#152-how-each-phase-runs) |
 | D23 | On the VPS, how is the country known, and where is the language decided? | **Decided by the owner, 2026-11-26:** a same-origin `/country` endpoint from Caddy with a GeoIP module, asked by the same script, so there is no cookie and one set of rules. Phase 8 picks the database: DB-IP Lite Country (CC BY 4.0, no key) or MaxMind GeoLite2 (a free key) ([§7.3](#73-picking-the-language-by-location)) |
+| D24 | Which of the desktop client's two Linux files does the site offer? | **Decided by the owner, 2026-12-01:** both, from a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball (M19, [§6.3](#63-downloads)) |
 
 ---
 
