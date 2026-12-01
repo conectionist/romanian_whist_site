@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { contrast, groundOf, parseColor, toHex, type Box, type Rgb } from "../e2e/support/contrast";
 import { langs, pages } from "../e2e/support/site";
 import { openPage, outDir, sizes } from "./support";
@@ -54,6 +54,7 @@ for (const size of sizes) {
               };
             }),
         );
+        expect(headings.some((heading) => heading.h1), "the page's h1 is a gold heading").toBe(true);
         const ground = await groundOf(page);
         const width = size.viewport.width;
         for (const heading of headings) {
