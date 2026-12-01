@@ -85,7 +85,7 @@ const screenshot = lang === "en" ? desktopYourTurn : desktopRoBidding;
       />
       <figcaption>
         <span>{home.lookCaption}</span>
-        <a href={localizedPath(lang, pagePaths.screenshots)}>{home.moreShots}<Icon name="arrow-right" size={16} /></a>
+        <a class="link-target" href={localizedPath(lang, pagePaths.screenshots)}>{home.moreShots}<Icon name="arrow-right" size={16} /></a>
       </figcaption>
     </figure>
   </section>
@@ -230,13 +230,10 @@ const screenshot = lang === "en" ? desktopYourTurn : desktopRoBidding;
     color: var(--ink-muted);
   }
 
-  /* The link's target is 44 px high; the equal negative margin keeps the text where the design has it. */
   figcaption a {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding-block: calc((var(--target) - 1lh) / 2);
-    margin-block: calc((var(--target) - 1lh) / -2);
     font-weight: 700;
     text-decoration: none;
   }

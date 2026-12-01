@@ -28,7 +28,7 @@ const steps = [text.steps.bid, text.steps.play, text.steps.score];
       ))
     }
   </ol>
-  <a class="rules" href={localizedPath(lang, `${pagePaths.about}#rules`)}>
+  <a class="rules link-target" href={localizedPath(lang, `${pagePaths.about}#rules`)}>
     {text.fullRules}
     <Icon name="arrow-right" size={16} />
   </a>
@@ -109,14 +109,11 @@ const steps = [text.steps.bid, text.steps.play, text.steps.score];
     color: var(--ink-soft);
   }
 
-  /* The link's target is 44 px high; the equal negative margin keeps the text where the design has it. */
   .rules {
     align-self: center;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding-block: calc((var(--target) - 1lh) / 2);
-    margin-block: calc((var(--target) - 1lh) / -2);
     font-weight: 700;
     text-decoration: none;
   }
