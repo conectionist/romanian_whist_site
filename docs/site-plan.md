@@ -1,11 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 3 of 8 are built, 2026-12-01.** Phase 0, the mock-up and this plan, is
-> complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30,
-> PR #3, merged into the feature branch, `site/v1`): the project, the look, the header and footer,
-> both languages and the language choice, the tests, Docker and CI. Phase 2, Home, is complete
-> (2026-12-01, PR #4). Phase 3, Downloads and the release data, is complete (2026-12-01, PR #5).
-> The other two pages have their title and an empty body; phase 4 builds Screenshots
+> **Status: phases 1 to 3 of 8 are built, and phase 4 is being built, 2026-12-01.** Phase 0, the
+> mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
+> is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
+> look, the header and footer, both languages and the language choice, the tests, Docker and CI.
+> Phase 2, Home, is complete (2026-12-01, PR #4). Phase 3, Downloads and the release data, is
+> complete (2026-12-01, PR #5). Phase 4, Screenshots, is built on `site/phase-4-screenshots` and
+> not yet reviewed or merged. About has its title and an empty body; phase 5 builds it
 > ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 
@@ -137,6 +138,7 @@ components and data files.
 | M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
 | M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
 | M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
+| M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 23 s). The caption is the mock-up's | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -230,7 +232,8 @@ src/
     release-fetch.ts    asks GitHub for a client's latest release and keeps what the site uses (§8)
     releases.ts         the build's release data: the files of each system, or the fallback (§8)
     releases.fallback.json  the last good answer, for a build that can't reach GitHub
-    screenshots.ts      the 18 screenshots: file, client, caption key
+    screenshots.ts      the 18 screenshots (file, client, caption key) and the clips; only pages and
+                        components import it, never a script (§6.4)
     computer-players.ts the nine computer players
     repos.ts            the five repositories and their licences
     links.ts            the game's address, GitHub URLs, in one place
@@ -259,7 +262,9 @@ src/
     language-choice.ts    the pure decision of §7.3, unit-tested
     language-redirect.ts  reads the browser and applies the decision; built as a classic
                           blocking script, an IIFE (§7.3)
-    os-switch.ts  screenshot-filter.ts  screenshot-viewer.ts
+    os-switch.ts  screenshot-filter.ts  screenshot-viewer.ts  clips.ts
+    viewer-steps.ts       the viewer's pure decisions (the step that goes round, the line of
+                          position, which way a swipe went), unit-tested
 tests/
   unit/                 Vitest
   e2e/                  Playwright: pages, behaviour, accessibility
@@ -277,6 +282,7 @@ tools/
   pair_shots.py         the site's pictures beside the mock-up's
   check_links.mjs       every internal link and anchor in dist/ resolves, in both languages;
                         no inline script or style
+  check_budgets.mjs     each page's HTML, CSS and JavaScript gzipped, and each clip's size (§11)
   smoke.mjs             checks a running site: pages, 404s, headers, caching (§13.4)
 docs/
   site-plan.md          this file
@@ -357,7 +363,8 @@ alpha with `color-mix(in srgb, <token> N%, transparent)`, so there is no token p
 | Home's How-to-play steps | `--panel-top` at 80% to `--panel-bottom` at 85% |
 | Home's framed screenshot, Screenshots' tiles | `--panel-top` at 90% to `--panel-bottom` at 95% |
 | The ground of a framed picture (About, Screenshots) | `--panel-bottom` at 90% |
-| The active OS tab and filter | `--gold` at 32% to 18% |
+| The active OS tab | `--gold` at 32% to 18% |
+| The active filter | The gold button's gradient, `--button-top` to `--button-bottom`, with `--button-ink` |
 | The gold button's glow and highlight | a `0 8px 22px` shadow of `--button-bottom` at 28%, and an inset `0 1px 0` of white at 55% |
 | The phone in the Android card's picture | the colour of `--felt-shade` at 60% |
 | Washes: notes, chips, the OS switch's and the filters' groups, the viewer's round buttons | `#000` at 15, 18, 20, 22, 25 and 28%, and 40% for the viewer's buttons |
@@ -435,10 +442,11 @@ on `body`, in `global.css`.
 
 | Part | In the mock-up | Component |
 |---|---|---|
-| The spade logo and the ornament (line, diamond, spade, diamond, line) | Every page | `Icon`, `Ornament` |
+| The spade logo and the ornament (line, diamond, spade, diamond, line) | The logo on every page. The ornament on Home, Downloads and the 404 pages: Screenshots has none, and About's is phase 5's | `Icon`, `Ornament` |
 | The gold button and the outline button, 52 to 54 px high | Home, Downloads | `Button` with `variant` |
 | The panel: gradient, gold border, radius, shadow | Everywhere | `Panel` |
-| The segmented control | Downloads' OS switches, Screenshots' filters | `OsSwitch`; the filters reuse its CSS |
+| The segmented control | Downloads' OS switches | `OsSwitch` |
+| The filters | Screenshots: a pill with a 30% gold border on a 25% black wash, and the gold button's gradient when pressed | In `Screenshots.astro`, with CSS of their own |
 | The badge (version, "Nothing to install") | Downloads | inside `DownloadCard` |
 | Stroke icons: monitor, terminal, globe, people, chip, clock, letters, download, arrows, close, shield, code | Everywhere | `Icon name="…"`, inline SVG, `aria-hidden` |
 | The Android robot, a filled icon | Downloads' Android card, Home's row of clients and platforms band | `Icon name="android"`, inline SVG, `aria-hidden` ([§9.4](#94-fonts-icons-and-images-made-for-the-site)) |
@@ -597,20 +605,34 @@ page is drawn once, with the right file, and a browser that runs no script gets 
    the full picture, with a thumbnail in a 16:10 box (terminal pictures whole, on `--terminal-bg`;
    the others cover the box), a client badge and the caption. The order is the mock-up's:
    desktop, browser, terminal.
-3. **In motion:** the desktop and terminal clips side by side, each with its caption (M6).
+3. **In motion:** the desktop and terminal clips side by side, each with its caption (M6). The
+   Romanian page's desktop clip is the client's Romanian one (M20). Each has the browser's own
+   controls until its script puts a round pause button at its lower right corner (44 px inside a
+   1 px gold border, 40% black).
 
 **The filters** are buttons with `aria-pressed`. A filter hides the other tiles and the counts stay.
-Without JavaScript the filters are not shown, and every tile is.
+Without JavaScript the filters are not shown, and every tile is: they are `display: none` until the
+script in `<head>` has put `data-os` on `<html>`, the same proof as Downloads'.
 
-**The viewer** is a `<dialog>`, opened with `showModal()` when a tile is clicked (the link's own
-navigation is cancelled). It shows the full picture, the client, the caption and "3 of 18", with
-Previous, Next and Close buttons. Escape closes it (the dialog's own behaviour), the left and right
-arrow keys move through the pictures **while the dialog is open** (the listener is on the dialog,
-never the document), focus returns to the tile that opened it, and the order follows the current
-filter. On a phone, Previous and Next sit below the picture, and a swipe moves too.
+**The viewer** is a `<dialog>`, drawn in the page and closed, and opened with `showModal()` when a
+tile is clicked (the link's own navigation is cancelled; a modified or middle click still follows
+it). The tile's link is the one full-size WebP that the image pipeline makes, and the viewer shows
+that same file. It shows the picture, the client, the caption and "3 of 18" (announced politely),
+with Previous, Next and Close buttons. Focus starts on Close. Escape closes it (the dialog's own
+behaviour), and so does a click on its dark ground, if the press and the click were both on it. The
+left and right arrow keys move through the pictures **while the dialog is open** (the listener is on
+the dialog, never the document), Previous and Next go round at both ends, and the order follows the
+current filter. Focus returns to the tile that opened it, set by the script, since Safari doesn't
+focus a clicked link. The page behind doesn't scroll while it is open. On a phone, Previous and Next
+sit below the picture, and a swipe moves too.
+
+**The clips** play only while they are on screen and only if the visitor hasn't asked for less
+motion; a visitor's pause sticks, and under reduced motion nothing plays until Play.
 
 **The data**, in `src/data/screenshots.ts`: 18 entries, each with its file, its client and a caption
-key. The captions are the mock-up's, in `en.ts` and `ro.ts`.
+key, and a foreign word for the two English captions that name a Romanian one (the page marks it
+with `lang="ro"`, §7.1); and the clips of each language. The captions are the mock-up's, in `en.ts`
+and `ro.ts`.
 
 ### 6.5 About
 
@@ -894,7 +916,7 @@ The mapping and the fallback are unit-tested with a recorded answer of each API 
 | Desktop screenshots, 8, two of them Romanian | `romanian_whist_desktop/docs/readme/` and `docs/readme/ro/` (PNG) | `src/assets/screenshots/desktop-*` |
 | Terminal screenshots, 6 | `romanian_whist_terminal/docs/readme/` (PNG) | `src/assets/screenshots/terminal-*` |
 | Browser screenshots, 4 | the browser client's look page ([§9.2](#92-the-browser-screenshots)) | `src/assets/screenshots/browser-*` |
-| The two clips | `gameplay.gif` in the desktop and terminal `docs/readme/` | `src/assets/video/` ([§9.3](#93-the-clips)) |
+| The three clips | `gameplay.gif` in the desktop's and the terminal's `docs/readme/`, and the desktop's Romanian `docs/readme/ro/gameplay.gif` (M20) | `src/assets/video/` ([§9.3](#93-the-clips)) |
 
 **`tools/import_assets.py`** copies them from checkouts beside this repository (`../romanian_whist_*`,
 or the paths it is given) and writes `src/assets/SOURCES.md`: each file, where it came from, and the
@@ -927,11 +949,29 @@ the browser client is not laid out for upright phones yet.
 
 ### 9.3 The clips
 
-The two GIFs become MP4 (H.264) and WebM (VP9), muted, looping, at their own size or 1280 px wide at
-most, with a poster (the first frame, WebP). `tools/make_clips.sh` runs ffmpeg under `nice`. The
-desktop GIF is 5 MB; the video should be well under 1 MB. On the page: `<video muted loop
-playsinline preload="none" poster="…">` with both sources, autoplay only when the visitor hasn't
-asked for less motion and the clip is on screen (an `IntersectionObserver`), and a pause button.
+The three GIFs (the desktop's English and Romanian, the terminal's) become WebM (VP9) and MP4
+(H.264, `yuv420p`, `+faststart`), with no sound track, at their own size (cut by a pixel where it is
+odd, never scaled), and a poster, the first frame, as WebP. `tools/make_clips.sh` runs ffmpeg under
+`nice` with two threads, at a constant frame rate, so that a long hold is a run of repeated frames
+and the video ends when the GIF does; it fails when a video's length differs from the GIF's by
+more than 0.1 s. `python3 tools/import_assets.py --clips` reads the GIFs from the clients'
+`origin/master`, runs it, and writes a "The clips" section of `src/assets/SOURCES.md` that the other
+modes keep. The files are committed, since the image's build has no ffmpeg.
+
+| Clip | GIF | WebM | MP4 | Length |
+|---|---|---|---|---|
+| Desktop | 5.0 MB | 324 KB | 412 KB | 30.25 s, 1280 x 694 |
+| Desktop, Romanian | 3.7 MB | 239 KB | 317 KB | 23 s, 1280 x 694 |
+| Terminal | 385 KB | 194 KB | 297 KB | 46.5 s, 812 x 852 |
+
+Each stays under the budget's 800 KB ([§11](#11-search-engines-sharing-and-speed)). On the page:
+`<video muted loop playsinline preload="none" poster="…" controls>` with the WebM source first, then
+the MP4, so nothing of a video loads until it plays. The `controls` are the browser's own, for a
+visitor without JavaScript; the script removes them and shows its round pause button, and plays a
+clip only while it is on screen (an `IntersectionObserver`) and the visitor hasn't asked for less
+motion ([§10.4](#104-motion)). axe asks for captions on every `<video>`; the clips have no sound
+track, so the accessibility test lets that one result through for an element marked as a clip, and a
+browser test proves that no audio is decoded.
 
 ### 9.4 Fonts, icons and images made for the site
 
@@ -1036,9 +1076,13 @@ play by themselves.
 - **Speed:** static HTML; JavaScript only for the small scripts of [§4](#4-code-layout), a few
   kilobytes in all; responsive images, lazy below the fold, with their sizes set so nothing jumps;
   two preloaded fonts (two files on an English page, three or four on a Romanian one:
-  [§9.4](#94-fonts-icons-and-images-made-for-the-site)). **Budgets**, checked in CI on the built `dist/` (a small script, no Lighthouse needed):
-  each page's HTML, CSS and JavaScript together under 100 KB compressed, and the images a page
-  loads before any scroll under 400 KB at 1440 px.
+  [§9.4](#94-fonts-icons-and-images-made-for-the-site)). **Budgets**, no Lighthouse needed: each page's HTML, CSS and JavaScript together
+  under 100 KB gzipped, and each clip under 800 KB, checked by `tools/check_budgets.mjs` on the built
+  `dist/` in every build (`npm run build`, CI's and the image's: it uses Node's own modules only);
+  and the images a page loads before any scroll under 400 KB at 1440 px. Which pictures load is the
+  browser's decision, so that half is a browser test, `tests/e2e/budget.spec.ts`: it opens every
+  page at 1440 x 900 without scrolling, adds up the bytes of the pictures it received, and fails
+  over 400 KB or if any video byte was fetched.
 
 ---
 
@@ -1141,8 +1185,13 @@ play by themselves.
 - Downloads: each OS switch changes its card's button, file and start line, and the link is the
   file's; with JavaScript off, the three files are listed;
 - Screenshots: each filter shows its count of tiles; the viewer opens from a tile, moves with the
-  buttons and the arrow keys, closes with Escape and the button, and gives focus back to the tile;
-  with JavaScript off, a tile opens the picture;
+  buttons and the arrow keys, goes round at both ends, follows the filter, closes with Escape, the
+  button and a click on its ground, and gives focus back to the tile; on a phone, a swipe moves it;
+  with JavaScript off, a tile opens the picture and the clips have their own controls; a clip plays
+  on screen, stops off screen, stays paused when the visitor paused it, plays nothing by itself under
+  reduced motion, and decodes no audio;
+- **the size of the pictures a page loads before a scroll** (`budget.spec.ts`,
+  [§11](#11-search-engines-sharing-and-speed));
 - **accessibility:** axe finds nothing on any page, in either language, at 390 and 1440 px, with
   the menus and the viewer open too;
 - **contrast on the felt:** axe lists text over a background image as "incomplete", not as a
@@ -1170,7 +1219,9 @@ play by themselves.
   link: its file's name, address, size and digest, and that the file answers. It needs the
   network, so it is a command of its own, not a part of the build; CI runs it on `dist/` and
   against the container.
-- the size budgets of [§11](#11-search-engines-sharing-and-speed).
+- `tools/check_budgets.mjs` (run by `npm run build` and `build:pages`): the size budgets of
+  [§11](#11-search-engines-sharing-and-speed) for a page's HTML, CSS and JavaScript and for each
+  clip. The pictures a page loads are counted in a browser ([§13.2](#132-in-the-browser-playwright)).
 
 ### 13.4 The image
 
@@ -1193,6 +1244,8 @@ both languages at 1440 px and at 390 px (twice the density), full height, plus t
 mock-up has (the viewer open, wide and on a phone; the language menu open; the phone menu open;
 Downloads with Linux and with macOS picked), into `build/shots/<phase>/` (`phase-2` and so on), with
 the mock-up's names: `<page>` below is such a name, `en-home`, `ro-downloads-phone` and the like.
+It also takes what the mock-up has no picture of, which stands alone: Downloads with the Linux list
+open, the pages with no script, Screenshots with a filter picked, and a clip playing and paused.
 `tools/pair_shots.py` (Pillow) puts each picture beside the mock-up's of the same name, labelled
 "site" and "mock-up", as `build/shots/<phase>/compare-<page>.png`. Like the other browser tests, it
 starts each page with the pick for its language stored, so the language script doesn't move it.
@@ -1211,7 +1264,7 @@ starts each page with the pick for its language stored, so the language script d
 | `npm run dev` | The dev server at `http://localhost:4321` |
 | `npm run check` | `astro check`: types in `.astro` and `.ts` |
 | `npm run build` | `astro build` into `dist/`, then the link check and the budgets. The script sets `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1`: Astro's image step otherwise runs as many tasks at once as there are cores |
-| `npm run build:pages` | The same build as GitHub Pages serves it, with its address and base path, into `build/pages-dist/`, then the link check |
+| `npm run build:pages` | The same build as GitHub Pages serves it, with its address and base path, into `build/pages-dist/`, then the link check and the budgets |
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Vitest |
 | `npm run e2e` | Runs both builds, then Playwright's e2e tests |

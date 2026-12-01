@@ -69,7 +69,7 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm run dev` | The dev server at <http://localhost:4321> |
 | `npm run check` | The types, in `.astro` and `.ts` files |
 | `npm test` | The unit tests |
-| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language and that nothing is inline |
+| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language and that nothing is inline, and then each page's weight and each clip's size |
 | `npm run preview` | Serves `dist/` |
 | `npm run e2e` | Builds twice, as served here and as GitHub Pages serves it, then runs the browser tests. `npx playwright install chromium` once first |
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
@@ -123,6 +123,8 @@ checkouts of the other repositories beside this one, at their `origin/master`, a
 four pictures, which it has none of committed: it exports the client's `origin/master` and its
 server submodule into a temporary folder (the checkout is not touched), builds the client's look
 page there with `npm ci` (so it needs the network) and photographs it with Playwright's Chromium.
+`python3 tools/import_assets.py --clips` makes the three clips of the Screenshots page from the desktop's
+and the terminal's `gameplay.gif` (and the desktop's Romanian one) with ffmpeg, through `tools/make_clips.sh`.
 `node tools/make_icons.mjs` makes the icons in `public/` from `public/favicon.svg`. The outputs are
 committed, so none of the tools runs in a build.
 
