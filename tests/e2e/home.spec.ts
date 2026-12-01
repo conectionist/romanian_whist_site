@@ -2,12 +2,27 @@ import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { PHONE, WIDE } from "./support/mockup";
 import { address, expect, langs, test } from "./support/site";
+import type { Page } from "@playwright/test";
 
 // The expected text is the dictionaries', so a changed word is changed once.
 const dictionaries = { en, ro };
 const GAME = "https://whist.akdscloud.eu";
 
 const screenshots = { en: "desktop-your-turn", ro: "desktop-ro-bidding" } as const;
+
+/** The four features one under the other: the same left edge and width, each lower than the last. */
+async function expectOneColumn(page: Page): Promise<void> {
+  const boxes = await page.locator(".features li").evaluateAll((items) =>
+    items.map((item) => {
+      const { x, y, width } = item.getBoundingClientRect();
+      return { x: Math.round(x), y, width: Math.round(width) };
+    }),
+  );
+  expect(boxes).toHaveLength(4);
+  expect(new Set(boxes.map((box) => box.x)).size, "the same left edge").toBe(1);
+  expect(new Set(boxes.map((box) => box.width)).size, "the same width").toBe(1);
+  expect(boxes.map((box) => box.y)).toEqual([...boxes.map((box) => box.y)].sort((a, b) => a - b));
+}
 
 for (const lang of langs) {
   const text = dictionaries[lang];
@@ -115,15 +130,16 @@ for (const lang of langs) {
         const fan = (await page.locator(".fan").boundingBox())!;
         expect(fan.y).toBeGreaterThanOrEqual(actions.y + actions.height);
         expect(fan.y).toBeGreaterThanOrEqual(clients.y + clients.height);
-        const boxes = await page.locator(".features li").evaluateAll((items) =>
-          items.map((item) => {
-            const { x, y, width } = item.getBoundingClientRect();
-            return { x: Math.round(x), y, width: Math.round(width) };
-          }),
-        );
-        expect(new Set(boxes.map((box) => box.x)).size, "the same left edge").toBe(1);
-        expect(new Set(boxes.map((box) => box.width)).size, "the same width").toBe(1);
-        expect(boxes.map((box) => box.y)).toEqual([...boxes.map((box) => box.y)].sort((a, b) => a - b));
+        await expectOneColumn(page);
+      });
+    });
+
+    // Wide enough for two columns of the grid's minimum width, and still the phone layout.
+    test.describe("the widest phone layout", () => {
+      test.use({ viewport: { width: 560, height: 900 } });
+
+      test("the features are one column", async ({ page }) => {
+        await expectOneColumn(page);
       });
     });
   });

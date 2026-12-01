@@ -78,6 +78,10 @@ const features = [
 
   /* One column: the dividers run between the rows instead. */
   @media (max-width: 600px) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     li:not(:last-child) {
       border-right: 0;
       border-bottom: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
