@@ -56,6 +56,11 @@ const text = t(lang).screenshots;
     touch-action: pan-y pinch-zoom;
   }
 
+  /* A zoomed-in visitor pans the picture both ways, so the sideways drag is the browser's, and is not a swipe. */
+  .viewer[data-zoomed] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
   /* The fixed box above would otherwise cover the page in a browser that doesn't hide a closed dialog by itself. */
   .viewer:not([open]) {
     display: none;

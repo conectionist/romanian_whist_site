@@ -629,7 +629,8 @@ current filter. While a picture loads, the one that was there is not shown, in a
 a caption is never under another picture; one that arrives after the visitor has moved on is ignored. Focus returns to the tile that opened it, set by the script, since Safari doesn't
 focus a clicked link. The page behind doesn't scroll while it is open. On a phone, Previous and Next
 sit below the picture, and a swipe moves too: the first finger makes it, a second one down makes it a
-pinch, which moves nothing, and the visitor can pinch-zoom the picture.
+pinch, which moves nothing, and the visitor can pinch-zoom the picture. While zoomed in, the browser
+pans the picture both ways and no drag is a swipe; zoomed back out, the swipe works again.
 
 **The clips** play only while they are on screen and only if the visitor hasn't asked for less
 motion; a visitor's pause sticks, and under reduced motion nothing plays until Play. They stop while

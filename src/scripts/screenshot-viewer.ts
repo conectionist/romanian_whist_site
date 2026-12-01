@@ -62,6 +62,7 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
         return;
       }
       event.preventDefault();
+      markZoom();
       // A close that has not been announced yet is of the opening before this one: its tile gets the focus now.
       if (!dialog.open) {
         giveFocusBack();
@@ -107,9 +108,19 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   // One finger, the first, makes a swipe. A second one down is a pinch, which is not.
   let swipe: { id: number; x: number; y: number } | null = null;
 
+  // A visitor who has zoomed in pans the picture with a sideways drag, and the browser needs the dialog's
+  // touch-action to allow it before the gesture begins, so the state is on the dialog as soon as the zoom changes.
+  const visual = window.visualViewport;
+  const zoomed = (): boolean => (visual?.scale ?? 1) > 1.01;
+  const markZoom = (): void => {
+    dialog.toggleAttribute("data-zoomed", zoomed());
+  };
+  visual?.addEventListener("resize", markZoom);
+
   dialog.addEventListener("pointerdown", (event) => {
     pressedOnGround = onGround(event.target);
-    if (event.pointerType === "mouse" || swipe !== null || !event.isPrimary) {
+    markZoom();
+    if (event.pointerType === "mouse" || swipe !== null || !event.isPrimary || zoomed()) {
       swipe = null;
     } else {
       swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -128,7 +139,7 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     }
     const by = swipeStep(event.clientX - swipe.x, event.clientY - swipe.y);
     swipe = null;
-    if (by !== 0) {
+    if (by !== 0 && !zoomed()) {
       step(by);
     }
   });

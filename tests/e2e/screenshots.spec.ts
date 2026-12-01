@@ -799,6 +799,70 @@ for (const lang of langs) {
       await page.context().close();
     });
 
+    // A real pinch: two touch points of the browser's own input, which zoom the visual viewport; the page's pointer events are not made up.
+    test("while the visitor is zoomed in, a sideways drag pans the picture and moves nothing; zoomed out, a swipe moves on", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number; id: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+      const pinch = async (from: number, to: number) => {
+        const at = (half: number) => [
+          { x: 195 - half, y: 400, id: 1 },
+          { x: 195 + half, y: 400, id: 2 },
+        ];
+        await send("touchStart", at(from));
+        for (let step = 1; step <= 10; step += 1) {
+          await send("touchMove", at(from + ((to - from) * step) / 10));
+        }
+        await send("touchEnd", []);
+      };
+      const drag = async (from: number, to: number, y: number) => {
+        await send("touchStart", [{ x: from, y, id: 1 }]);
+        for (let step = 1; step <= 8; step += 1) {
+          await send("touchMove", [{ x: from + ((to - from) * step) / 8, y, id: 1 }]);
+        }
+        await send("touchEnd", []);
+      };
+      const visual = () => page.evaluate(() => ({ scale: visualViewport!.scale, left: visualViewport!.offsetLeft }));
+
+      await pinch(30, 120);
+      await expect.poll(async () => (await visual()).scale).toBeGreaterThan(1.5);
+      // The browser may pan sideways now, and nothing here takes that for a swipe.
+      await expect(viewer(page)).toHaveAttribute("data-zoomed", "");
+      // The browser writes pan-x pan-y pinch-zoom as manipulation.
+      expect(await viewer(page).evaluate((dialog) => getComputedStyle(dialog).touchAction)).toBe("manipulation");
+      const before = (await visual()).left;
+      // Towards the side that has room, since the zoom may have ended at an edge.
+      await (before > 150 ? drag(120, 300, 400) : drag(300, 120, 400));
+      await page.waitForTimeout(300);
+      expect((await shownIn(page)).position).toBe(position(lang, 1, 18));
+      expect(Math.abs((await visual()).left - before), "the visual viewport moved sideways").toBeGreaterThan(5);
+
+      // Zoomed back out, the swipe is a swipe again.
+      await pinch(120, 12);
+      await expect.poll(async () => (await visual()).scale).toBeLessThan(1.02);
+      await expect(viewer(page)).not.toHaveAttribute("data-zoomed");
+      expect(await viewer(page).evaluate((dialog) => getComputedStyle(dialog).touchAction)).toBe("pan-y pinch-zoom");
+      const image = (await viewer(page).locator("img").boundingBox())!;
+      await drag(300, 90, image.y + image.height / 2);
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 2, 18));
+      await page.context().close();
+    });
+
+    test("opens already zoomed in when the page was, with the sideways drag left to the browser", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      const touch = await page.context().newCDPSession(page);
+      await touch.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBe(2);
+      await page.locator("a[data-tile]").first().dispatchEvent("click");
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      await expect(viewer(page)).toHaveAttribute("data-zoomed", "");
+      await touch.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+      await expect(viewer(page)).not.toHaveAttribute("data-zoomed");
+      await page.context().close();
+    });
+
     test("does not scroll sideways with the viewer open at 360 px", async ({ browser }) => {
       const page = await phone(browser, lang, { width: 360, height: 740 });
       await (await filterButton(page, lang, "terminal")).tap();
