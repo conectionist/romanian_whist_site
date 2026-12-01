@@ -125,9 +125,9 @@ async function headOf(url) {
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({ options: { url: { type: "string" }, base: { type: "string" } }, allowPositionals: true });
-  const base = (values.base ?? process.env.BASE_PATH ?? "/").replace(/\/?$/, "/");
-  const root = resolve(fileURLToPath(new URL("..", import.meta.url)), positionals[0] ?? process.env.OUT_DIR ?? "dist");
+  const { values, positionals } = parseArgs({ options: { url: { type: "string" } }, allowPositionals: true });
+  // Astro writes the pages at the root of its output folder, whatever the base path is; an empty OUT_DIR is none.
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)), positionals[0] || process.env.OUT_DIR || "dist");
 
   const pages = [];
   for (const { name, path } of PAGES) {
@@ -139,7 +139,7 @@ async function main() {
         }
         pages.push({ name, html: await response.text() });
       } else {
-        pages.push({ name, html: await readFile(join(root, base === "/" ? "" : base, path, "index.html"), "utf8") });
+        pages.push({ name, html: await readFile(join(root, path, "index.html"), "utf8") });
       }
     } catch (error) {
       console.error(`FAIL   ${name}: the page could not be read: ${error.message}`);
