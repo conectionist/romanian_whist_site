@@ -240,7 +240,7 @@ for (const lang of langs) {
       expect(on.key).toBe("linux-2");
       expect(on.href).toBe(hrefs[1]);
       await expectFile(lang, "desktop", "linux", "-linux.tar.gz", on);
-      expect(on.label).toBe(`${label(lang, "linux")} (${page_.formats.tarball})`);
+      expect(on.label).toBe(`${label(lang, "linux")} · ${page_.formats.tarball}`);
       expect(await pressedOf(desktop)).toEqual(["linux"]);
       // The keyboard goes on from the new panel's arrow, which is a split button too.
       const next = on.panel.getByRole("button", { name: page_.otherDownloads.replace("{os}", page_.os.linux) });
@@ -477,8 +477,8 @@ for (const lang of langs) {
       const expected = {
         desktop: [
           ["windows", `${label(lang, "windows")}`, "-windows.zip"],
-          ["linux", `${label(lang, "linux")} (${page_.formats.appimage})`, "-linux-x86_64.AppImage"],
-          ["linux-2", `${label(lang, "linux")} (${page_.formats.tarball})`, "-linux.tar.gz"],
+          ["linux", `${label(lang, "linux")} · ${page_.formats.appimage}`, "-linux-x86_64.AppImage"],
+          ["linux-2", `${label(lang, "linux")} · ${page_.formats.tarball}`, "-linux.tar.gz"],
           ["macos", label(lang, "macos"), "-macos.tar.gz"],
         ],
         terminal: [
