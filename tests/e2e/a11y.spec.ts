@@ -9,6 +9,8 @@ type AxeResults = Awaited<ReturnType<AxeBuilder["analyze"]>>;
 const sizes = [
   { name: "wide", viewport: WIDE },
   { name: "phone", viewport: PHONE },
+  // Below about 1100 px Home's hero is one column, with its text next to the glow's centre, so the widths between the two need a check of their own.
+  { name: "tablet", viewport: { width: 768, height: 1024 } },
 ] as const;
 
 // The pixel check adds a style of its own, which the content-security-policy of the image would refuse.
@@ -58,7 +60,7 @@ for (const { name, viewport } of sizes) {
   for (const { lang, id, url } of everyPage) {
     test(`${url} is accessible, ${name}`, async ({ browser }) => {
       const page = await open(browser, viewport, url);
-      if (id !== "notFound") {
+      if (id !== "notFound" && name !== "tablet") {
         await setPageHeight(page, mockupHeights[lang][id][name]);
       }
       const results = await new AxeBuilder({ page }).analyze();
