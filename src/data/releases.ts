@@ -29,6 +29,8 @@ export interface Environment {
   RELEASES_API_URL?: string;
   RELEASES_STRICT?: string;
   GITHUB_STEP_SUMMARY?: string;
+  /** The folder the build writes, which names the build in the summary. */
+  OUT_DIR?: string;
 }
 
 /** What the loading reads and writes, so that a test can give it all of it. */
@@ -39,7 +41,7 @@ export interface Dependencies {
   timeoutMs?: number;
   log?: (line: string) => void;
   warn?: (line: string) => void;
-  /** Where the CI job's summary goes; by default the file GITHUB_STEP_SUMMARY names. */
+  /** Where the CI job's summary goes; by default the file GITHUB_STEP_SUMMARY names, and nowhere from the dev server. */
   summarize?: (markdown: string) => Promise<void>;
 }
 
@@ -111,8 +113,9 @@ export async function loadReleases(dependencies: Dependencies = {}): Promise<Rel
   for (const problem of problems) {
     warn(`[releases] ${problem}`);
   }
+  // A job builds the site more than once (the folder for a server, the one for Pages), and each table says which.
   const summary = [
-    "### Release data",
+    `### Release data for \`${env.OUT_DIR || "dist"}\``,
     "",
     "| Client | Release | Published | Read from | Files |",
     "|---|---|---|---|---|",
@@ -124,7 +127,8 @@ export async function loadReleases(dependencies: Dependencies = {}): Promise<Rel
   const summarize =
     dependencies.summarize ??
     (async (markdown: string) => {
-      if (env.GITHUB_STEP_SUMMARY) {
+      // The dev server loads the data again whenever the file is saved, and would fill the summary with tables of no build.
+      if (env.GITHUB_STEP_SUMMARY && !import.meta.env.DEV) {
         await appendFile(env.GITHUB_STEP_SUMMARY, markdown);
       }
     });

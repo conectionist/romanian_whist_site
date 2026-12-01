@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { fetchLatestRelease, trimRelease } from "../../src/data/release-fetch";
 import { mapFiles, systems } from "../../src/data/release-files";
 import { getReleases, loadReleases, type Client, type Dependencies, type Releases } from "../../src/data/releases";
@@ -105,14 +107,53 @@ describe("the recorded answers", () => {
     }
   });
 
-  it("are named in the log and the summary", async () => {
+  it("are named in the log and the summary, whose heading names the build", async () => {
     const { result, out } = run({ fetch: github().fetch });
     await result;
+    expect(out.summary[0]).toMatch(/^### Release data for `dist`\n/);
     expect(out.log.join("\n")).toContain("desktop v2.3.0 (2026-12-01) from GitHub: 4 of 4 files");
     expect(out.log.join("\n")).toContain("terminal v2.5.7 (2026-11-24) from GitHub: 3 of 3 files");
     expect(out.warn).toEqual([]);
     expect(out.summary.join("\n")).toMatch(/\| desktop \| v2\.3\.0 \| 2026-12-01 \| GitHub \| 4 of 4 \|/);
     expect(out.summary.join("\n")).toMatch(/\| terminal \| v2\.5\.7 \| 2026-11-24 \| GitHub \| 3 of 3 \|/);
+  });
+});
+
+describe("the summary", () => {
+  it.each([
+    [undefined, "dist"],
+    ["", "dist"],
+    ["build/pages-dist", "build/pages-dist"],
+    ["build/offline-dist", "build/offline-dist"],
+  ])("with OUT_DIR %j is of the build in %s", async (OUT_DIR, folder) => {
+    const { result, out } = run({ fetch: github().fetch, env: { OUT_DIR } });
+    await result;
+    expect(out.summary).toHaveLength(1);
+    expect(out.summary[0].split("\n")[0]).toBe(`### Release data for \`${folder}\``);
+  });
+
+  describe("written to the file GITHUB_STEP_SUMMARY names", () => {
+    const folder = mkdtempSync(join(tmpdir(), "releases-summary-"));
+    afterAll(() => rmSync(folder, { recursive: true, force: true }));
+    const load = (file: string, OUT_DIR: string) => loadReleases({ fetch: github().fetch, env: { GITHUB_STEP_SUMMARY: file, OUT_DIR }, log: () => undefined, warn: () => undefined });
+
+    it("by a build, one table for each build that loads it", async () => {
+      vi.stubEnv("DEV", false);
+      const file = join(folder, "build.md");
+      await load(file, "dist");
+      await load(file, "build/pages-dist");
+      const written = readFileSync(file, "utf8");
+      expect(written.match(/^### Release data for /gm)).toHaveLength(2);
+      expect(written).toContain("### Release data for `dist`");
+      expect(written).toContain("### Release data for `build/pages-dist`");
+    });
+
+    it("by no dev server", async () => {
+      vi.stubEnv("DEV", true);
+      const file = join(folder, "dev.md");
+      await load(file, "dist");
+      expect(existsSync(file)).toBe(false);
+    });
   });
 });
 
