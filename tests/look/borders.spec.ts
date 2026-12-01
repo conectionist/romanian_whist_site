@@ -22,18 +22,18 @@ const MOCKUP_CARD = "main > section:nth-of-type(2) > ul > li";
 const SITE_CARD = "main > section:nth-of-type(2) > ul > li";
 
 const ELEMENTS: Element[] = [
-  { name: "Desktop picture", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-child(1) > .media`, mockup: `${MOCKUP_CARD}:nth-child(1) > img` },
-  { name: "Terminal picture box", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-child(2) > .media`, mockup: `${MOCKUP_CARD}:nth-child(2) > div:first-child` },
-  { name: "Browser picture", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-child(3) > .media`, mockup: `${MOCKUP_CARD}:nth-child(3) > img` },
-  { name: "Android picture box", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-child(4) > .media`, mockup: `${MOCKUP_CARD}:nth-child(4) > div:first-child` },
-  { name: "Play now", note: "52 px inside 1.5 px borders", site: `${SITE_CARD}:nth-child(3) .foot a`, mockup: `${MOCKUP_CARD}:nth-child(3) a.btn-line` },
-  { name: "Coming soon", note: "52 px inside 1.5 px borders", site: `${SITE_CARD}:nth-child(4) .soon-tag`, mockup: `${MOCKUP_CARD}:nth-child(4) > div:last-child > span` },
-  { name: "The phone", note: "120 x 210 inside 2 px borders", site: `${SITE_CARD}:nth-child(4) .phone`, mockup: `${MOCKUP_CARD}:nth-child(4) > div:first-child > div` },
+  { name: "Desktop picture", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-of-type(1) > .media`, mockup: `${MOCKUP_CARD}:nth-of-type(1) > img` },
+  { name: "Terminal picture box", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-of-type(2) > .media`, mockup: `${MOCKUP_CARD}:nth-of-type(2) > div:first-child` },
+  { name: "Browser picture", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-of-type(3) > .media`, mockup: `${MOCKUP_CARD}:nth-of-type(3) > img` },
+  { name: "Android picture box", note: "16:8 and a 1 px border", site: `${SITE_CARD}:nth-of-type(4) > .media`, mockup: `${MOCKUP_CARD}:nth-of-type(4) > div:first-child` },
+  { name: "Play now", note: "52 px inside 1.5 px borders", site: `${SITE_CARD}:nth-of-type(3) .foot a`, mockup: `${MOCKUP_CARD}:nth-of-type(3) a.btn-line` },
+  { name: "Coming soon", note: "52 px inside 1.5 px borders", site: `${SITE_CARD}:nth-of-type(4) .soon-tag`, mockup: `${MOCKUP_CARD}:nth-of-type(4) > div:last-child > span` },
+  { name: "The phone", note: "120 x 210 inside 2 px borders", site: `${SITE_CARD}:nth-of-type(4) .phone`, mockup: `${MOCKUP_CARD}:nth-of-type(4) > div:first-child > div` },
   { name: "The motto band", note: "640 px inside its padding and border", site: "main > section:last-of-type > .band", mockup: "main > section:last-of-type > div" },
   { name: "An ornament's diamond", note: "6 px inside a 1 px border", site: ".page-top .diamond", mockup: ".page-top > div[aria-hidden] > span:nth-of-type(2)", turned: true },
-  { name: "A card", note: "no set size", site: `${SITE_CARD}:nth-child(1)`, mockup: `${MOCKUP_CARD}:nth-child(1)` },
-  { name: "A badge", note: "no set size", site: `${SITE_CARD}:nth-child(1) .badge`, mockup: `${MOCKUP_CARD}:nth-child(1) .card-title + span` },
-  { name: "The OS switch", note: "no set size", site: `${SITE_CARD}:nth-child(1) .switch`, mockup: `${MOCKUP_CARD}:nth-child(1) [role=group]` },
+  { name: "A card", note: "no set size", site: `${SITE_CARD}:nth-of-type(1)`, mockup: `${MOCKUP_CARD}:nth-of-type(1)` },
+  { name: "A badge", note: "no set size", site: `${SITE_CARD}:nth-of-type(1) .badge`, mockup: `${MOCKUP_CARD}:nth-of-type(1) .card-title + span` },
+  { name: "The OS switch", note: "no set size", site: `${SITE_CARD}:nth-of-type(1) .switch`, mockup: `${MOCKUP_CARD}:nth-of-type(1) [role=group]` },
   { name: "A note", note: "no set size", site: "main > section:nth-of-type(3) > .note", mockup: "main > section:nth-of-type(3) > div" },
 ];
 

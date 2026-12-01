@@ -93,9 +93,10 @@ const { icon, title, line, badge, media, tone = "default", ...rest } = Astro.pro
     object-fit: initial;
   }
 
-  /* The Android card's picture is drawn by the page, on a glow of the felt's green. */
+  /* The Android card's picture is drawn by the page, on a glow of the felt's green, and its phone is taller than 16:8 of a phone's width: the box grows to hold it. */
   .media-soon {
     position: relative;
+    overflow: visible;
     display: flex;
     align-items: center;
     justify-content: center;

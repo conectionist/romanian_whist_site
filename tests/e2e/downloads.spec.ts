@@ -540,7 +540,7 @@ for (const [name, start] of starts) {
 test("a page before its card script has run follows the system alone: one panel, the right one pressed", async ({ context, page }) => {
   await stubPlatform(context, "linux");
   // Without os-switch.ts the page is what CSS makes of data-os.
-  await page.route("**/*.js", (route) => (route.request().url().includes("OsSwitch") ? route.abort() : route.continue()));
+  await page.route("**/*.js", (route) => (route.request().url().includes("Downloads.astro") ? route.abort() : route.continue()));
   await page.goto(address("en", "/downloads/"));
   for (const client of ["desktop", "terminal"] as const) {
     const panels = card(page, client).locator(".download:visible");

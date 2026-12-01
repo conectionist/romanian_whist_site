@@ -138,6 +138,10 @@ const cards = [
   <MottoBand lang={lang} />
 </Base>
 
+<script>
+  import "../scripts/os-switch.ts";
+</script>
+
 <style>
   /* The page's title and tagline sit over the big faint spade. */
   .deco {
@@ -253,9 +257,13 @@ const cards = [
     color: var(--ink-soft);
   }
 
-  /* An inline link's box is as high as its letters, so its padding would not reach 44 px; a block of its own does. */
+  /*
+   * An inline link's box is as high as its letters, which is 1em in this font, not as high as the
+   * line that .link-target counts from: the padding that makes it 44 px high is measured from the letters.
+   */
   .note a {
-    display: inline-block;
+    padding-block: calc((var(--target) - 1em) / 2);
+    margin-block: calc((var(--target) - 1em) / -2);
   }
 
   @media (max-width: 600px) {
