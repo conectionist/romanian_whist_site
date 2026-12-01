@@ -150,6 +150,11 @@ const facts = file ? { "data-file": file.name, "data-size": file.size, "data-sha
     overflow-wrap: anywhere;
   }
 
+  /* The size follows the name onto a new line whole, not split between its number and its unit. */
+  .size {
+    white-space: nowrap;
+  }
+
   .sha {
     font-family: var(--font-mono);
     font-size: 12px;

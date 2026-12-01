@@ -204,7 +204,9 @@ const cards = [
     height: auto;
   }
 
+  /* The design's card back is 52 x 150: an SVG with no intrinsic ratio is as high as the browser's default object size, and the pictures were drawn so. */
   .phone :global(.back) {
+    height: 150px;
     transform: rotate(-10deg) translateX(8px);
   }
 
