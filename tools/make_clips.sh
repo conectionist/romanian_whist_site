@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# Turns one GIF into the three files the Screenshots page uses: a WebM (VP9), an MP4 (H.264) and
-# the first frame as a WebP poster, none with a sound track.
-#
-#   tools/make_clips.sh INPUT.gif OUTPUT_BASE [FPS [VP9_CRF [X264_CRF]]]
-#
-# writes OUTPUT_BASE.webm, OUTPUT_BASE.mp4 and OUTPUT_BASE-poster.webp, prints each file's size and
-# duration, and fails when a video is not as long as the GIF to within 0.1 s. The picture is cut by
-# one pixel where its size is odd, never scaled. It runs ffmpeg under nice, with two threads, so
-# the machine stays usable.
-#
+# Usage: tools/make_clips.sh INPUT.gif OUTPUT_BASE [FPS [VP9_CRF [X264_CRF]]]
 # The frame rate is constant, so that a long hold (the terminal GIF keeps its last frame for four
 # seconds) is a run of repeated frames, and the clip ends when the GIF does.
 

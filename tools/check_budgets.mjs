@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// Checks the weight of a built site: node tools/check_budgets.mjs [--pages | --dir DIR --base /path/].
-// Each page's HTML, stylesheets and scripts together, gzipped, stay under 100 KB, and each video
-// file under 800 KB. A script's static imports count with it. The pictures a page loads depend on
-// the window it is drawn in, so tests/e2e/budget.spec.ts counts those in a browser. Only Node's own
-// modules are used, since the image's build runs this without the development dependencies.
+// Usage: node tools/check_budgets.mjs [--pages | --dir DIR --base /path/].
+// Only Node's own modules are used, since the image's build runs this without the development dependencies.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
