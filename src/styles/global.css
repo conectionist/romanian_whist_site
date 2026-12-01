@@ -10,7 +10,10 @@ html {
   text-size-adjust: 100%;
 }
 
-/* The felt: a glow near the top, a darkening towards the foot, and the texture, over the base. */
+/*
+ * The felt: a glow near the top, a darkening towards the foot, and the texture, over the base. The
+ * glow's height is a length: a share of a tall phone page would reach down behind the text.
+ */
 body {
   margin: 0;
   min-height: 100vh;
@@ -19,7 +22,7 @@ body {
   overflow-x: hidden;
   background-color: var(--felt);
   background-image:
-    radial-gradient(ellipse 70% 55% at 50% 8%, var(--felt-glow), transparent 70%),
+    radial-gradient(ellipse 70% 600px at 50% 100px, var(--felt-glow), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--felt-shade-top) 25%, transparent), var(--felt-shade)),
     url("../assets/textures/felt.webp");
   background-size: auto, auto, 420px;
@@ -31,7 +34,7 @@ body {
 
 body.glow-home {
   background-image:
-    radial-gradient(ellipse 70% 55% at 70% 12%, var(--felt-glow-home), transparent 70%),
+    radial-gradient(ellipse 70% 600px at 70% 100px, var(--felt-glow-home), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--felt-shade-top) 25%, transparent), var(--felt-shade)),
     url("../assets/textures/felt.webp");
 }
