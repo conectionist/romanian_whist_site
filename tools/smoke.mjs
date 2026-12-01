@@ -103,14 +103,14 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
     return src;
   });
 
-  // The release data is asked of GitHub when the site is built, so what the pages name is what they were built with.
+  // The release data is asked of GitHub when the site is built, one client at a time, so each card says where its own came from.
   await check("the Downloads pages link every file of the releases they name", async () => {
-    const files = Object.values(wanted).flatMap((client) => Object.values(client).flat()).length;
+    const expected = Object.values(wanted).flatMap((client) => Object.values(client).flat()).length;
     const notes = [];
     for (const path of ["/downloads/", "/en/downloads/"]) {
       const facts = pageFacts((await get(baseUrl, path)).text);
       const urls = [...new Set(facts.downloads.map((link) => link.href))];
-      equal(`${path} files`, urls.length, files);
+      equal(`${path} files`, urls.length, expected);
       for (const url of urls) {
         if (!/^https:\/\/github\.com\/conectionist\/(romanian_whist_desktop|romanian_whist_terminal)\/releases\/download\/v\d+\.\d+\.\d+\//.test(url)) {
           throw new Error(`${path} links ${url}, which is no file of a release`);
@@ -122,8 +122,13 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
           throw new Error(`${path} has the badge ${JSON.stringify(badge)}`);
         }
       }
-      equal(`${path} where the cards came from`, new Set(facts.sources).size, 1);
-      notes.push(`${path} desktop ${facts.badges[0]}, terminal ${facts.badges[1]}, from ${facts.sources[0]}`);
+      equal(`${path} cards with a source`, facts.sources.length, 2);
+      for (const source of facts.sources) {
+        if (source !== "live" && source !== "fallback") {
+          throw new Error(`${path} has a card from ${JSON.stringify(source)}, not live or fallback`);
+        }
+      }
+      notes.push(`${path} desktop ${facts.badges[0]} from ${facts.sources[0]}, terminal ${facts.badges[1]} from ${facts.sources[1]}`);
     }
     return notes.join("; ");
   });
