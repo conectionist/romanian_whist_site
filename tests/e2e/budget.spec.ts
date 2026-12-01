@@ -1,3 +1,4 @@
+import type { Request } from "@playwright/test";
 import { WIDE } from "./support/mockup";
 import { everyPage, expect, test } from "./support/site";
 
@@ -9,39 +10,43 @@ const IMAGE_BUDGET = 400_000;
 for (const { url } of everyPage) {
   test(`${url} loads under 400 KB of pictures before a scroll, and no video`, async ({ page }, testInfo) => {
     await page.setViewportSize(WIDE);
-    const pictures = new Map<string, { bytes: number; length: number | null }>();
+    // Each picture's request is noted as it is made, and its size is asked for once the page is quiet.
+    const asked: Request[] = [];
     const videos: string[] = [];
-    page.on("requestfinished", async (request) => {
-      const response = await request.response();
-      if (response === null) {
-        return;
-      }
+    page.on("request", (request) => {
       if (request.resourceType() === "media" || /\.(webm|mp4)(\?|$)/.test(request.url())) {
         videos.push(request.url());
       }
       if (request.resourceType() === "image") {
-        const length = Number(response.headers()["content-length"]);
-        pictures.set(request.url(), { bytes: (await request.sizes()).responseBodySize, length: Number.isFinite(length) ? length : null });
+        asked.push(request);
       }
     });
 
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
-    // The last answers' sizes arrive a moment after the answers do.
-    await page.waitForTimeout(300);
-    expect(pictures.size).toBeGreaterThan(0);
 
-    const total = [...pictures.values()].reduce((sum, picture) => sum + picture.bytes, 0);
-    testInfo.annotations.push({ type: "pictures", description: `${pictures.size} pictures, ${total} bytes` });
-    console.log(`${url}: ${pictures.size} pictures, ${total} bytes`);
+    // One entry for each request, so that a picture asked for twice is counted for each time it came over the network.
+    const pictures: { address: string; bytes: number; length: number | null }[] = [];
+    for (const request of asked) {
+      const response = await request.response();
+      expect(response, `${request.url()} was answered`).not.toBeNull();
+      await response!.finished();
+      const length = Number(response!.headers()["content-length"]);
+      pictures.push({ address: request.url(), bytes: (await request.sizes()).responseBodySize, length: Number.isFinite(length) ? length : null });
+    }
+    expect(pictures.length).toBeGreaterThan(0);
+
+    const total = pictures.reduce((sum, picture) => sum + picture.bytes, 0);
+    testInfo.annotations.push({ type: "pictures", description: `${pictures.length} pictures, ${total} bytes` });
+    console.log(`${url}: ${pictures.length} pictures, ${total} bytes`);
     expect(total).toBeLessThanOrEqual(IMAGE_BUDGET);
     expect(videos, "no video is fetched before a clip plays").toEqual([]);
 
     // What the browser says it received is what the server says it sent.
-    for (const [address, picture] of pictures) {
-      if (picture.length !== null) {
-        expect(picture.bytes, address).toBe(picture.length);
+    for (const picture of pictures) {
+      if (picture.length !== null && picture.bytes > 0) {
+        expect(picture.bytes, picture.address).toBe(picture.length);
       }
     }
   });

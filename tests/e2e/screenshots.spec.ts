@@ -207,9 +207,9 @@ for (const lang of langs) {
       await expect(viewer(page)).toHaveAccessibleName(page_.gridLabel);
       // The first control is where the focus starts.
       await expect(viewer(page).getByRole("button", { name: page_.viewer.close })).toBeFocused();
-      // The picture is the page's, and the Romanian word of a caption keeps its language in the viewer too.
+      // The picture is the full-size file, and it is there once it has loaded.
+      await expect.poll(() => viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1920);
       await expect(viewer(page).locator("img")).toBeVisible();
-      expect(await viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1920);
     });
 
     test("keeps a Romanian word of an English caption in its own language", async ({ page }) => {
@@ -550,7 +550,7 @@ for (const lang of langs) {
     await clip.scrollIntoViewIfNeeded();
     await expect.poll(paused).toBe(false);
     await expect(button).toHaveAccessibleName(`${page_.clipPause} ${page_.clips.desktop}`);
-    expect(await clip.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
 
     // Scrolled away, it stops.
     await page.evaluate(() => scrollTo(0, 0));
