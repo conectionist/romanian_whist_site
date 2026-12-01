@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { groundOf, measure, textFacts, type ContrastResult } from "./support/contrast";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "./support/mockup";
+import { stubPlatform } from "./support/platform";
 import { everyPage, keepLanguage } from "./support/site";
 
 type AxeResults = Awaited<ReturnType<AxeBuilder["analyze"]>>;
@@ -14,9 +15,15 @@ const sizes = [
 ] as const;
 
 // The pixel check adds a style of its own, which the content-security-policy of the image would refuse.
-async function open(browser: Browser, viewport: { width: number; height: number }, url: string): Promise<Page> {
+async function open(browser: Browser, viewport: { width: number; height: number }, url: string, { scripts = true } = {}): Promise<Page> {
   const context = await browser.newContext({ bypassCSP: true, viewport });
   await keepLanguage(context);
+  // axe needs scripts to run in the page, so the page's own are refused instead, as a script blocker does.
+  if (!scripts) {
+    await context.route(/\.js(\?.*)?$/, (route) => route.abort());
+  }
+  // The downloads start on Windows, as the mock-up's do, whatever system the tests run on.
+  await stubPlatform(context, "windows");
   const page = await context.newPage();
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
@@ -69,6 +76,52 @@ for (const { name, viewport } of sizes) {
       const measured = await expectAccessible(page, results);
       const title = measured.filter((result) => result.kind === "gold" && result.selector.startsWith("h1["));
       expect(title.length, "each colour of the title's gradient is measured").toBeGreaterThanOrEqual(3);
+      await page.context().close();
+    });
+  }
+}
+
+// Downloads in the states a click or a missing script leave it in, at its own height: macOS picked
+// on both cards, with its warnings, Linux's list open over the card's foot, and every file listed.
+const downloads = [
+  { lang: "en", url: "/en/downloads/", mac: "macOS", linux: "Linux" },
+  { lang: "ro", url: "/downloads/", mac: "macOS", linux: "Linux" },
+] as const;
+
+for (const { name, viewport } of sizes) {
+  for (const { url, mac, linux } of downloads) {
+    test(`${url} with macOS picked on both cards is accessible, ${name}`, async ({ browser }) => {
+      const page = await open(browser, viewport, url);
+      for (const client of ["desktop", "terminal"]) {
+        await page.locator(`li[data-client="${client}"]`).getByRole("button", { name: mac, exact: true }).click();
+      }
+      await expect(page.getByRole("note")).toHaveCount(2);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+      await expectAccessible(page, results);
+      await page.context().close();
+    });
+
+    // The open list covers the facts under it, so only the button and the list are checked, as an open menu is checked in its header.
+    test(`${url} with the list of Linux files open is accessible, ${name}`, async ({ browser }) => {
+      const page = await open(browser, viewport, url);
+      const desktop = page.locator('li[data-client="desktop"]');
+      await desktop.getByRole("button", { name: linux, exact: true }).click();
+      await desktop.locator(".arrow:visible").click();
+      await expect(desktop.locator("[data-split-list]:visible")).toHaveCount(1);
+      const split = 'li[data-client="desktop"] .download[data-panel="linux"] .split';
+      const results = await new AxeBuilder({ page }).include(split).analyze();
+      expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+      await expectAccessible(page, results, split);
+      await page.context().close();
+    });
+
+    test(`${url} with JavaScript off is accessible, ${name}`, async ({ browser }) => {
+      const page = await open(browser, viewport, url, { scripts: false });
+      await expect(page.locator(".download:visible")).toHaveCount(7);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+      await expectAccessible(page, results);
       await page.context().close();
     });
   }

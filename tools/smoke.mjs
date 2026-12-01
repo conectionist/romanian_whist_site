@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
-// Against the image: every page, each language's 404 page, the headers and the caching.
-// --dev is the short form for a dev server: every route and the language script.
+// Against the image: every page, the files of the Downloads pages, each language's 404 page, the
+// headers and the caching. --dev is the short form for a dev server: every route, the Downloads
+// pages and the language script.
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { wanted } from "../src/data/release-files.ts";
+import { pageFacts } from "./check_downloads.mjs";
 
 // The site's content-security-policy. Every place that sends it carries this exact string.
 export const SITE_CSP =
@@ -98,6 +101,31 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       equal(`${src} Cache-Control`, script.headers.get("cache-control"), "public, max-age=31536000, immutable");
     }
     return src;
+  });
+
+  // The release data is asked of GitHub when the site is built, so what the pages name is what they were built with.
+  await check("the Downloads pages link every file of the releases they name", async () => {
+    const files = Object.values(wanted).flatMap((client) => Object.values(client).flat()).length;
+    const notes = [];
+    for (const path of ["/downloads/", "/en/downloads/"]) {
+      const facts = pageFacts((await get(baseUrl, path)).text);
+      const urls = [...new Set(facts.downloads.map((link) => link.href))];
+      equal(`${path} files`, urls.length, files);
+      for (const url of urls) {
+        if (!/^https:\/\/github\.com\/conectionist\/(romanian_whist_desktop|romanian_whist_terminal)\/releases\/download\/v\d+\.\d+\.\d+\//.test(url)) {
+          throw new Error(`${path} links ${url}, which is no file of a release`);
+        }
+      }
+      equal(`${path} badges`, facts.badges.length, 2);
+      for (const badge of facts.badges) {
+        if (!/^v\d+\.\d+\.\d+$/.test(badge)) {
+          throw new Error(`${path} has the badge ${JSON.stringify(badge)}`);
+        }
+      }
+      equal(`${path} where the cards came from`, new Set(facts.sources).size, 1);
+      notes.push(`${path} desktop ${facts.badges[0]}, terminal ${facts.badges[1]}, from ${facts.sources[0]}`);
+    }
+    return notes.join("; ");
   });
 
   if (dev) {

@@ -17,7 +17,8 @@
     "test": "vitest run",
     "e2e": "npm run build && npm run build:pages && playwright test",
     "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py",
-    "releases:update": "node tools/update_releases.mjs"
+    "releases:update": "node tools/update_releases.mjs",
+    "check:downloads": "node tools/check_downloads.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",

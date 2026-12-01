@@ -55,9 +55,10 @@ const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size
     position: relative;
   }
 
+  /* The pill's radius is half its height of 52 px, not 999 px: a label that wraps grows it into a rounded box instead of cutting its lines' corners. */
   .pill {
     display: flex;
-    border-radius: var(--radius-pill);
+    border-radius: 26px;
     background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
     color: var(--button-ink);
     box-shadow:
@@ -76,7 +77,8 @@ const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size
     justify-content: center;
     gap: 10px;
     min-height: 52px;
-    border-radius: var(--radius-pill);
+    padding: 12px 20px;
+    border-radius: 26px;
     color: var(--button-ink);
     font-weight: 700;
     font-size: 18px;
@@ -97,7 +99,7 @@ const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size
     padding: 0;
     border: 0;
     border-left: 1px solid color-mix(in srgb, var(--button-ink) 25%, transparent);
-    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    border-radius: 0 26px 26px 0;
     background: transparent;
     color: var(--button-ink);
     cursor: pointer;
@@ -108,7 +110,7 @@ const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size
   }
 
   :global(html[data-os]) .main {
-    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+    border-radius: 26px 0 0 26px;
   }
 
   .arrow[aria-expanded="true"] :global(svg) {

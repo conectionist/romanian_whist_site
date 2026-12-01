@@ -60,7 +60,7 @@ for (const [name, viewport] of [
   ["wide", WIDE],
   ["phone", PHONE],
 ] as const) {
-  for (const url of ["/", "/en/", "/en/about/", "/en/404/"]) {
+  for (const url of ["/", "/en/", "/en/about/", "/en/404/", "/downloads/", "/en/downloads/"]) {
     test(`${url}: every target of the header and the footer is 44 px high, ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(url);

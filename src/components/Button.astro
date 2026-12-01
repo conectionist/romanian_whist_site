@@ -55,12 +55,21 @@ const { href, variant = "gold", block = false, ...rest } = Astro.props;
     display: flex;
     justify-content: center;
     min-height: 52px;
-    padding: 0;
     font-size: 18px;
   }
 
-  /* The cards' shadow is lighter than the buttons of the hero. */
+  .outline.block {
+    padding: 0;
+  }
+
+  /*
+   * A label that wraps, as a long one does on a phone, grows the button into a rounded box: the
+   * half-height radius of the pill would cut the corners of its lines. The shadow is lighter than
+   * the hero buttons'.
+   */
   .gold.block {
+    padding: 12px 20px;
+    border-radius: 26px;
     box-shadow:
       0 8px 22px color-mix(in srgb, var(--button-bottom) 25%, transparent),
       inset 0 1px 0 rgba(255, 255, 255, 0.55);
