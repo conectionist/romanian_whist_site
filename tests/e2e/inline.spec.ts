@@ -35,8 +35,17 @@ for (const { url } of everyPage) {
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
+      // A container inside the page that clips its content, as the card fan does, cannot widen the page: the container is checked itself.
+      const clipped = (element: Element) => {
+        for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
+          if (getComputedStyle(at).overflowX !== "visible") {
+            return true;
+          }
+        }
+        return false;
+      };
       const wide = [...document.querySelectorAll<HTMLElement>("body *")]
-        .filter((element) => element.getClientRects().length > 0 && !element.closest(".skip-link, .visually-hidden, svg"))
+        .filter((element) => element.getClientRects().length > 0 && !element.closest(".skip-link, .visually-hidden, svg") && !clipped(element))
         .filter((element) => element.getBoundingClientRect().right > width + 0.5 || element.getBoundingClientRect().left < -0.5)
         .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
       return { scroll: document.documentElement.scrollWidth, width, wide };
@@ -50,7 +59,7 @@ for (const [name, viewport] of [
   ["wide", WIDE],
   ["phone", PHONE],
 ] as const) {
-  for (const url of ["/", "/en/about/", "/en/404/"]) {
+  for (const url of ["/", "/en/", "/en/about/", "/en/404/"]) {
     test(`${url}: every target of the header and the footer is 44 px high, ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(url);

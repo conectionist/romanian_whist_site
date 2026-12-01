@@ -76,9 +76,12 @@ const cards = [tenOfSpades, jackOfDiamonds, queenOfClubs, kingOfHearts, aceOfSpa
     transform: translateX(40px) rotate(30deg);
   }
 
+  /* The outer cards' corners reach past a narrow screen. The box spans the screen, so they are clipped at its edge. */
   @media (max-width: 600px) {
     .fan {
       height: 230px;
+      margin-inline: calc(var(--gutter) * -1);
+      overflow-x: clip;
     }
 
     .fan-inner {
