@@ -59,11 +59,36 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # The token is the job's own, read-only: it raises GitHub's limit of requests an hour for the build and the check.
       - name: Build the site, and check its links and inline code
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
+
+      - name: Check the Downloads pages against GitHub
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run check:downloads
+
+      # Into a folder of its own, with the summary going nowhere: the fallback must not read as the job's finding.
+      - name: Build with GitHub out of reach, which uses the fallback and says so
+        env:
+          OUT_DIR: build/offline-dist
+          RELEASES_API_URL: http://127.0.0.1:59999
+          GITHUB_STEP_SUMMARY: /dev/null
+        run: |
+          node tools/astro.mjs build > "$RUNNER_TEMP/offline.log" 2>&1 || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
+          grep -q '\[releases\] desktop v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
+          grep -q '\[releases\] terminal v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
+          for page in downloads en/downloads; do
+            test "$(grep -o 'data-release-source="fallback"' "build/offline-dist/$page/index.html" | wc -l)" = 2
+            ! grep -q 'data-release-source="live"' "build/offline-dist/$page/index.html"
+          done
 
       # Started without npm, whose shell would leave Astro running when it is killed.
       - name: Every route from the dev server
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node tools/astro.mjs dev --ignore-lock --host 127.0.0.1 > "$RUNNER_TEMP/dev.log" 2>&1 &
           dev=$!
@@ -77,6 +102,8 @@ jobs:
 
       # The site is built already; the browser tests also need the build for GitHub Pages.
       - name: Browser tests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npx playwright install --with-deps chromium
           npm run build:pages
@@ -162,6 +189,9 @@ jobs:
           build-args: |
             SITE_URL=http://127.0.0.1:8000
             SITE_COMMIT=${{ steps.commit.outputs.short }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=site
           cache-to: type=gha,scope=site,mode=max
 
@@ -180,9 +210,12 @@ jobs:
           cache: npm
 
       - name: The image as compose runs it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           docker compose up -d --no-build --wait --wait-timeout 60 site
           node tools/smoke.mjs --url http://127.0.0.1:8000
+          node tools/check_downloads.mjs --url http://127.0.0.1:8000
 
       # Before npm ci, so the checkout has no node_modules, as a new clone has none. The runner's
       # user is not 1000, so the container is told who it is.
@@ -264,4 +297,7 @@ jobs:
           build-args: |
             SITE_URL=${{ vars.SITE_URL }}
             SITE_COMMIT=${{ needs.docker.outputs.commit }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=site

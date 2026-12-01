@@ -28,8 +28,13 @@ jobs:
 
       - uses: actions/configure-pages@v6
 
-      # The same build the browser tests serve as Pages does, with its address and base path.
+      # The same build the browser tests serve as Pages does, with its address and base path. A deploy
+      # stops when the release data is not whole, so that a broken mapping is noticed; a scheduled
+      # rebuild keeps the site up with what it has.
       - name: Build the site at its Pages address
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASES_STRICT: ${{ github.event_name != 'schedule' && '1' || '' }}
         run: |
           npm ci
           SITE_COMMIT="${GITHUB_SHA::7}" npm run build:pages

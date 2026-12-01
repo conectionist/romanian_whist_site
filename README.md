@@ -9,8 +9,8 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
 **Status:** being built. The base is in place: the project, the look, the header and footer, both
-languages and the choice between them, the tests, Docker and CI. The four pages have their titles,
-and their content comes next.
+languages and the choice between them, the tests, Docker and CI. Home and Downloads are built;
+Screenshots and About have their titles, and their content comes next.
 
 - [`docs/site-plan.md`](docs/site-plan.md) is the plan: the technology, every page, and the phases
   that build it.
@@ -50,6 +50,12 @@ Nothing but Docker is needed. Build one image at a time.
 - **Any other image build** needs its address: `docker build --build-arg
   SITE_URL=https://the.site.address .` fails without one, because the canonical links, the
   `hreflang` links and the sitemap are made from it.
+- **The release data** (below) is read from GitHub by the image's build. A token raises GitHub's
+  limit of requests an hour, and goes in as a BuildKit secret, never a build argument:
+  `GITHUB_TOKEN=$(gh auth token) docker compose build site` (compose takes it from the shell, and
+  builds without one when it is unset), or `docker build --secret id=github_token,env=GITHUB_TOKEN`.
+  Docker keeps the build's layer, which nothing in the checkout shows to be out of date after a new
+  release: `RELEASES_REFRESH=$(date +%s) docker compose build site` makes it read them again.
 
 `deploy/docker-compose.yml` runs the published image with automatic HTTPS, with the settings named
 in `deploy/.env.example`. No image is published yet.
@@ -67,6 +73,8 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm run preview` | Serves `dist/` |
 | `npm run e2e` | Builds twice, as served here and as GitHub Pages serves it, then runs the browser tests. `npx playwright install chromium` once first |
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
+| `npm run releases:update` | Refreshes `src/data/releases.fallback.json`, the answer the build uses when GitHub can't be asked |
+| `npm run check:downloads` | Checks the built Downloads pages against GitHub: every download link is a file of the latest release, with its size and digest, and answers. It needs the network. `node tools/check_downloads.mjs --url http://127.0.0.1:8000` checks a running site |
 
 Every script runs Astro through `tools/astro.mjs`, which caps the image step at two threads, so a
 build doesn't take every core, and gives the build a local address (`SITE_URL`,
@@ -89,12 +97,34 @@ is up; `SITE_PORT` and `PAGES_PORT` choose others. To run them against the image
 Astro starts `dev` and `preview` in the background when a coding agent runs them: `npx astro dev
 stop` and `npx astro preview stop` stop such a server.
 
+### The release data
+
+The Downloads page links the files of the latest release of the desktop and the terminal client, and
+names its version and day. The build reads them from GitHub's API, once, and stops asking after ten
+seconds.
+
+| Variable | Does |
+|---|---|
+| `GITHUB_TOKEN` | Raises GitHub's limit of requests an hour from 60. Without it, or empty, the build asks with no token. `GITHUB_TOKEN=$(gh auth token) npm run build` |
+| `RELEASES_STRICT=1` | Makes the build fail when it had to use the fallback or a file is missing, instead of publishing a page that sends visitors to GitHub's releases page. The deploy of `master` sets it |
+| `RELEASES_API_URL` | Another address for the API. A closed port makes the build use the fallback, which is how that is tested |
+
+When GitHub can't be asked, or answers badly, the build uses `src/data/releases.fallback.json`, the
+last good answer, for that client, says so in its log and in a CI job's summary, and marks the
+cards (`data-release-source="fallback"`). A file the release doesn't have leaves its system's
+button pointing at the releases page. `npm run releases:update` refreshes the fallback, and writes
+nothing if a release lacks a file.
+
 ### The pictures and the icons
 
 `python3 tools/import_assets.py` copies the cards, the felt and the clients' screenshots from
 checkouts of the other repositories beside this one, at their `origin/master`, and writes
-`src/assets/SOURCES.md`. `node tools/make_icons.mjs` makes the icons in `public/` from
-`public/favicon.svg`. Both outputs are committed, so neither tool runs in a build.
+`src/assets/SOURCES.md`. `python3 tools/import_assets.py --browser-shots` takes the browser client's
+four pictures, which it has none of committed: it exports the client's `origin/master` and its
+server submodule into a temporary folder (the checkout is not touched), builds the client's look
+page there with `npm ci` (so it needs the network) and photographs it with Playwright's Chromium.
+`node tools/make_icons.mjs` makes the icons in `public/` from `public/favicon.svg`. The outputs are
+committed, so none of the tools runs in a build.
 
 ## The game
 

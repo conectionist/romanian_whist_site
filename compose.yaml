@@ -3,6 +3,10 @@
 #   docker compose --profile dev up dev                         the dev server, at http://127.0.0.1:4321
 # Another port: SITE_PORT or DEV_PORT. The commit the footer names:
 #   SITE_COMMIT=$(git rev-parse --short HEAD) docker compose build site
+# The build reads the latest releases from GitHub and keeps the layer: after a new release,
+#   RELEASES_REFRESH=$(date +%s) docker compose build site
+# GITHUB_TOKEN, when it is set in the shell, goes to the build as a secret; unset, the build asks
+# GitHub with no token.
 services:
   site:
     image: romanian_whist_site:local
@@ -11,6 +15,8 @@ services:
       args:
         SITE_URL: http://127.0.0.1:${SITE_PORT:-8000}
         SITE_COMMIT: ${SITE_COMMIT:-}
+        RELEASES_REFRESH: ${RELEASES_REFRESH:-}
+      secrets: [github_token]
     environment:
       SITE_ADDRESS: ":80"
     ports: ["127.0.0.1:${SITE_PORT:-8000}:80"]
@@ -58,3 +64,7 @@ services:
 
 volumes:
   node_modules:
+
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN
