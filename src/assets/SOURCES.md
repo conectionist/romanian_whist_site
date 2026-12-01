@@ -37,3 +37,22 @@ Each file is a copy, unchanged, of the one named, at the commit below.
 The cards are [Vector Playing Cards](https://opengameart.org/content/playing-cards-vector-png) by
 Byron Knoll, in the public domain, as the desktop client ships them. The card back and the felt
 are the browser client's.
+
+## The browser client's screenshots
+
+Made by `python3 tools/import_assets.py --browser-shots`. The client commits no screenshots, so
+this builds its look page, which draws the game from fixtures with no server, from a clean
+export of the commits below, and takes `look.html?shot=menu`, `hand-8-cards`, `sheet-online`
+and `sheet-lobby` in Chromium at 1920 x 1080.
+
+| Repository | Commit |
+|---|---|
+| `romanian_whist_web` | `8f892d245dc39f6165c03b38eec4ca3b819feab9` |
+| `romanian_whist_server` (its submodule `libs/romanian_whist_server`) | `b46cc49185104bce9c63444576441ca0aeb18a21` |
+
+| File | Bytes |
+|---|---|
+| `screenshots/browser-menu.png` | 750,043 |
+| `screenshots/browser-hand-8-cards.png` | 1,402,222 |
+| `screenshots/browser-sheet-online.png` | 815,420 |
+| `screenshots/browser-sheet-lobby.png` | 568,180 |
