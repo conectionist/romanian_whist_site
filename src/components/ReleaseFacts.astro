@@ -55,8 +55,10 @@ const facts = file ? { "data-file": file.name, "data-size": file.size, "data-sha
       </Button>
     ) : several ? (
       <SplitButton lang={lang} id={`more-${client}-${panel}`} system={osName} file={file} rows={siblings}>
-        {label}
-        {named && <span class:list={["format", { alone: first }]}>{` · ${named}`}</span>}
+        <span>
+          {label}
+          {named && <span class:list={["format", { alone: first }]}>{` · ${named}`}</span>}
+        </span>
       </SplitButton>
     ) : (
       <Button block href={file.url} {...facts}>
