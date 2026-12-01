@@ -75,3 +75,51 @@ for (const size of sizes) {
     await page.context().close();
   });
 }
+
+// Screenshots: the viewer open, which the mock-up has two pictures of: the window as it is, not the whole page.
+for (const size of sizes) {
+  test(`en-screenshot-viewer${size.suffix}`, async ({ browser }) => {
+    const page = await openPage(browser, size, "en", "screenshots");
+    await page.locator("a[data-tile]").first().click();
+    await page.locator("#screenshot-viewer img").evaluate((image: HTMLImageElement) => image.decode());
+    await page.screenshot({ path: join(outDir, `en-screenshot-viewer${size.suffix}.png`), animations: "disabled" });
+    await page.context().close();
+  });
+
+  // What the mock-up has no picture of: the page when no script runs.
+  test(`en-screenshots-nojs${size.suffix}`, async ({ browser }) => {
+    const page = await openPage(browser, size, "en", "screenshots", { scripts: false });
+    await page.screenshot({ path: join(outDir, `en-screenshots-nojs${size.suffix}.png`), fullPage: true, animations: "disabled" });
+    await page.context().close();
+  });
+}
+
+// The Terminal filter picked, the top of the page.
+test("en-screenshots-terminal", async ({ browser }) => {
+  const page = await openPage(browser, sizes[0], "en", "screenshots");
+  await page.locator('button[data-filter="terminal"]').click();
+  await page.screenshot({ path: join(outDir, "en-screenshots-terminal.png"), clip: { x: 0, y: 0, width: 1440, height: 1250 }, fullPage: true, animations: "disabled" });
+  await page.context().close();
+});
+
+// A clip playing, and the same one paused by its button, and the Romanian page's desktop clip.
+for (const [name, lang, pause] of [
+  ["en-screenshots-clip-playing", "en", false],
+  ["en-screenshots-clip-paused", "en", true],
+  ["ro-screenshots-clip", "ro", false],
+] as const) {
+  test(name, async ({ browser }) => {
+    const page = await openPage(browser, sizes[0], lang, "screenshots");
+    const section = page.locator("main > section:nth-of-type(3)");
+    await section.scrollIntoViewIfNeeded();
+    const clips = page.locator("video[data-clip]");
+    await clips.first().evaluate((video: HTMLVideoElement) => new Promise<void>((resolve) => (video.paused ? video.addEventListener("playing", () => resolve(), { once: true }) : resolve())));
+    // A few seconds in, so that it is a frame of the game and not the poster.
+    await page.waitForTimeout(3500);
+    if (pause) {
+      await page.locator("[data-clip-button]").first().click();
+    }
+    await section.screenshot({ path: join(outDir, `${name}.png`), animations: "disabled" });
+    await page.context().close();
+  });
+}
