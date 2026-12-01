@@ -32,6 +32,13 @@ export async function openPage(browser: Browser, size: Size, lang: Lang, id: Pag
     await setPageHeight(page, mockupHeights[lang][id][size.name]);
   }
   await page.evaluate(() => document.fonts.ready);
+  // A lazy picture below the first screen would be an empty frame in a full-page picture.
+  await page.evaluate(async () => {
+    for (const image of document.querySelectorAll("img")) {
+      image.loading = "eager";
+    }
+    await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
+  });
   return page;
 }
 
