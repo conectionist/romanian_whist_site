@@ -276,6 +276,58 @@ describe("fetchLatestRelease", () => {
   });
 });
 
+describe("a token that GitHub refuses", () => {
+  const address = "conectionist/romanian_whist_desktop";
+  /** Answers 401 to a request that carries a token, and the recorded answer to one that doesn't, unless `always` says refuse both. */
+  function refusing(always = false) {
+    const calls: Record<string, string>[] = [];
+    const ask = (async (_input: string | URL | Request, init: RequestInit = {}) => {
+      const headers = { ...(init.headers as Record<string, string>) };
+      calls.push(headers);
+      return always || headers.Authorization ? new Response("{}", { status: 401 }) : Response.json(recorded("desktop"));
+    }) as typeof fetch;
+    return { ask, calls };
+  }
+
+  it("is asked again once without it, and the live release is kept", async () => {
+    const { ask, calls } = refusing();
+    const release = await fetchLatestRelease(address, { token: "stale", fetch: ask });
+    expect(release.tag_name).toBe("v2.3.0");
+    expect(calls).toHaveLength(2);
+    expect(calls[0].Authorization).toBe("Bearer stale");
+    expect(calls[1]).not.toHaveProperty("Authorization");
+    expect(calls[1].Accept).toBe("application/vnd.github+json");
+  });
+
+  it("gives the live data of a build that has a stale token, not the fallback", async () => {
+    const { ask } = refusing();
+    const releases = await run({ fetch: ask, env: { GITHUB_TOKEN: "stale" } }).result;
+    expect([releases.desktop.source, releases.terminal.source]).toEqual(["live", "live"]);
+  });
+
+  it("is an error when there was no token to take away", async () => {
+    const { ask, calls } = refusing(true);
+    await expect(fetchLatestRelease(address, { fetch: ask })).rejects.toThrow(/answered 401/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("is an error when it is refused without the token too", async () => {
+    const { ask, calls } = refusing(true);
+    await expect(fetchLatestRelease(address, { token: "stale", fetch: ask })).rejects.toThrow(/answered 401/);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("does not hide another failure behind a second request", async () => {
+    const calls: number[] = [];
+    const ask = (async () => {
+      calls.push(1);
+      return new Response("", { status: 403 });
+    }) as typeof fetch;
+    await expect(fetchLatestRelease(address, { token: "ok", fetch: ask })).rejects.toThrow(/answered 403/);
+    expect(calls).toHaveLength(1);
+  });
+});
+
 describe("getReleases", () => {
   it("asks once for each client, however often it is called", async () => {
     const ask = vi.fn(github().fetch);

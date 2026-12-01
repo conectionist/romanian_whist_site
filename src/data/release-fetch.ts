@@ -77,12 +77,22 @@ export function trimRelease(answer: unknown): Release {
 /** The latest release of `repository`, written "owner/name". Throws when GitHub can't be asked or answers badly. */
 export async function fetchLatestRelease(repository: string, options: FetchOptions = {}): Promise<Release> {
   const { api = DEFAULT_API, token = "", timeoutMs = TIMEOUT_MS, fetch: ask = fetch } = options;
-  const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
-  if (token.trim() !== "") {
-    headers.Authorization = `Bearer ${token.trim()}`;
-  }
   const address = `${api.replace(/\/+$/, "")}/repos/${repository}/releases/latest`;
-  const response = await ask(address, { headers, signal: AbortSignal.timeout(timeoutMs) });
+  // One limit of time for the whole of it, the second request included.
+  const signal = AbortSignal.timeout(timeoutMs);
+  const request = (bearer: string) => {
+    const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
+    if (bearer !== "") {
+      headers.Authorization = `Bearer ${bearer}`;
+    }
+    return ask(address, { headers, signal });
+  };
+
+  let response = await request(token.trim());
+  // A token that has gone stale is refused with 401 even for what needs no token: asked once more without it, it cannot cost the live data.
+  if (response.status === 401 && token.trim() !== "") {
+    response = await request("");
+  }
   if (!response.ok) {
     throw new Error(`${address} answered ${response.status}`);
   }
