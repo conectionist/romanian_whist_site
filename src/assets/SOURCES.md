@@ -56,3 +56,21 @@ and `sheet-lobby` in Chromium at 1920 x 1080.
 | `screenshots/browser-hand-8-cards.png` | 1,402,222 |
 | `screenshots/browser-sheet-online.png` | 815,420 |
 | `screenshots/browser-sheet-lobby.png` | 568,180 |
+
+## The clips
+
+Made by `python3 tools/import_assets.py --clips`, which reads each client's GIF from the commit
+below and has `tools/make_clips.sh` turn it into a WebM (VP9), an MP4 (H.264) and a WebP poster
+of its first frame, with ffmpeg 6.1.1-3ubuntu5. None has a sound track. The Romanian page's desktop
+clip is the desktop client's Romanian one.
+
+| Repository | Commit |
+|---|---|
+| `romanian_whist_desktop` | `774d19494c35848b4743511cecee8306781e5848` |
+| `romanian_whist_terminal` | `5e4c5dbcfdfa1e3babbce4430f5340f88a85b885` |
+
+| Clip | Repository | GIF there | GIF bytes | Seconds | Frames per second | WebM bytes | MP4 bytes | Poster bytes |
+|---|---|---|---|---|---|---|---|---|
+| `video/desktop-gameplay` | `romanian_whist_desktop` | `docs/readme/gameplay.gif` | 5,019,715 | 30.25 | 12 | 323,968 | 411,683 | 40,848 |
+| `video/desktop-ro-gameplay` | `romanian_whist_desktop` | `docs/readme/ro/gameplay.gif` | 3,672,637 | 23.00 | 12 | 239,400 | 317,462 | 37,022 |
+| `video/terminal-gameplay` | `romanian_whist_terminal` | `docs/readme/gameplay.gif` | 385,039 | 46.52 | 10 | 193,568 | 296,732 | 21,436 |
