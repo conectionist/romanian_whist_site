@@ -39,7 +39,9 @@ const { size = "small" } = Astro.props;
     width: 110px;
   }
 
+  /* The design's diamond is 6 px inside its border, so 8 px across. */
   .diamond {
+    box-sizing: content-box;
     width: 6px;
     height: 6px;
     transform: rotate(45deg);
