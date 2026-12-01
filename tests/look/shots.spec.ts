@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { test } from "@playwright/test";
-import { langs, pages } from "../e2e/support/site";
+import { keepLanguage, langs, pages } from "../e2e/support/site";
 import { openPage, outDir, sizes } from "./support";
 
 // Each picture has the name of the mock-up's picture of the same thing, which pair_shots.py pairs it with.
@@ -124,5 +124,31 @@ for (const [name, lang, pause] of [
     }
     await section.screenshot({ path: join(outDir, `${name}.png`), animations: "disabled" });
     await page.context().close();
+  });
+}
+
+// The viewer in a window as short as a phone held on its side, at the top and scrolled to the end, which the mock-up has no picture of.
+for (const [name, scrolled] of [
+  ["en-screenshot-viewer-short", false],
+  ["en-screenshot-viewer-short-end", true],
+] as const) {
+  test(name, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 568, height: 320 }, deviceScaleFactor: 2 });
+    await keepLanguage(context);
+    const page = await context.newPage();
+    await page.goto("/en/screenshots/");
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator("a[data-tile]").first().click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector<HTMLImageElement>("#screenshot-viewer img");
+      return image !== null && !image.classList.contains("pending") && image.complete && image.naturalWidth > 0;
+    });
+    if (scrolled) {
+      await page.locator("#screenshot-viewer").evaluate((dialog) => {
+        dialog.scrollTop = dialog.scrollHeight;
+      });
+    }
+    await page.screenshot({ path: join(outDir, `${name}.png`), animations: "disabled" });
+    await context.close();
   });
 }

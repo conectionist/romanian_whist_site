@@ -102,11 +102,12 @@ const text = t(lang).screenshots;
     height: 52px;
   }
 
+  /* Auto margins centre the figure up and down, and, unlike centring the row, never push its top out of reach when the window is short. */
   .figure {
     flex: 1;
     min-width: 0;
     max-width: 1400px;
-    margin: 0 20px;
+    margin: auto 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -149,26 +150,36 @@ const text = t(lang).screenshots;
     color: var(--ink-faint);
   }
 
+  /* On a phone the picture is over its caption, and Previous and Next are a row of their own under them, so no window is too short for them to sit on the text. */
   @media (max-width: 600px) {
     .viewer {
-      padding: 56px 12px 100px;
+      padding: 56px 12px 28px;
     }
 
+    .viewer[open] {
+      display: grid;
+      grid-template-columns: 1fr 52px 32px 52px 1fr;
+      grid-template-rows: minmax(min-content, 1fr) auto;
+      row-gap: 20px;
+    }
+
+    /* The padding above and the margin below are alike, so the figure is centred as ever, and when the row is as tall as it can be the padding keeps the picture off Close. */
     .figure {
-      margin: 0;
-    }
-
-    .step {
-      position: absolute;
-      bottom: 28px;
+      grid-column: 1 / -1;
+      align-self: center;
+      margin: 0 0 20px;
+      padding-top: 20px;
     }
 
     .prev {
-      left: calc(50% - 68px);
+      grid-column: 2;
+      grid-row: 2;
     }
 
     .next {
-      right: calc(50% - 68px);
+      grid-column: 4;
+      grid-row: 2;
     }
   }
+
 </style>

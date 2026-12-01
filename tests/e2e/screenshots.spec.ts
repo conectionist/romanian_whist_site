@@ -915,6 +915,96 @@ for (const lang of langs) {
   });
 }
 
+// The viewer in windows of every shape: its three buttons never lie on its text or on its picture, nothing is out of reach above the
+// top of what scrolls, and the picture and the caption can both be reached, by scrolling in the dialog where they don't fit.
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const touches = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+const windows = [
+  ["1440 x 900", { width: 1440, height: 900 }],
+  ["390 x 844", { width: 390, height: 844 }],
+  ["568 x 320, a phone on its side", { width: 568, height: 320 }],
+  ["480 x 320", { width: 480, height: 320 }],
+  ["667 x 375, wide and short", { width: 667, height: 375 }],
+  ["320 x 568, a small phone", { width: 320, height: 568 }],
+] as const;
+
+for (const lang of langs) {
+  const page_ = dictionaries[lang].screenshots;
+  for (const [name, viewport] of windows) {
+    test(`${address(lang, "/screenshots/")}: the viewer's buttons clear its text and picture, and all of it can be reached, at ${name}`, async ({ browser }) => {
+      const page = await phone(browser, lang, viewport);
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      await expect.poll(() => viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0 && !image.classList.contains("pending"))).toBe(true);
+
+      const layout = () =>
+        viewer(page).evaluate((dialog) => {
+          const rect = (element: Element): Rect => {
+            const box = element.getBoundingClientRect();
+            return { x: box.x, y: box.y, width: box.width, height: box.height };
+          };
+          const part = (selector: string) => dialog.querySelector(selector) as Element;
+          return {
+            scrollTop: dialog.scrollTop,
+            scrollHeight: dialog.scrollHeight,
+            clientHeight: dialog.clientHeight,
+            figure: rect(part(".figure")),
+            picture: rect(part("img")),
+            caption: rect(part("figcaption")),
+            text: [...dialog.querySelectorAll("figcaption span")].map(rect),
+            buttons: ["close", "prev", "next"].map((which) => ({ which, ...rect(part(`.${which}`)) })),
+          };
+        });
+
+      const check = (where: string, at: Awaited<ReturnType<typeof layout>>) => {
+        for (const button of at.buttons) {
+          expect(Math.min(button.width, button.height), `${button.which} ${where}`).toBeGreaterThanOrEqual(44);
+          for (const [index, text] of at.text.entries()) {
+            expect(touches(button, text), `${button.which} on the caption's text ${index + 1} ${where}`).toBe(false);
+          }
+          expect(touches(button, at.picture), `${button.which} on the picture ${where}`).toBe(false);
+        }
+      };
+
+      // Each of the 18 pictures in turn, with its own caption, which is longer in some and in the other language.
+      for (let index = 0; index < 18; index += 1) {
+        const which = `picture ${index + 1}`;
+        if (index > 0) {
+          await viewer(page).getByRole("button", { name: page_.viewer.next }).tap();
+          await expect.poll(() => viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0 && !image.classList.contains("pending"))).toBe(true);
+        }
+        await viewer(page).evaluate((dialog) => {
+          dialog.scrollTop = 0;
+        });
+
+        // As it opens: nothing above the top, and the picture and its buttons clear of one another.
+        const top = await layout();
+        expect(top.figure.y, `the figure's top, ${which}`).toBeGreaterThanOrEqual(0);
+        expect(top.picture.y, `the picture's top, ${which}`).toBeGreaterThanOrEqual(0);
+        expect(top.picture.height, `the whole picture fits in the window, ${which}`).toBeLessThanOrEqual(top.clientHeight);
+        check(`at the top, ${which}`, top);
+
+        // Scrolled to the end: the whole caption is there, and the buttons are still clear of it.
+        await viewer(page).evaluate((dialog) => {
+          dialog.scrollTop = dialog.scrollHeight;
+        });
+        const end = await layout();
+        expect(end.caption.y + end.caption.height, `the caption's foot, ${which}`).toBeLessThanOrEqual(end.clientHeight + 0.5);
+        expect(end.caption.y, `the caption's top, ${which}`).toBeGreaterThanOrEqual(0);
+        check(`at the end, ${which}`, end);
+      }
+      await page.context().close();
+    });
+  }
+}
+
 // Every control is at least 44 px high, wide and on a phone, with the viewer open too.
 for (const [name, viewport] of [
   ["wide", WIDE],
