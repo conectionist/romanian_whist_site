@@ -25,7 +25,7 @@ services:
   # first, as yours. A node_modules that is already there keeps its owner.
   dev-modules:
     profiles: [dev]
-    image: node:26.13.1-trixie-slim
+    image: node:26.14.0-trixie-slim
     user: root
     command: >-
       sh -ec "if [ ! -e /checkout/node_modules ]; then
@@ -37,7 +37,7 @@ services:
 
   dev:
     profiles: [dev]
-    image: node:26.13.1-trixie-slim
+    image: node:26.14.0-trixie-slim
     depends_on:
       dev-modules: { condition: service_completed_successfully }
     # As you, so that it leaves no root-owned file in the checkout. Most shells don't export UID:

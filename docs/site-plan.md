@@ -169,7 +169,7 @@ decides, since it also settles the exceptions below. Versions are pinned exactly
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
 theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-11-29:
+The latest on 2026-12-01:
 
 | What | Version |
 |---|---|
@@ -183,7 +183,7 @@ The latest on 2026-11-29:
 | `vite` | 8.4.0. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
 | `@types/node` | 26.6.11 |
-| Node, in CI and the image | 26.13.1 (`node:26.13.1-trixie-slim`) |
+| Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
 | The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
 
@@ -1232,7 +1232,7 @@ As the server and the browser client do:
 
 **The image** (`Dockerfile`), in two stages, as the browser client's:
 
-1. **Build:** `node:26.13.1-trixie-slim` (Debian, not Alpine, as the browser client chose for its
+1. **Build:** `node:26.14.0-trixie-slim` (Debian, not Alpine, as the browser client chose for its
    tools' glibc binaries); `npm ci` with npm's cache mounted; then `npm run build` **under
    `nice -n 19`, with `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1` set in the Dockerfile too**,
    as the browser client's runs its build under `nice`: the image step must not take every core of
@@ -1265,7 +1265,7 @@ As the server and the browser client do:
 - **`site`:** built from this checkout with `SITE_URL=http://127.0.0.1:8000`, `ports:
   ["127.0.0.1:8000:80"]`, `SITE_ADDRESS=:80`, hardened as the browser client's (`read_only`,
   `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges`);
-- **`dev`,** in the `dev` profile: `node:26.13.1-trixie-slim` running `npm ci && npm run dev --
+- **`dev`,** in the `dev` profile: `node:26.14.0-trixie-slim` running `npm ci && npm run dev --
   --host 0.0.0.0`, with the checkout mounted and `node_modules` in a named volume, at
   `127.0.0.1:4321`. Nothing but Docker is needed on the machine. **It runs as the host user,
   `user: "${UID:-1000}:${GID:-1000}"`,** so it leaves no root-owned files in the checkout (most
@@ -1340,7 +1340,7 @@ daily refresh becomes a scheduled rebuild of the image, decided in phase 8.
 **`.github/dependabot.yml`**: npm, GitHub Actions, Docker (the two base images in the `Dockerfile`)
 and docker-compose, monthly, each grouped into one pull request, as the terminal client does for its
 actions. Dependabot's `docker` ecosystem reads Dockerfiles only, so the `docker-compose` one is what
-keeps `compose.yaml`'s dev image (`node:26.13.1-trixie-slim`) from drifting from the Dockerfile's.
+keeps `compose.yaml`'s dev image (`node:26.14.0-trixie-slim`) from drifting from the Dockerfile's.
 It ignores TypeScript 7 while the exception of [§3.1](#31-always-the-latest-versions) stands.
 
 **Dependabot reads its configuration only from the default branch, `master`.** So the file goes to
