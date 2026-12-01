@@ -253,6 +253,11 @@ const cards = [
     color: var(--ink-soft);
   }
 
+  /* An inline link's box is as high as its letters, so its padding would not reach 44 px; a block of its own does. */
+  .note a {
+    display: inline-block;
+  }
+
   @media (max-width: 600px) {
     .cards,
     .notes {
