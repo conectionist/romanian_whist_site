@@ -632,7 +632,8 @@ sit below the picture, and a swipe moves too: the first finger makes it, a secon
 pinch, which moves nothing, and the visitor can pinch-zoom the picture.
 
 **The clips** play only while they are on screen and only if the visitor hasn't asked for less
-motion; a visitor's pause sticks, and under reduced motion nothing plays until Play.
+motion; a visitor's pause sticks, and under reduced motion nothing plays until Play. They stop while
+the viewer is open, which covers them, and go on when it closes by the same rules.
 
 **The data**, in `src/data/screenshots.ts`: 18 entries, each with its file, its client and a caption
 key, and a foreign word for the two English captions that name a Romanian one (the page marks it

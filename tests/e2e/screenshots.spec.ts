@@ -574,6 +574,44 @@ for (const lang of langs) {
     await expect(button).toHaveAccessibleName(`${page_.clipPause} ${page_.clips.desktop}`);
   });
 
+  test(`${url} stops the clips while the viewer is open, and starts them again when it closes, unless the visitor had paused one`, async ({ page }) => {
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    const clips = page.locator("video[data-clip]");
+    const paused = (index: number) => clips.nth(index).evaluate((video: HTMLVideoElement) => video.paused);
+    // The last tile, with the page scrolled to it and the clips below it still on the screen: the focus that comes
+    // back to it when the viewer closes then has nowhere to scroll to, and the clips stay where they were.
+    const last = page.locator("a[data-tile]").last();
+    await last.evaluate((tile) => scrollTo(0, tile.getBoundingClientRect().top + scrollY - 8));
+    for (const index of [0, 1]) {
+      await expect.poll(() => paused(index)).toBe(false);
+    }
+    const open = () =>
+      page.evaluate(() => document.querySelectorAll<HTMLAnchorElement>("a[data-tile]")[17].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+    await open();
+    await expect(viewer(page)).toHaveJSProperty("open", true);
+    for (const index of [0, 1]) {
+      await expect.poll(() => paused(index), `clip ${index} behind the viewer`).toBe(true);
+      // Still on the screen, behind the viewer's ground: it is the viewer that stops it, not the page leaving it.
+      expect(await clips.nth(index).evaluate((video) => video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0)).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    for (const index of [0, 1]) {
+      await expect.poll(() => paused(index), `clip ${index} after the viewer`).toBe(false);
+    }
+
+    // The visitor pauses the first one: it stays paused through the viewer, and the other plays again.
+    await page.locator("[data-clip-button]").first().click();
+    await expect.poll(() => paused(0)).toBe(true);
+    await open();
+    await expect(viewer(page)).toHaveJSProperty("open", true);
+    await page.keyboard.press("Escape");
+    await expect(viewer(page)).not.toHaveJSProperty("open", true);
+    await expect.poll(() => paused(1)).toBe(false);
+    await page.waitForTimeout(600);
+    expect(await paused(0)).toBe(true);
+  });
+
   test(`${url} plays nothing by itself when the visitor asked for less motion, until Play`, async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: WIDE });
     await keepLanguage(context);

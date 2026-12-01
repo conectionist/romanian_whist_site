@@ -3,6 +3,9 @@
 // the browser's controls are there and nothing plays by itself.
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// An open dialog covers the page with a ground that is a little see-through, and its button can't be reached from behind it.
+const covered = (): boolean => document.querySelector("dialog[open]") !== null;
+const updates: (() => void)[] = [];
 
 for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
   const button = video.parentElement?.querySelector<HTMLButtonElement>("[data-clip-button]");
@@ -37,13 +40,20 @@ for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip
     }
   });
 
+  let onScreen = false;
+  const update = (): void => {
+    if (!onScreen || covered()) {
+      video.pause();
+    } else if (choice === "play" || (choice === null && !reduceMotion.matches)) {
+      play();
+    }
+  };
+  updates.push(update);
+
   new IntersectionObserver(
     ([entry]) => {
-      if (!entry.isIntersecting) {
-        video.pause();
-      } else if (choice === "play" || (choice === null && !reduceMotion.matches)) {
-        play();
-      }
+      onScreen = entry.isIntersecting;
+      update();
     },
     { threshold: 0.35 },
   ).observe(video);
@@ -51,6 +61,14 @@ for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip
   reduceMotion.addEventListener("change", () => {
     if (reduceMotion.matches && choice !== "play") {
       video.pause();
+    } else {
+      update();
     }
   });
+}
+
+// A dialog opening or closing is seen on its own attribute, so nothing here needs to know which dialog it is.
+const watch = new MutationObserver(() => updates.forEach((update) => update()));
+for (const dialog of document.querySelectorAll("dialog")) {
+  watch.observe(dialog, { attributes: true, attributeFilter: ["open"] });
 }
