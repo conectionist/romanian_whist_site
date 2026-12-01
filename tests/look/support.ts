@@ -101,10 +101,8 @@ export interface TextOnFelt {
 }
 
 /**
- * Every text of a page's `main` that sits straight on the felt: no element from it up to `stop`
- * has a background of its own. Used on the site (stop at `body`) and on the mock-up (stop at its
- * `.felt`), so that both are read the same way. `on: "wash"` gives the others instead: the texts
- * that sit on a background, such as a note's wash or a card.
+ * Every text of a page's `main` with no background of its own between it and `stop` (`body` on the site,
+ * `.felt` in the mock-up), or, with `on: "wash"`, every other: the texts on a wash or a card.
  */
 export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" = "felt"): Promise<{ texts: TextOnFelt[]; height: number }> {
   return page.evaluate(([stopSelector, wanted]) => {

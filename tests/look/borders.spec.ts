@@ -3,14 +3,13 @@ import { join } from "node:path";
 import { test, type Page } from "@playwright/test";
 import { openMockup, openPage, outDir, sizes } from "./support";
 
-// The mock-up has no global border-box, so a width or a height it sets does not include the
-// padding and the border of the box. The site lets those boxes be as large as the mock-up's, and
-// this measures each of them in both, wide and on a phone, so that the plan's table is proved. The
-// static mock-up has the Windows files shown and no macOS warning, which is not measured.
+// The mock-up sets sizes that its padding and border come on top of. This measures each such box, and a few
+// with no set size, in the site and in the mock-up, wide and on a phone. The mock-up's page shows the Windows
+// files and no macOS warning, which is not measured.
 
 interface Element {
   name: string;
-  /** What the plan's table says the site does about it. */
+  /** What the mock-up sets for the box. */
   note: string;
   site: string;
   mockup: string;
@@ -87,7 +86,7 @@ test.afterAll(() => {
     "(an ornament's diamond by its own size, since it is turned). The last column is the site's minus the mock-up's.",
     "The badge's text and the widths that follow a card's text differ, since the site shows the real release.",
     "",
-    "| Element | The plan says | Width x height | Mock-up | Site | Site minus mock-up |",
+    "| Element | The mock-up sets | Width x height | Mock-up | Site | Site minus mock-up |",
     "|---|---|---|---|---|---|",
     ...rows.map((row) => `| ${row.element.name} | ${row.element.note} | ${row.size} | ${dims(row.mockup)} | ${dims(row.site)} | ${delta(row.site, row.mockup)} |`),
     "",

@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-// Checks the Downloads pages against GitHub: node tools/check_downloads.mjs [DIR | --url BASE].
-// It reads the built pages, from DIR (dist by default) or from a running site, asks GitHub for
-// the latest release of each client, and checks that every download link is a file of it, with
-// its name, address, size and digest, that no file is missing or extra, that the badge names the
-// release, and that each file answers with the size GitHub gives. GITHUB_TOKEN raises GitHub's
-// limit of requests an hour. It needs the network, so it is no part of the build.
+// Checks the Downloads pages against the latest releases on GitHub: node tools/check_downloads.mjs [DIR | --url BASE].
+// Every download link must be a file of its release, with its name, address, size and digest, and must answer.
+// It needs the network, so it is no part of the build; GITHUB_TOKEN raises GitHub's limit of requests.
 
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
