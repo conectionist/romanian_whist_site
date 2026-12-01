@@ -302,7 +302,10 @@ for (const lang of langs) {
     test("gives the focus back to the tile that opened it, also when the link was not focused", async ({ page }) => {
       const tile = tiles(page).nth(4);
       await openFrom(page, 4);
+      // The browser puts the focus back by itself when the dialog closes, and the close event, where the script does, comes a moment later: wait for it.
+      const closed = page.evaluate(() => new Promise<void>((resolve) => document.querySelector("#screenshot-viewer")?.addEventListener("close", () => resolve(), { once: true })));
       await page.keyboard.press("Escape");
+      await closed;
       await expect(tile).toBeFocused();
 
       // Not focused at all, as Safari leaves a clicked link: a click that comes from a script.
