@@ -65,27 +65,25 @@ const facts = file ? { "data-file": file.name, "data-size": file.size, "data-sha
       </Button>
     )
   }
-  <dl class="facts">
-    {
-      file && (
-        <>
-          <dt>{text.file}</dt>
-          <dd class="file">
-            <span class="name">{file.name}</span>
-            <span class="size">{` · ${formatSize(file.size, lang)}`}</span>
-          </dd>
-          {file.sha256 && (
-            <>
-              <dt>{text.sha256}</dt>
-              <dd class="sha">{file.sha256}</dd>
-            </>
-          )}
-        </>
-      )
-    }
-    <dt>{text.start}</dt>
-    <dd>{start}</dd>
-  </dl>
+  {
+    file && (
+      <dl class="facts">
+        <dt>{text.file}</dt>
+        <dd class="file">
+          <span class="name">{file.name}</span>
+          <span class="size">{` · ${formatSize(file.size, lang)}`}</span>
+        </dd>
+        {file.sha256 && (
+          <>
+            <dt>{text.sha256}</dt>
+            <dd class="sha">{file.sha256}</dd>
+          </>
+        )}
+        <dt>{text.start}</dt>
+        <dd>{start}</dd>
+      </dl>
+    )
+  }
 </div>
 
 <style>
