@@ -70,14 +70,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run check:downloads
 
-      # Into a folder of its own, with the summary going nowhere: the fallback must not read as the job's finding.
+      # Into a folder of its own, with the summary sent nowhere, so that the fallback's table is not the job's finding.
+      # GITHUB_STEP_SUMMARY is set on the command: a step's env cannot override GitHub's own value.
       - name: Build with GitHub out of reach, which uses the fallback and says so
         env:
           OUT_DIR: build/offline-dist
           RELEASES_API_URL: http://127.0.0.1:59999
-          GITHUB_STEP_SUMMARY: /dev/null
         run: |
-          node tools/astro.mjs build > "$RUNNER_TEMP/offline.log" 2>&1 || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
+          GITHUB_STEP_SUMMARY=/dev/null node tools/astro.mjs build > "$RUNNER_TEMP/offline.log" 2>&1 || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
           grep -q '\[releases\] desktop v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
           grep -q '\[releases\] terminal v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
           for page in downloads en/downloads; do
