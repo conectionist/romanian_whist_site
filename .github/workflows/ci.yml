@@ -298,6 +298,7 @@ jobs:
             SITE_URL=${{ vars.SITE_URL }}
             SITE_COMMIT=${{ needs.docker.outputs.commit }}
             RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            RELEASES_STRICT=1
           secrets: |
             github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=site

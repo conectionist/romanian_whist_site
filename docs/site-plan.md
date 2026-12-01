@@ -865,7 +865,7 @@ digest. The AppImage is new in `v2.3.0`.
   missing, the tarball is the button, with no arrow;
 - a deploy build from `master` fails instead, unless it is the scheduled rebuild, so a broken
   mapping is noticed rather than published (the scheduled one keeps the site up). The deploy
-  workflow asks for that with `RELEASES_STRICT=1`.
+  workflow asks for that with `RELEASES_STRICT=1`. The published image's build asks for it too.
 
 `RELEASES_API_URL` names another address for the API, which is how a test builds the site with
 GitHub out of reach. The request gives up after ten seconds.
@@ -1275,7 +1275,9 @@ As the server and the browser client do:
    id=github_token`), never a build argument or a layer; without it the build asks GitHub with no
    token, and with no network it uses the fallback and says so. A build argument,
    `RELEASES_REFRESH`, sits just above the build's step: CI gives it a new value on each run, so a
-   cached layer never keeps an older release. **`SITE_URL` is a build argument with no default**: the Dockerfile
+   cached layer never keeps an older release. `RELEASES_STRICT` is a build argument too, which the
+   `publish` job sets to 1, so that a published image never carries fallback data unnoticed.
+   **`SITE_URL` is a build argument with no default**: the Dockerfile
    fails without it, since the image has no address of its own
    ([§14.1](#141-scripts), [§14.2](#142-versions-tags-and-the-changelog)). `BASE_PATH` is one too,
    `/` by default. The commit is a build argument too, as the browser
