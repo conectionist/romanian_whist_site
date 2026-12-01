@@ -303,9 +303,12 @@ for (const lang of langs) {
       const tile = tiles(page).nth(4);
       await openFrom(page, 4);
       // The browser puts the focus back by itself when the dialog closes, and the close event, where the script does, comes a moment later: wait for it.
-      const closed = page.evaluate(() => new Promise<void>((resolve) => document.querySelector("#screenshot-viewer")?.addEventListener("close", () => resolve(), { once: true })));
+      await page.evaluate(() => {
+        const dialog = document.querySelector("#screenshot-viewer") as HTMLDialogElement;
+        (window as unknown as { closeSeen: Promise<void> }).closeSeen = new Promise<void>((resolve) => dialog.addEventListener("close", () => resolve(), { once: true }));
+      });
       await page.keyboard.press("Escape");
-      await closed;
+      await page.evaluate(() => (window as unknown as { closeSeen: Promise<void> }).closeSeen);
       await expect(tile).toBeFocused();
 
       // Not focused at all, as Safari leaves a clicked link: a click that comes from a script.
