@@ -1,12 +1,13 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 and 2 of 8 are built, 2026-12-01.** Phase 0, the mock-up and this plan, is
+> **Status: phases 1 to 3 of 8 are built, 2026-12-01.** Phase 0, the mock-up and this plan, is
 > complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base, is complete (2026-11-30,
 > PR #3, merged into the feature branch, `site/v1`): the project, the look, the header and footer,
 > both languages and the language choice, the tests, Docker and CI. Phase 2, Home, is complete
-> (2026-12-01, PR #4). The other three pages have their title and an empty body; phase 3 builds
-> Downloads and the release data ([§15](#15-phases)). The owner has settled the decisions marked
-> "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
+> (2026-12-01, PR #4). Phase 3, Downloads and the release data, is complete (2026-12-01, PR #5).
+> The other two pages have their title and an empty body; phase 4 builds Screenshots
+> ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
+> [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -1746,7 +1747,7 @@ Dependabot file by PR #2, merged into `master`):
     and Screenshots have none, so phases 4 and 5 settle it;
   - JSON-LD, in phase 6.
 
-### Phase 3: Downloads and the release data — M
+### Phase 3: Downloads and the release data — M ✅ COMPLETE
 
 - **Work:** [§8](#8-release-data) (the fetch, the mapping, the fallback, their tests,
   `releases:update`, the token as a secret in the image's build); [§6.3](#63-downloads): the four
@@ -1766,6 +1767,94 @@ Dependabot file by PR #2, merged into `master`):
   - `compare-en-downloads`, `compare-ro-downloads`, their `-phone`, `compare-en-downloads-linux`
     and `compare-en-downloads-macos` are linked;
   - the owner approves.
+
+**Outcome** (branch `site/phase-3-downloads`, PR #5, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - the release data: `release-fetch.ts`, `release-files.ts` (the table of [§8](#8-release-data)
+    and the known-places check, which the tools read too) and `releases.ts`, with the fallback
+    file, `npm run releases:update` and `npm run check:downloads`;
+  - the page: `DownloadCard`, `OsSwitch`, `ReleaseFacts`, `SplitButton` and `MottoBand`, five new
+    icons, and `Panel`, used here for the first time;
+  - the browser client's four screenshots, 3.5 MB together;
+  - the version is 0.3.0;
+  - the image is about 67 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)):
+  - everything was already the latest, so there was no update commit;
+  - TypeScript stays at 6.0.3, because `@astrojs/check` 0.9.12 accepts only `^5 || ^6`;
+  - Dependabot had opened no pull request.
+- **The owner's decisions:**
+  - **The Linux split button (M19, D24).** The desktop client released v2.3.0 on the day the
+    phase started, with an AppImage that its README lists first. The gold button downloads the
+    AppImage, and an arrow at its end lists the AppImage, then the tarball. A file picked from the
+    list is downloaded, and the card then shows that file's own File, SHA-256 and Start lines.
+    The arrow shows only where a system has two files.
+  - **The browser client's four screenshots in this phase,** not in phase 4.
+  - **Without JavaScript,** each file is a panel of its own, with its gold button, under a thin
+    line. The two Linux buttons name their format after a dot: "Download for Linux · Tarball
+    (.tar.gz)".
+  - **SHA-256** is a row of its own under File, and the size follows the file's name.
+  - **A system whose file is missing** shows only the "Download from GitHub" button: no File,
+    SHA-256 or Start line, since the page can't know which file the visitor will take.
+  - **The Android card's card back** stays 52 × 150 px, as the mock-up draws it. Its picture has
+    no proportions of its own, and its true shape would be 52 × 75 px.
+  - **The review's fixes, all ten, and no second review.**
+  - **The comparison pictures on a private page,** linked from the PR.
+- **How the page is drawn once** ([§6.3](#63-downloads)): the script that runs before the first
+  paint puts `data-os` on `<html>`, and the stylesheet shows the switch and one panel from it.
+  `@media (scripting: enabled)` was the other way, and was not taken: it stays true under a script
+  blocker, which would leave a visitor with one file and a switch that does nothing.
+- **Where the build departed from this plan:**
+  - the cards' gold buttons have a 26 px radius, not 999 px. A one-line label looks the same, and
+    a label that wraps on a phone keeps its corners;
+  - `Panel` does not clip the cards, so the split button's list is never cut. Each picture rounds
+    its own top corners;
+  - each download link carries its file's name, size and digest as `data-` attributes, and each
+    card where its release came from (`data-release-source`), which is what the tools and the
+    tests read;
+  - a link inside a note is an inline box, where the shared `.link-target` gave 36.5 px, so the
+    notes' links set their padding in `em`;
+  - a request made with a token that GitHub answers with 401 is made once more without it, so a
+    stale token in the shell doesn't cost the live data;
+  - `RELEASES_STRICT` is a build argument of the image too, which the `publish` job sets;
+  - each "Release data" table in a job's summary names the folder it was built into, and the dev
+    server writes none;
+  - the accessibility test for "JavaScript off" blocks the page's scripts, since axe needs
+    scripts to run. `downloads.spec` turns JavaScript off for real;
+  - CI's build with GitHub out of reach uses port 59999: `fetch` refuses port 9.
+- **Contrast** ([§5.1](#51-colours)): nothing fails, and no colour changed. Downloads' text was
+  measured at 390, 768 and 1440 px in both languages, with macOS picked, the list open and the
+  scripts blocked too. The lowest is the tagline, the only text straight on the felt: 5.61:1 on a
+  phone, where large text needs 3:1. The title's foot stop is 3.17:1 at its lowest.
+- **Borders:** the mock-up sizes the four card pictures, "Play now", "Coming soon", the phone in
+  the Android picture and the motto band inside their borders. The site does the same, and
+  `borders.spec` measures each to the pixel beside the mock-up's, wide and on a phone.
+- **One cold review,** by a fresh agent, read-only:
+  - it found 10 problems, none above severity 3, and all were fixed;
+  - the three that mattered: the published image could carry the fallback unnoticed; the smoke
+    script failed a page with one card from GitHub and one from the fallback; and
+    `check_downloads.mjs` could not read a build made with a base path;
+  - the rest: a job summary that the step's `env` can't redirect; a `!` that `bash -e` never
+    stops on; the summary's table written several times; the smoke script demanding all seven
+    files; a Start line under a missing file; and three long comments.
+
+  The owner chose no second review.
+- **The pictures** (`build/shots/phase-3/`, and the private page linked from PR #5):
+  - the title, the Browser and Android cards, the notes and the motto band match the mock-up in
+    size and place, in both languages, at 1440 and 390 px;
+  - the differences are the agreed ones: the real release (M3, M4), the SHA-256 row (M10), which
+    makes the Desktop and Terminal cards 40 px taller at 1440 px, the split button (M19), and
+    from earlier phases the footer (M11, M14), the title's foot (M17) and the glow (M18);
+  - with macOS picked, the Desktop warning's first line breaks one word later than in the
+    mock-up's picture, in a box of the same width. The cause is not traced; phase 2 found the
+    browser that drew the mock-up's pictures behind a difference of this kind.
+- **Left open:**
+  - the panel of a missing file has no test of its markup: the real releases have every file, and
+    the unit tests don't draw components;
+  - `deploy.yml`'s token and its strict mode can't run before phase 7;
+  - the first note says "tot ce îi trebuie jocului e în arhivă", and the AppImage and the
+    terminal's files are not archives. It is the mock-up's sentence;
+  - the Rules links, `/about/#rules`, until phase 5.
 
 ### Phase 4: Screenshots — M
 
