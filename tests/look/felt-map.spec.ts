@@ -76,10 +76,8 @@ for (const size of sizes) {
 
         for (const text of own.texts) {
           const rgb = parseColor(text.color).rgb;
-          const token = (siteByHex.get(toHex(rgb)) ?? []).join(" / ");
-          if (token === "") {
-            continue;
-          }
+          // A colour that is no token is measured and listed as such, so that it can't go unseen.
+          const token = (siteByHex.get(toHex(rgb)) ?? []).join(" / ") || `(no token) ${toHex(rgb)}`;
           const { ratio, against } = ground.lowestContrast(rgb, text.box);
           siteUses.push({ page: name, token, color: toHex(rgb), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
         }
@@ -89,13 +87,15 @@ for (const size of sizes) {
         await mockupPage.context().close();
         heights.push(`${name}: the mock-up drawn here is ${mockup.height} px high, its picture ${ground.height} px`);
         for (const text of mockup.texts) {
-          const token = TOKENS[toHex(parseColor(text.color).rgb)];
-          if (token === undefined || text.box.y + text.box.height > main.bottom) {
+          if (text.box.y + text.box.height > main.bottom) {
             continue;
           }
-          const color = parseColor(tokens[token]).rgb;
+          const drawn = toHex(parseColor(text.color).rgb);
+          const token = TOKENS[drawn];
+          // The site's value of the mock-up's token, or the mock-up's own colour where it has no token.
+          const color = token === undefined ? parseColor(drawn).rgb : parseColor(tokens[token]).rgb;
           const { ratio, against } = ground.lowestContrast(color, text.box);
-          uses.push({ page: name, token, color: toHex(color), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
+          uses.push({ page: name, token: token ?? `(no token) ${drawn}`, color: toHex(color), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
         }
       });
     }
