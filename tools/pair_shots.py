@@ -11,9 +11,14 @@ it writes into the same folder
     compare-<name>-header.png   the top of the two, the site above the mock-up
     compare-<name>-footer.png   the foot of the two
 
-and for each gold title, from the measurements in gold-titles.json,
+for each gold title, from the measurements in gold-titles.json,
 
     compare-title-<name>.png    the title beside the mock-up's, with its lowest contrast on the felt
+                                (only a page's h1 has a mock-up crop; the other headings stand alone)
+
+and for each section of a page, from the boxes in sections.json,
+
+    compare-<name>-<n>-<section>.png    the section of the site beside the mock-up's
 
 A picture the mock-up has none of, such as a 404 page, stands alone and is left as it is.
 
@@ -87,6 +92,34 @@ def latest_phase():
     return max(phases, key=lambda path: int(re.sub(r'\D', '', path.name) or 0))
 
 
+def pair_sections(shots, mockup_dir):
+    """Cut each section of each page out of the two pictures, by the boxes sections.json holds."""
+    path = shots / 'sections.json'
+    if not path.is_file():
+        return 0
+    count = 0
+    for page in json.loads(path.read_text())['pages']:
+        name, scale = page['name'], page['scale']
+        site_path, mockup_path = shots / f'{name}.png', mockup_dir / f'{name}.jpg'
+        if not (site_path.is_file() and mockup_path.is_file()):
+            continue
+        site = Image.open(site_path).convert('RGB')
+        mockup = Image.open(mockup_path).convert('RGB')
+        arrange = side_by_side if name.endswith('-phone') else stacked
+        for section in page['sections']:
+            # The header and the footer have their own close-ups, at the top and the foot of the page.
+            if section['n'] == 0 or section['site'] is None or section['mockup'] is None:
+                continue
+            crops = []
+            for label, picture, box in (('site', site, section['site']), ('mock-up', mockup, section['mockup'])):
+                top = max(0, int(box['y'] * scale))
+                bottom = min(picture.height, int((box['y'] + box['height']) * scale) + 1)
+                crops.append((picture.crop((0, top, picture.width, bottom)), label))
+            arrange(crops).save(shots / f'compare-{name}-{section["n"]}-{section["slug"]}.png')
+            count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--shots', type=pathlib.Path)
@@ -125,6 +158,8 @@ def main():
         print(f'{name:<24} paired{note}')
         paired += 1
 
+    sections = pair_sections(shots, args.mockup)
+
     titles_path = shots / 'gold-titles.json'
     titles = json.loads(titles_path.read_text()) if titles_path.is_file() else []
     for title in titles:
@@ -136,7 +171,8 @@ def main():
         pictures = [(Image.open(picture).convert('RGB'),
                      f'site, lowest {lowest["color"]}: {lowest["onLightest"]:.2f}:1')]
         mockup_path = args.mockup / f'{name}.jpg'
-        if mockup_path.is_file():
+        # A heading below the first screen is not where the mock-up's picture has its own.
+        if title.get('h1', True) and mockup_path.is_file():
             clip, scale = title['clip'], title['scale']
             box = tuple(int(value * scale) for value in
                         (clip['x'], clip['y'], clip['x'] + clip['width'], clip['y'] + clip['height']))
@@ -144,7 +180,7 @@ def main():
         arrange = stacked if sum(picture.width for picture, _ in pictures) > 2600 else side_by_side
         arrange(pictures).save(shots / f'compare-title-{name}.png')
 
-    print(f'{paired} of {len(names)} pictures paired and {len(titles)} titles compared, in {shots}')
+    print(f'{paired} of {len(names)} pictures paired, {sections} sections and {len(titles)} titles compared, in {shots}')
     return 0
 
 

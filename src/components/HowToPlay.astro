@@ -1,0 +1,120 @@
+---
+import Icon from "./Icon.astro";
+import { pagePaths } from "../data/pages";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).home;
+const steps = [text.steps.bid, text.steps.play, text.steps.score];
+---
+
+<section class="how" aria-labelledby="how-title">
+  <div class="head">
+    <h2 id="how-title">{text.howTitle}</h2>
+    <p>{text.howSub}</p>
+  </div>
+  <ol>
+    {
+      steps.map((step, index) => (
+        <li>
+          <span class="number">{index + 1}</span>
+          <h3>{step.title}</h3>
+          <p>{step.text}</p>
+        </li>
+      ))
+    }
+  </ol>
+  <a class="rules link-target" href={localizedPath(lang, `${pagePaths.about}#rules`)}>
+    {text.fullRules}
+    <Icon name="arrow-right" size={16} />
+  </a>
+</section>
+
+<style>
+  .how {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 16px var(--gutter) 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 40px;
+    color: var(--gold);
+  }
+
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    h2 {
+      background: linear-gradient(180deg, var(--gold-pale), var(--gold-warm));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
+
+  .head p {
+    color: var(--ink-muted);
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 26px 26px 28px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--panel-top) 80%, transparent), color-mix(in srgb, var(--panel-bottom) 85%, transparent));
+  }
+
+  .number {
+    font-family: var(--font-display);
+    font-size: 44px;
+    line-height: 1;
+    color: var(--gold);
+  }
+
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 23px;
+    color: var(--ink-strong);
+  }
+
+  li p {
+    color: var(--ink-soft);
+  }
+
+  .rules {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+</style>

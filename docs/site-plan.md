@@ -134,6 +134,7 @@ components and data files.
 | M15 | `--ink-faint` is `#a9b5a6` | `#b1bdae` | The felt behind text is lighter than `--felt`, and `#a9b5a6` is 4.35:1 on it, under 4.5:1 ([§5.1](#51-colours)) |
 | M16 | The canvas opens in Romanian; the language is a setting the visitor changes | On the first page of a visit, a visitor from outside Romania and Moldova who lands on a Romanian page is sent to its English twin, and one from Romania or Moldova who lands on an English page to its Romanian twin; a language picked in the menu always wins | The owner's wish: the game is mostly played by Romanians, and the rest should read English ([§7.3](#73-picking-the-language-by-location), D5) |
 | M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
+| M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -169,7 +170,7 @@ decides, since it also settles the exceptions below. Versions are pinned exactly
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
 theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-11-29:
+The latest on 2026-12-01:
 
 | What | Version |
 |---|---|
@@ -183,7 +184,7 @@ The latest on 2026-11-29:
 | `vite` | 8.4.0. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
 | `@types/node` | 26.6.11 |
-| Node, in CI and the image | 26.13.1 (`node:26.13.1-trixie-slim`) |
+| Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
 | The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
 
@@ -362,8 +363,8 @@ and as light as `rgb(34, 100, 64)` at the glow's centre, behind each page's titl
 `--ink-faint` is what that changes: the mock-up's `#a9b5a6` is 7.2:1 on `--felt` but **4.35:1 on
 `rgb(25, 81, 49)`**, under 4.5:1. The site's `#b1bdae` is 4.76:1 there (and 7.9:1 on `--felt`),
 still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15). Those figures
-are from the mock-up's pictures; on the site's own felt the glow reaches further, and `#b1bdae`
-measures lower in places, which is the open question below.
+are from the mock-up's pictures. The site's glow is smaller than the mock-up's (M18), and the tests
+measure the site's own felt.
 
 Every pair of text and background is checked for a contrast of 4.5:1 at least (3:1 for large
 text), **on the felt as rendered, not on `--felt`**. axe reports text over a background image as
@@ -372,12 +373,9 @@ as failures and sample the rendered pixels behind text where axe can't
 ([§13.2](#132-in-the-browser-playwright)). Phase 1 measured the pixels behind each text token on
 the real page. A token that fails comes to the owner with a **proposed** lighter value: nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
-in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15 and M17 are the ones decided
-so far. **Three text tokens are still open:** on a phone, where the glow sits behind more of the
-text, `--ink-faint`, `--ink-soft` and `--ink-muted` measure under 4.5:1 where the mock-up puts them
-straight on the felt, and `--ink-faint` is just under it in one place at 1440 px too (4.48:1).
-Phase 2 measures them on Home's real text and brings the owner a proposal
-([Phase 2](#phase-2-home--m)).
+in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15, M17 and M18 are the ones
+decided so far. **The text tokens keep the mock-up's values, and the felt's glow is smaller than the
+mock-up's: M18.**
 
 **The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
 2026-11-29). The mock-up's gradient ends in `#b98a33`. Phase 1 measured the felt behind each title
@@ -421,10 +419,11 @@ px, card titles 27 px (Downloads) and 21 to 25 px elsewhere, small capitals labe
 
 ### 5.4 The felt
 
-Each page's background is three layers over `--felt`: a radial glow (an ellipse 70% by 55%, at
-70% 12% on Home with `--felt-glow-home`, and 50% 8% on the other pages with `--felt-glow`), a
-vertical darkening, and the felt texture tiled at 420 px. It is set once, on `body`, in
-`global.css`.
+Each page's background is three layers over `--felt`: a radial glow (an ellipse with radii of 70% of
+the width and 600 px, centred 100 px from the top, 70% across on Home with `--felt-glow-home` and
+50% across on the other pages with `--felt-glow`, fading to nothing at 70% of its radii, 420 px
+from its centre: M18), a vertical darkening, and the felt texture tiled at 420 px. It is set once,
+on `body`, in `global.css`.
 
 ### 5.5 The parts every page uses
 
@@ -1232,7 +1231,7 @@ As the server and the browser client do:
 
 **The image** (`Dockerfile`), in two stages, as the browser client's:
 
-1. **Build:** `node:26.13.1-trixie-slim` (Debian, not Alpine, as the browser client chose for its
+1. **Build:** `node:26.14.0-trixie-slim` (Debian, not Alpine, as the browser client chose for its
    tools' glibc binaries); `npm ci` with npm's cache mounted; then `npm run build` **under
    `nice -n 19`, with `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1` set in the Dockerfile too**,
    as the browser client's runs its build under `nice`: the image step must not take every core of
@@ -1265,7 +1264,7 @@ As the server and the browser client do:
 - **`site`:** built from this checkout with `SITE_URL=http://127.0.0.1:8000`, `ports:
   ["127.0.0.1:8000:80"]`, `SITE_ADDRESS=:80`, hardened as the browser client's (`read_only`,
   `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges`);
-- **`dev`,** in the `dev` profile: `node:26.13.1-trixie-slim` running `npm ci && npm run dev --
+- **`dev`,** in the `dev` profile: `node:26.14.0-trixie-slim` running `npm ci && npm run dev --
   --host 0.0.0.0`, with the checkout mounted and `node_modules` in a named volume, at
   `127.0.0.1:4321`. Nothing but Docker is needed on the machine. **It runs as the host user,
   `user: "${UID:-1000}:${GID:-1000}"`,** so it leaves no root-owned files in the checkout (most
@@ -1340,7 +1339,7 @@ daily refresh becomes a scheduled rebuild of the image, decided in phase 8.
 **`.github/dependabot.yml`**: npm, GitHub Actions, Docker (the two base images in the `Dockerfile`)
 and docker-compose, monthly, each grouped into one pull request, as the terminal client does for its
 actions. Dependabot's `docker` ecosystem reads Dockerfiles only, so the `docker-compose` one is what
-keeps `compose.yaml`'s dev image (`node:26.13.1-trixie-slim`) from drifting from the Dockerfile's.
+keeps `compose.yaml`'s dev image (`node:26.14.0-trixie-slim`) from drifting from the Dockerfile's.
 It ignores TypeScript 7 while the exception of [§3.1](#31-always-the-latest-versions) stands.
 
 **Dependabot reads its configuration only from the default branch, `master`.** So the file goes to
@@ -1512,7 +1511,7 @@ Dependabot file by PR #2, merged into `master`):
   - the gold headings' foot stop becomes `#d6ab52` (M17): the mock-up's `#b98a33` measured 2.18:1
     on the lightest felt behind a title on the real page, and the new value 3.17:1 at its lowest;
   - the three text tokens that fail on a phone (`--ink-faint`, `--ink-soft`, `--ink-muted`) are
-    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m));
+    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m--complete));
   - the text the mock-up doesn't have is accepted as proposed: each page's description, the skip
     link, the 404 pages' line and button, and the version in the footer's last line, with the
     commit in its `title` (M11);
@@ -1590,7 +1589,7 @@ Dependabot file by PR #2, merged into `master`):
   `<meta>` and the size budgets (phase 6); `deploy.yml`, which GitHub can run only from `master`,
   so it is first tried in phase 7.
 
-### Phase 2: Home — M
+### Phase 2: Home — M ✅ COMPLETE
 
 - **Work:**
   - **first, the three text tokens that fail on a phone.** Phase 1 measured each text colour on the
@@ -1605,15 +1604,108 @@ Dependabot file by PR #2, merged into `master`):
     | `--ink-muted` | `#b9c4b3` | 4.37:1 | Home's lines under the four features | `#bfc9b9` |
 
     The value that would fix `--ink-faint` is lighter than the other two are today, so the three
-    are decided together. Phase 2 measures them again on Home's real text on a phone and proposes
-    to the owner, with pictures, either lighter values for the three or a softer glow on phones.
-    No token changes before the owner decides;
+    are decided together. Phase 2 settles them with a smaller glow (M18, [§5.1](#51-colours)); the
+    tokens keep their values;
   - [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
     language, How to play, the platforms band; the page's phone layout; its text in both languages;
     its e2e and axe tests. The Romanian title is one line and the mock-up centres it against the
     card fan, so it starts 38 px lower at 1440 px than phase 1 left it.
 - **Done when:** `compare-en-home`, `compare-ro-home` and their `-phone` are linked; no difference
   remains that the owner hasn't accepted; the owner approves.
+
+**Outcome** (branch `site/phase-2-home`, PR #4, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - `CardFan`, `FeatureList`, `HowToPlay` and `PlatformBand`, with Home's text in both languages and
+    five new icons;
+  - `Panel` is still unused: Home's two framed surfaces take the mock-up's own values. It is first
+    used in phase 3;
+  - the version is 0.2.0;
+  - the image is about 65 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)):
+  - Node went from 26.13.1 to 26.14.0; everything else was already the latest;
+  - TypeScript stays at 6.0.3, because `@astrojs/check` 0.9.12 accepts only `^5 || ^6`;
+  - Dependabot had opened no pull request.
+- **The owner's decisions:**
+  - **The smaller glow (M18), over lighter text tokens.** Home's real text was measured at its
+    natural height with `a11y.spec`'s pixel method, at 17 widths from 375 to 1920 px, in both
+    languages.
+    - The lowest contrast before M18:
+
+      | Token | Lowest contrast | Where |
+      |---|---|---|
+      | `--ink-faint` | 3.52:1 | 600 px Romanian, the row of clients |
+      | `--ink-soft` | 4.08:1 | 900 px English, the intro |
+      | `--ink-muted` | 4.37:1 | 430 px Romanian |
+      | `--ink-warm` | 4.44:1 | 430 px Romanian |
+      | `--ink-faint` | 4.43:1 | 1440 px Romanian |
+
+    - The failures ran from 375 to about 1150 px: below about 1116 px the hero is one column, near
+      the glow's centre.
+    - Lighter tokens would have needed `#ced6cc`, `#d5dcd1` and `#dce2d8`, and `#dcd3bd` for
+      `--ink-warm`. They would also have made "Android (soon)" lighter than the clients beside it.
+    - With M18 the lowest is 4.61:1 (`--ink-faint`, 500 px Romanian), and every width passes with
+      0.1 to spare.
+    - Even with no glow at all, the felt's texture leaves `--ink-faint` only 4.74:1 on a phone, so
+      that margin can't grow much.
+  - **The review's fixes as recommended, and no second review.**
+  - **The comparison pictures on a private page,** linked from the PR, since `build/` is not
+    committed.
+- **What phase 1 left open, settled:**
+  - **The Romanian title** starts at 166.6 px at 1440 px, where the mock-up's does: the hero
+    centres its two columns.
+  - **`--gold-warm` passes** with no change. "How to play"'s foot stop is 5.08:1 at its lowest at
+    1440 px and 4.52:1 on a phone. The h1's foot stop (`#d6ab52`, M17) is 3.12:1 at its lowest, on
+    a 390 px English page.
+  - **The footer's 11 px was not the CSS.** The site and the mock-up were drawn in the same
+    Chromium (158) with the same font files. Every text of Home then has the same position, width
+    and number of lines in both, the licences line included (x 918.25 and 393.75 px wide at
+    1440 px). So phase 1's narrower line came from the browser that took its pictures, most likely
+    Playwright's Chromium 159. That could not be proved, because 159 can't be installed in the
+    cloud container this phase ran in.
+- **Where the build departed from this plan:**
+  - the outline button, the platform chips and the ornament's diamonds draw their border outside
+    their box, as the mock-up does. So the button is 57 px high, the chips 50 px high, and the
+    diamonds 8 px across, like the mock-up's;
+  - at 600 px and below, the card fan spans the screen (a negative gutter margin) and clips
+    sideways (`overflow-x: clip`). At 360 px that cuts 1.9 px of the outer cards' corners, and the
+    page doesn't scroll sideways. The sideways test skips only what a `clip` container cuts;
+  - the features are one column up to 600 px, as [§10.2](#102-phones-and-narrow-windows) says. The
+    mock-up's own CSS makes them two by two from 472 to 600 px;
+  - the Android chip in the band has no fill, as in the mock-up. Its dashed border keeps
+    `--soon-border` (alpha 0.45, the mock-up's 0.5), which is invisible on a 1 px dashed line;
+  - links inside text get their 44 px target from one shared class, `.link-target`;
+  - `a11y.spec` checks every page at 768 px too, where Home's hero is one column;
+  - the look project measures:
+    - every gold heading;
+    - the site's own texts on the felt;
+    - each section of the page against the mock-up drawn with the site's fonts (`sections.spec`).
+
+    It also waits for lazy images, and `pair_shots.py` crops a close-up of each section.
+- **The cloud container this phase ran in:**
+  - Playwright's own Chromium couldn't be downloaded, so local browser runs used the preinstalled
+    Chromium 158 through a configuration kept outside the repository. CI ran 159;
+  - Docker Hub refused anonymous pulls (its rate limit), and containers don't trust the sandbox
+    proxy's certificate. So the local image was built from a mirror's base images, with a scratch
+    copy of the Dockerfile that adds the certificate;
+  - the repository's Dockerfile is unchanged, and builds in CI.
+- **One cold review,** by a fresh agent, read-only:
+  - it found 10 problems, none above severity 2. Checking the pictures found 2 more: the look
+    pictures were taken before the lazy screenshot loaded, and the ornament's diamonds were small;
+  - 11 were fixed. One is written down as later work (below about 312 px,
+    [Later](#later-when-there-is-a-reason)).
+
+  The owner chose no second review.
+- **The pictures** (`build/shots/phase-2/`, and the private page linked from PR #4):
+  - every section of Home matches the mock-up to 0.2 px, in both languages, at 1440 and 390 px;
+  - the differences are the agreed ones: the taller footer (M11, M14), the title's lighter foot
+    (M17), and the smaller glow (M18). The glow leaves the felt a little darker below the hero's
+    buttons on a phone.
+- **Left open:**
+  - the Rules links, `/about/#rules`, until phase 5;
+  - [§5.5](#55-the-parts-every-page-uses) says every page has the ornament, but the mock-up's About
+    and Screenshots have none, so phases 4 and 5 settle it;
+  - JSON-LD, in phase 6.
 
 ### Phase 3: Downloads and the release data — M
 
@@ -1714,6 +1806,8 @@ Dependabot file by PR #2, merged into `master`):
 - **A news or changes page**, if the owner wants one: the clients' changelogs, gathered at build
   time.
 - **The releases trigger** of [§8](#8-release-data), from the client repositories.
+- **Below about 312 px,** the hero's title "Romanian" (60 px at least) and the steps' panels on Home
+  (`minmax(280px, 1fr)`) run past the screen. Both are the mock-up's values.
 - **macOS:** when `romanian_whist_desktop#64` and `romanian_whist_terminal#55` are fixed, the
   warning's first sentence, the requirement, changes (and the terminal's "Ubuntu 24.04 or later" line
   with it, if #55 changes that). If the builds are ever signed and notarised, the "experimental"

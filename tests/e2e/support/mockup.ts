@@ -21,8 +21,8 @@ export const mockupHeights: Record<Lang, Record<PageId, { wide: number; phone: n
 };
 
 /**
- * Makes the page as tall as the mock-up's. The felt's glow grows with the page, so the felt behind
- * a title is the finished page's only at the finished page's height.
+ * Makes the page as tall as the mock-up's. The felt darkens down the whole page, so the felt behind
+ * a text is the finished page's only at the finished page's height.
  */
 export async function setPageHeight(page: Page, height: number): Promise<void> {
   await page.addStyleTag({ content: `body { min-height: ${height}px !important; }` });

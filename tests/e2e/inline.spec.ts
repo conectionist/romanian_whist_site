@@ -35,8 +35,18 @@ for (const { url } of everyPage) {
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
+      // Only overflow-x: clip, which the card fan uses, is a cut the page accepts; the container itself is still checked.
+      // A box that hides or scrolls its overflow, such as Panel, would hide content that is cut off by mistake.
+      const clipped = (element: Element) => {
+        for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
+          if (getComputedStyle(at).overflowX === "clip") {
+            return true;
+          }
+        }
+        return false;
+      };
       const wide = [...document.querySelectorAll<HTMLElement>("body *")]
-        .filter((element) => element.getClientRects().length > 0 && !element.closest(".skip-link, .visually-hidden, svg"))
+        .filter((element) => element.getClientRects().length > 0 && !element.closest(".skip-link, .visually-hidden, svg") && !clipped(element))
         .filter((element) => element.getBoundingClientRect().right > width + 0.5 || element.getBoundingClientRect().left < -0.5)
         .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
       return { scroll: document.documentElement.scrollWidth, width, wide };
@@ -50,7 +60,7 @@ for (const [name, viewport] of [
   ["wide", WIDE],
   ["phone", PHONE],
 ] as const) {
-  for (const url of ["/", "/en/about/", "/en/404/"]) {
+  for (const url of ["/", "/en/", "/en/about/", "/en/404/"]) {
     test(`${url}: every target of the header and the footer is 44 px high, ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(url);

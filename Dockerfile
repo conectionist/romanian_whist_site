@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Debian, not Alpine: sharp and the other tools ship glibc binaries.
-FROM node:26.13.1-trixie-slim AS build
+FROM node:26.14.0-trixie-slim AS build
 # The image step otherwise runs as many tasks at once as the machine has cores.
 ENV UV_THREADPOOL_SIZE=2 \
     VIPS_CONCURRENCY=1 \
