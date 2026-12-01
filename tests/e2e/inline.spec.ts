@@ -35,10 +35,11 @@ for (const { url } of everyPage) {
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      // A container inside the page that clips its content, as the card fan does, cannot widen the page: the container is checked itself.
+      // Only overflow-x: clip, which the card fan uses, is a cut the page accepts; the container itself is still checked.
+      // A box that hides or scrolls its overflow, such as Panel, would hide content that is cut off by mistake.
       const clipped = (element: Element) => {
         for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
-          if (getComputedStyle(at).overflowX !== "visible") {
+          if (getComputedStyle(at).overflowX === "clip") {
             return true;
           }
         }
