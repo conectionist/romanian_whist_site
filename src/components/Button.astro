@@ -62,11 +62,7 @@ const { href, variant = "gold", block = false, ...rest } = Astro.props;
     padding: 0;
   }
 
-  /*
-   * A label that wraps, as a long one does on a phone, grows the button into a rounded box: the
-   * half-height radius of the pill would cut the corners of its lines. The shadow is lighter than
-   * the hero buttons'.
-   */
+  /* A label that wraps grows the button, so its radius is the pill's 26 px, not half its height. The shadow is lighter than the hero buttons'. */
   .gold.block {
     padding: 12px 20px;
     border-radius: 26px;

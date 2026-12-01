@@ -1,6 +1,5 @@
-// The OS switch of each download card, and the choice of a file in the split button's list. The
-// page is drawn once, by CSS keyed on the system the script in <head> names; this keeps `data-picked`
-// on the card, which then decides which file's panel shows, and `aria-pressed` on the switch.
+// The OS switch of each download card, and the choice of a file in the split button's list. Until a
+// pick, CSS shows the system named in <head>; after it, `data-picked` on the card decides the panel.
 import { closeDisclosure } from "./disclosure";
 
 /** A panel is named for its system, with "-2" for a system's second file: linux, linux-2. */
