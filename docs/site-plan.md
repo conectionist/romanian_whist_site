@@ -134,7 +134,7 @@ components and data files.
 | M15 | `--ink-faint` is `#a9b5a6` | `#b1bdae` | The felt behind text is lighter than `--felt`, and `#a9b5a6` is 4.35:1 on it, under 4.5:1 ([§5.1](#51-colours)) |
 | M16 | The canvas opens in Romanian; the language is a setting the visitor changes | On the first page of a visit, a visitor from outside Romania and Moldova who lands on a Romanian page is sent to its English twin, and one from Romania or Moldova who lands on an English page to its Romanian twin; a language picked in the menu always wins | The owner's wish: the game is mostly played by Romanians, and the rest should read English ([§7.3](#73-picking-the-language-by-location), D5) |
 | M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
-| M18 | The felt's glow is an ellipse 70% wide and 55% of the page high, centred 12% (Home) or 8% (the other pages) from the top | The glow is 600 px high, centred 100 px from the top, at every width; its colours and alphas, and every text colour, are the mock-up's | A share of the page's height grows with a tall phone page and puts the glow behind the text. `--ink-faint`, `--ink-muted` and `--ink-soft`, and `--ink-warm` at 430 px, measured under 4.5:1 on Home from 375 to about 1150 px wide, and `--ink-faint` at 1440 px on the Romanian Home (4.43:1). The owner chose a smaller glow over lighter text ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
+| M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -363,8 +363,8 @@ and as light as `rgb(34, 100, 64)` at the glow's centre, behind each page's titl
 `--ink-faint` is what that changes: the mock-up's `#a9b5a6` is 7.2:1 on `--felt` but **4.35:1 on
 `rgb(25, 81, 49)`**, under 4.5:1. The site's `#b1bdae` is 4.76:1 there (and 7.9:1 on `--felt`),
 still below `--ink-muted`, which is 5.1:1 there. It is listed as a departure (M15). Those figures
-are from the mock-up's pictures; on the site's own felt the glow reached further, and `#b1bdae`
-measured lower in places, which M18 settles below.
+are from the mock-up's pictures. The site's glow is smaller than the mock-up's (M18), and the tests
+measure the site's own felt.
 
 Every pair of text and background is checked for a contrast of 4.5:1 at least (3:1 for large
 text), **on the felt as rendered, not on `--felt`**. axe reports text over a background image as
@@ -374,15 +374,8 @@ as failures and sample the rendered pixels behind text where axe can't
 the real page. A token that fails comes to the owner with a **proposed** lighter value: nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
 in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15, M17 and M18 are the ones
-decided so far. **The text tokens keep the mock-up's colours, and the glow is smaller (M18).**
-Phase 2 measured Home's real text and found `--ink-faint`, `--ink-muted` and `--ink-soft`, and
-`--ink-warm` at 430 px, under 4.5:1 on every width from 375 to about 1150 px, and `--ink-faint` at
-1440 px on the Romanian Home (4.43:1): the hero's text sits near the glow's centre, and the glow's
-height was a share of the page's. The owner chose to make the glow 600 px high and centre it 100 px
-from the top, at every width, over lighter tokens (which would have needed `#ced6cc`, `#d5dcd1` and
-`#dce2d8`, and a lighter `--ink-warm`, and made the robot in "Android (soon)" lighter than the
-clients it sits beside). Home's text passes 4.5:1 with 0.1 to spare at every width measured, from
-375 to 1920 px.
+decided so far. **The text tokens keep the mock-up's values, and the felt's glow is smaller than the
+mock-up's: M18.**
 
 **The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
 2026-11-29). The mock-up's gradient ends in `#b98a33`. Phase 1 measured the felt behind each title
@@ -426,10 +419,11 @@ px, card titles 27 px (Downloads) and 21 to 25 px elsewhere, small capitals labe
 
 ### 5.4 The felt
 
-Each page's background is three layers over `--felt`: a radial glow (an ellipse 70% wide and 600 px
-high, at 70% 100px on Home with `--felt-glow-home`, and 50% 100px on the other pages with
-`--felt-glow`: M18), a vertical darkening, and the felt texture tiled at 420 px. It is set once, on
-`body`, in `global.css`.
+Each page's background is three layers over `--felt`: a radial glow (an ellipse with radii of 70% of
+the width and 600 px, centred 100 px from the top, 70% across on Home with `--felt-glow-home` and
+50% across on the other pages with `--felt-glow`, fading to nothing at 70% of its radii, 420 px
+from its centre: M18), a vertical darkening, and the felt texture tiled at 420 px. It is set once,
+on `body`, in `global.css`.
 
 ### 5.5 The parts every page uses
 
@@ -1610,9 +1604,8 @@ Dependabot file by PR #2, merged into `master`):
     | `--ink-muted` | `#b9c4b3` | 4.37:1 | Home's lines under the four features | `#bfc9b9` |
 
     The value that would fix `--ink-faint` is lighter than the other two are today, so the three
-    are decided together. Phase 2 measured them again on Home's real text and put to the owner,
-    with pictures, either lighter values for the three or a smaller glow; the owner chose the glow
-    (M18, [§5.1](#51-colours)), and the tokens keep the mock-up's colours;
+    are decided together. Phase 2 settles them with a smaller glow (M18, [§5.1](#51-colours)); the
+    tokens keep their values;
   - [§6.2](#62-home): the hero with the card fan, the features, the framed screenshot per
     language, How to play, the platforms band; the page's phone layout; its text in both languages;
     its e2e and axe tests. The Romanian title is one line and the mock-up centres it against the
@@ -1719,6 +1712,8 @@ Dependabot file by PR #2, merged into `master`):
 - **A news or changes page**, if the owner wants one: the clients' changelogs, gathered at build
   time.
 - **The releases trigger** of [§8](#8-release-data), from the client repositories.
+- **Below about 312 px,** the hero's title "Romanian" (60 px at least) and the steps' panels on Home
+  (`minmax(280px, 1fr)`) run past the screen. Both are the mock-up's values.
 - **macOS:** when `romanian_whist_desktop#64` and `romanian_whist_terminal#55` are fixed, the
   warning's first sentence, the requirement, changes (and the terminal's "Ubuntu 24.04 or later" line
   with it, if #55 changes that). If the builds are ever signed and notarised, the "experimental"
