@@ -35,7 +35,9 @@ const { href, variant = "gold" } = Astro.props;
     filter: brightness(1.07);
   }
 
+  /* The design's 54 px is inside its border, which makes the button 57 px high. */
   .outline {
+    box-sizing: content-box;
     padding: 0 30px;
     border: 1.5px solid var(--gold);
     background: rgba(0, 0, 0, 0.15);
