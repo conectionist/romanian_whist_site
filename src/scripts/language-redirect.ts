@@ -1,6 +1,8 @@
 // Runs before the page is painted, as a classic script in <head>: it sends a visitor who landed on
-// the wrong language's page to its twin, so the wrong one is never seen.
+// the wrong language's page to its twin, so the wrong one is never seen, and names the system the
+// download switches start on, so that Downloads is drawn once, with the right file.
 import { asLang, chooseLanguage, PICK_KEY, VISIT_KEY } from "./language-choice";
+import { detectOs, startingOs } from "./os-detect";
 
 function attempt<T>(read: () => T): T | null {
   try {
@@ -28,7 +30,16 @@ function twinPath(pageLang: string): string | null {
   return href ? attempt(() => new URL(href, location.href).pathname) : null;
 }
 
+// The page's only classic script is this one, and it proves that scripts run: CSS keyed on data-os
+// shows the switches, and a page that never gets it lists every file.
+function nameStartingSystem(): void {
+  const agent = attempt(() => (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData);
+  const os = attempt(() => detectOs({ platform: agent?.platform, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }));
+  document.documentElement.dataset.os = startingOs(os ?? "other");
+}
+
 function run(): void {
+  nameStartingSystem();
   const rule = document.currentScript?.dataset ?? {};
   const prefix = rule.englishPrefix;
   const english404 = rule.englishNotFound;

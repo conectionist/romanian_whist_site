@@ -1,0 +1,200 @@
+---
+import Icon from "./Icon.astro";
+import Panel from "./Panel.astro";
+
+interface Props {
+  icon: "monitor" | "terminal" | "globe" | "android";
+  title: string;
+  /** The line under the title. */
+  line?: string;
+  /** A release's version and day, or a short text. */
+  badge?: { tag: string; iso: string; date: string } | { text: string; good: true };
+  /** How the picture fills its box: the screenshots cover it, the terminal's stands whole on its own ground. */
+  media: "desktop" | "browser" | "terminal" | "soon";
+  tone?: "default" | "soon";
+}
+
+const { icon, title, line, badge, media, tone = "default", ...rest } = Astro.props;
+---
+
+<Panel as="li" class="card" column overflow="visible" tone={tone} {...rest}>
+  <div class:list={["media", `media-${media}`]}>
+    <slot name="media" />
+  </div>
+  <div class="body">
+    <div class="head">
+      <span class:list={["icon", { robot: icon === "android" }]}><Icon name={icon} size={36} stroke={1.4} /></span>
+      <div class="title">
+        <h2>{title}</h2>
+        {line && <p>{line}</p>}
+      </div>
+      {
+        badge && (
+          <span class:list={["badge", { good: "good" in badge }]}>
+            {"tag" in badge ? (
+              <>
+                <span>{badge.tag}</span>
+                {" · "}
+                <time datetime={badge.iso}>{badge.date}</time>
+              </>
+            ) : (
+              badge.text
+            )}
+          </span>
+        )
+      }
+    </div>
+    <slot />
+  </div>
+</Panel>
+
+<style>
+  /* The panel does not clip, so that a list can open over its foot: the picture rounds its own corners. */
+  .media {
+    box-sizing: content-box;
+    aspect-ratio: 16 / 8;
+    overflow: hidden;
+    border-radius: calc(var(--radius-panel) - 1px) calc(var(--radius-panel) - 1px) 0 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  }
+
+  .media :global(picture) {
+    display: block;
+    height: 100%;
+  }
+
+  .media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .media-desktop :global(img) {
+    object-position: center 40%;
+  }
+
+  .media-browser :global(img) {
+    object-position: 60% 70%;
+  }
+
+  .media-terminal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--terminal-bg);
+  }
+
+  .media-terminal :global(picture) {
+    width: auto;
+  }
+
+  .media-terminal :global(img) {
+    width: auto;
+    object-fit: initial;
+  }
+
+  /* The Android card's picture is drawn by the page, on a glow of the felt's green. */
+  .media-soon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom-color: color-mix(in srgb, var(--soon-border) 56%, transparent);
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--felt-glow) 90%, transparent), transparent 70%);
+  }
+
+  .body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 24px 26px 28px;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .icon {
+    display: flex;
+    flex: none;
+    color: var(--gold);
+  }
+
+  .robot {
+    color: var(--android);
+  }
+
+  .title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 27px;
+    color: var(--ink-strong);
+  }
+
+  .title p {
+    font-size: 15px;
+    color: var(--ink-muted);
+  }
+
+  .badge {
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    font-size: 13px;
+    color: var(--gold-text);
+    white-space: nowrap;
+  }
+
+  .badge.good {
+    border-color: color-mix(in srgb, var(--spade-faint) 50%, transparent);
+    color: var(--good);
+  }
+
+  /* Only the grey Android card, whose title is quieter than the others'. */
+  :global(.panel.soon) h2 {
+    color: var(--ink-dim);
+  }
+
+  /* The badge drops under the title, as the design does on a phone. */
+  @media (max-width: 600px) {
+    .body {
+      padding: 20px 18px 22px;
+    }
+
+    .title {
+      flex-basis: calc(100% - 52px);
+    }
+  }
+
+  /*
+   * Which file the card shows. Without the script in <head> every file is listed; with it, one
+   * panel shows: the page's starting system until the card's script has been asked, then its pick.
+   */
+  :global(html[data-os] .card .download) {
+    display: none;
+  }
+
+  :global(html[data-os="windows"] .card:not([data-picked]) .download[data-panel="windows"]),
+  :global(html[data-os="linux"] .card:not([data-picked]) .download[data-panel="linux"]),
+  :global(.card[data-picked="windows"] .download[data-panel="windows"]),
+  :global(.card[data-picked="linux"] .download[data-panel="linux"]),
+  :global(.card[data-picked="linux-2"] .download[data-panel="linux-2"]),
+  :global(.card[data-picked="macos"] .download[data-panel="macos"]) {
+    display: flex;
+  }
+
+  /* Listed one under another, the files of a card need telling apart. */
+  :global(html:not([data-os]) .card .download + .download) {
+    padding-top: 18px;
+    border-top: 1px solid color-mix(in srgb, var(--gold) 22%, transparent);
+  }
+</style>
