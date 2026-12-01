@@ -81,8 +81,16 @@ jobs:
           grep -q '\[releases\] desktop v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
           grep -q '\[releases\] terminal v[0-9.]* ([0-9-]*) from releases.fallback.json' "$RUNNER_TEMP/offline.log" || { cat "$RUNNER_TEMP/offline.log"; exit 1; }
           for page in downloads en/downloads; do
-            test "$(grep -o 'data-release-source="fallback"' "build/offline-dist/$page/index.html" | wc -l)" = 2
-            ! grep -q 'data-release-source="live"' "build/offline-dist/$page/index.html"
+            file="build/offline-dist/$page/index.html"
+            count=$(grep -o 'data-release-source="fallback"' "$file" | wc -l || true)
+            if [ "$count" != 2 ]; then
+              echo "$file has $count cards from the fallback, not 2"
+              exit 1
+            fi
+            if grep -q 'data-release-source="live"' "$file"; then
+              echo "$file has a card from live data"
+              exit 1
+            fi
           done
 
       # Started without npm, whose shell would leave Astro running when it is killed.
