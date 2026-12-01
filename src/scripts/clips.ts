@@ -3,6 +3,8 @@
 // the browser's controls are there and nothing plays by itself.
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// How much of a clip has to show for it to start by itself; the visitor may start it when less shows, and it plays while any does.
+const ENOUGH = 0.35;
 // An open dialog covers the page with a ground that is a little see-through, and its button can't be reached from behind it.
 const covered = (): boolean => document.querySelector("dialog[open]") !== null;
 const updates: (() => void)[] = [];
@@ -40,23 +42,28 @@ for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip
     }
   });
 
-  let onScreen = false;
+  let visible = false;
+  let enough = false;
   const update = (): void => {
-    if (!onScreen || covered()) {
-      video.pause();
-    } else if (choice === "play" || (choice === null && !reduceMotion.matches)) {
+    const wanted = choice === "play" ? visible : choice === null && enough && !reduceMotion.matches;
+    if (wanted && !covered()) {
       play();
+    } else {
+      video.pause();
     }
   };
   updates.push(update);
 
+  // Two thresholds, so that a clip the visitor started with little showing is still seen leaving the screen.
   new IntersectionObserver(
     (entries) => {
       // A busy page gets several at once, oldest first, and the last is where the clip is now.
-      onScreen = entries[entries.length - 1].isIntersecting;
+      const ratio = entries[entries.length - 1].intersectionRatio;
+      visible = ratio > 0;
+      enough = ratio >= ENOUGH - 0.001;
       update();
     },
-    { threshold: 0.35 },
+    { threshold: [0, ENOUGH] },
   ).observe(video);
 
   reduceMotion.addEventListener("change", () => {

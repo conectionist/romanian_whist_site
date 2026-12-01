@@ -651,6 +651,57 @@ for (const lang of langs) {
     expect(await paused(0)).toBe(true);
   });
 
+  // The visitor starts a clip when only its foot shows, which is less than it takes for one to start by itself.
+  for (const [windowName, viewport] of [
+    ["1440 x 600", { width: 1440, height: 600 }],
+    ["390 x 844", { width: 390, height: 844 }],
+  ] as const) {
+    test(`${url} stops a clip the visitor started with little of it showing once none of it shows, at ${windowName}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport });
+      await keepLanguage(context);
+      const quiet = await context.newPage();
+      await quiet.goto(url);
+      await quiet.evaluate(() => document.fonts.ready);
+      const clip = quiet.locator("video[data-clip]").first();
+      const button = quiet.locator("[data-clip-button]").first();
+      const paused = () => clip.evaluate((video: HTMLVideoElement) => video.paused);
+      // The clip's bottom edge is this share of its height down from the top of the window, so that much of it shows.
+      const showing = (share: number) =>
+        clip.evaluate((video, shown) => {
+          const box = video.getBoundingClientRect();
+          scrollTo(0, scrollY + box.bottom - box.height * shown);
+        }, share);
+
+      // Only its foot shows, a fifth of it: by itself it does not start.
+      await showing(0.2);
+      await quiet.waitForTimeout(700);
+      expect(await paused(), "a fifth is too little to start by itself").toBe(true);
+
+      // The visitor presses its button, of which a part is in view (a fifth of a small clip is little more than the button), and it plays.
+      const place = (await button.boundingBox())!;
+      expect(place.y + place.height).toBeGreaterThan(10);
+      expect(place.y).toBeLessThan(viewport.height);
+      await button.evaluate((control) => (control as HTMLElement).click());
+      await expect.poll(paused).toBe(false);
+
+      // It goes on while any of it shows.
+      await showing(0.08);
+      await quiet.waitForTimeout(700);
+      expect(await paused(), "a tenth of it still shows").toBe(false);
+
+      // And stops when none of it does, who ever started it.
+      await showing(-0.3);
+      await expect.poll(paused, { timeout: 4000 }).toBe(true);
+      await quiet.waitForTimeout(1500);
+      expect(await paused()).toBe(true);
+
+      // It was the visitor's wish, so it plays again as soon as a little of it is back.
+      await showing(0.2);
+      await expect.poll(paused).toBe(false);
+      await context.close();
+    });
+  }
+
   test(`${url} plays nothing by itself when the visitor asked for less motion, until Play`, async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: WIDE });
     await keepLanguage(context);

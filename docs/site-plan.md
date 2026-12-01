@@ -634,9 +634,10 @@ pans the picture both ways and no drag is a swipe; zoomed back out, the swipe wo
 In a window too short for the picture, its caption and the buttons, the dialog scrolls: nothing is cut
 off above, and no button lies on the caption or on the picture.
 
-**The clips** play only while they are on screen and only if the visitor hasn't asked for less
-motion; a visitor's pause sticks, and under reduced motion nothing plays until Play. They stop while
-the viewer is open, which covers them, and go on when it closes by the same rules.
+**The clips** start by themselves when a third of them shows, and only if the visitor hasn't asked for
+less motion; a visitor's pause sticks, and under reduced motion nothing plays until Play. A clip the
+visitor started plays while any of it shows, and no clip plays when none does. They stop while the
+viewer is open, which covers them, and go on when it closes by the same rules.
 
 **The data**, in `src/data/screenshots.ts`: 18 entries, each with its file, its client and a caption
 key, and a foreign word for the two English captions that name a Romanian one (the page marks it
