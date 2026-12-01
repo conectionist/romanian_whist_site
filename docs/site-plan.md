@@ -1851,7 +1851,8 @@ Dependabot file by PR #2, merged into `master`):
 - **Left open:**
   - the panel of a missing file has no test of its markup: the real releases have every file, and
     the unit tests don't draw components;
-  - `deploy.yml`'s token and its strict mode can't run before phase 7;
+  - `deploy.yml`'s token and its strict mode can't run before phase 7, whose work now lists the
+    checks ([Phase 7](#phase-7-release--s));
   - the first note says "tot ce îi trebuie jocului e în arhivă", and the AppImage and the
     terminal's files are not archives. It is the mock-up's sentence;
   - the Rules links, `/about/#rules`, until phase 5.
@@ -1898,15 +1899,26 @@ Dependabot file by PR #2, merged into `master`):
     deploys GitHub Pages** (`deploy.yml` runs on pushes to `master`); then the tag `v1.0.0`, which
     marks the release. It publishes **no image**: the image has no address until phase 8
     ([§14.2](#142-versions-tags-and-the-changelog));
-  - the site live on GitHub Pages; a smoke test against it (every page answers, the downloads
-    resolve); the sitemap submitted by hand in Google Search Console and Bing Webmaster Tools
+  - **the deploy's release data, which runs here for the first time.** Phase 3 wrote it into
+    `deploy.yml`, and GitHub runs that workflow only from `master`, so nothing has tried it
+    ([§8](#8-release-data)). Three things to see:
+    - the first deploy's job summary names both releases as read from GitHub, with every file, so
+      the workflow's token reached the build;
+    - a deploy by push or by hand stops when the release data is not whole (`RELEASES_STRICT=1`).
+      Try it once by hand, from a branch whose build can't reach GitHub (`RELEASES_API_URL`
+      pointed at a closed port): the build must fail, and nothing must be deployed;
+    - the scheduled rebuild is not strict: its log shows `RELEASES_STRICT` empty;
+  - the site live on GitHub Pages; a smoke test against it (every page answers, and
+    `npm run check:downloads -- --url` with the site's address finds every download right); the
+    sitemap submitted by hand in Google Search Console and Bing Webmaster Tools
     ([§11](#11-search-engines-sharing-and-speed)). Both need a verified property, and for a
     `github.io` sub-path that means a verification `<meta>` tag in Home's `<head>` or a file in
     `public/`, deployed with the site, which the owner generates in each tool first;
   - then, the owner deciding each, small pull requests in the other repositories that link to the
     site: the READMEs, and the browser client's About.
-- **Done when:** the site is live at `conectionist.github.io/romanian_whist_site`, the scheduled
-  rebuild has run once by itself, the sitemap is submitted, and the owner approves.
+- **Done when:** the site is live at `conectionist.github.io/romanian_whist_site`, the deploy's
+  release data has been seen to work in the three ways above, the scheduled rebuild has run once
+  by itself, the sitemap is submitted, and the owner approves.
 
 ### Phase 8: the VPS — S, when the owner says
 
