@@ -1,0 +1,216 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test, type Page } from "@playwright/test";
+import type { Box } from "../e2e/support/contrast";
+import { langs, pages, type PageId } from "../e2e/support/site";
+import { openMockup, openPage, outDir, sizes } from "./support";
+
+// Each page beside the mock-up's, both drawn in this browser with the site's fonts: every section's
+// box, and the width, position and number of lines of every text in it. A text that is wider, or
+// breaks in another place, shows here before the pictures do. pair_shots.py cuts the pictures by
+// these boxes.
+
+const FILES: Record<PageId, string> = { home: "index", downloads: "downloads", screenshots: "screenshots", about: "about" };
+/** What each page's sections are called, in order; the rest are numbered. */
+const SLUGS: Partial<Record<PageId, string[]>> = { home: ["hero", "features", "look", "how", "platforms"] };
+const TOLERANCE = 0.5;
+
+interface Block {
+  tag: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  lines: number;
+}
+
+interface Drawn {
+  tag: string;
+  box: Box;
+  blocks: Block[];
+}
+
+interface Compared {
+  /** The section's place among the page's, from 1; 0 for the header and the footer. */
+  n: number;
+  slug: string;
+  site: Box | null;
+  mockup: Box | null;
+  blocks: { text: string; site: Block | null; mockup: Block | null }[];
+}
+
+interface PageRecord {
+  name: string;
+  scale: number;
+  siteHeight: number;
+  mockupHeight: number;
+  sections: Compared[];
+}
+
+/** The header, the sections of `main` and the footer of a page, with the texts in each. */
+async function draw(page: Page): Promise<{ sections: Drawn[]; height: number }> {
+  return page.evaluate(() => {
+    const pageBox = (rect: DOMRect) => ({ x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height });
+    const roots = [document.querySelector("header"), ...document.querySelectorAll("main > section"), document.querySelector("footer")].filter(
+      (element): element is HTMLElement => element !== null,
+    );
+    const sections = roots.map((root) => {
+      const blocks: { tag: string; text: string; x: number; y: number; width: number; height: number; lines: number }[] = [];
+      for (const element of root.querySelectorAll<HTMLElement>("*")) {
+        if (element.closest("svg, script, style, noscript, .visually-hidden, .skip-link, .menu-label") || element.getClientRects().length === 0) {
+          continue;
+        }
+        const isHeading = /^H[1-6]$/.test(element.tagName);
+        // A heading is one block, whatever it is made of inside.
+        if (!isHeading && element.closest("h1, h2, h3, h4, h5, h6")) {
+          continue;
+        }
+        const textNodes: Text[] = [];
+        if (isHeading) {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            textNodes.push(node as Text);
+          }
+        } else {
+          textNodes.push(...([...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE) as Text[]));
+        }
+        const spoken = textNodes.filter((node) => (node.textContent ?? "").trim() !== "");
+        if (spoken.length === 0 || getComputedStyle(element).visibility === "hidden") {
+          continue;
+        }
+        const tops = new Set<number>();
+        for (const node of spoken) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            tops.add(Math.round(rect.top));
+          }
+        }
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const box = pageBox(range.getBoundingClientRect());
+        blocks.push({
+          tag: element.tagName.toLowerCase(),
+          text: spoken.map((node) => (node.textContent ?? "").trim()).join(" ").replace(/\s+/g, " "),
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          lines: tops.size,
+        });
+      }
+      return { tag: root.tagName.toLowerCase(), box: pageBox(root.getBoundingClientRect()), blocks };
+    });
+    return { sections, height: document.documentElement.scrollHeight };
+  });
+}
+
+/** What makes two texts the same one: its letters and digits, whatever the spacing and the punctuation. */
+const keyOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+function compare(id: PageId, site: Drawn[], mockup: Drawn[]): Compared[] {
+  const isChrome = (drawn: Drawn) => drawn.tag === "header" || drawn.tag === "footer";
+  const siteMain = site.filter((drawn) => !isChrome(drawn));
+  const mockupMain = mockup.filter((drawn) => !isChrome(drawn));
+  const pairs: { n: number; slug: string; site: Drawn | null; mockup: Drawn | null }[] = [];
+  pairs.push({ n: 0, slug: "header", site: site.find((drawn) => drawn.tag === "header") ?? null, mockup: mockup.find((drawn) => drawn.tag === "header") ?? null });
+  for (let index = 0; index < Math.max(siteMain.length, mockupMain.length); index += 1) {
+    pairs.push({ n: index + 1, slug: SLUGS[id]?.[index] ?? `section-${index + 1}`, site: siteMain[index] ?? null, mockup: mockupMain[index] ?? null });
+  }
+  pairs.push({ n: 0, slug: "footer", site: site.find((drawn) => drawn.tag === "footer") ?? null, mockup: mockup.find((drawn) => drawn.tag === "footer") ?? null });
+
+  return pairs.map(({ n, slug, site: s, mockup: m }) => {
+    const taken = new Set<number>();
+    const blocks: Compared["blocks"] = [];
+    for (const block of s?.blocks ?? []) {
+      const at = (m?.blocks ?? []).findIndex((other, index) => !taken.has(index) && keyOf(other.text) === keyOf(block.text));
+      if (at >= 0) {
+        taken.add(at);
+      }
+      blocks.push({ text: block.text, site: block, mockup: at >= 0 ? (m?.blocks[at] ?? null) : null });
+    }
+    (m?.blocks ?? []).forEach((block, index) => {
+      if (!taken.has(index)) {
+        blocks.push({ text: block.text, site: null, mockup: block });
+      }
+    });
+    return { n, slug, site: s?.box ?? null, mockup: m?.box ?? null, blocks };
+  });
+}
+
+const records: PageRecord[] = [];
+
+for (const size of sizes) {
+  for (const lang of langs) {
+    for (const { id } of pages) {
+      const name = `${lang}-${id}${size.suffix}`;
+      test(`sections ${name}`, async ({ browser }) => {
+        const sitePage = await openPage(browser, size, lang, id);
+        const site = await draw(sitePage);
+        await sitePage.context().close();
+        const mockupPage = await openMockup(browser, size, lang, FILES[id]);
+        const mockup = await draw(mockupPage);
+        await mockupPage.context().close();
+        records.push({ name, scale: size.deviceScaleFactor, siteHeight: site.height, mockupHeight: mockup.height, sections: compare(id, site.sections, mockup.sections) });
+      });
+    }
+  }
+}
+
+const differs = (a: Block, b: Block) => Math.abs(a.x - b.x) > TOLERANCE || Math.abs(a.width - b.width) > TOLERANCE || a.lines !== b.lines;
+const fixed = (value: number) => value.toFixed(1);
+const where = (block: Block | null) => (block ? `x ${fixed(block.x)}, ${fixed(block.width)} wide, ${block.lines} line${block.lines === 1 ? "" : "s"}` : "none");
+
+test.afterAll(() => {
+  const lines = [
+    "# The pages beside the mock-up's",
+    "",
+    "Each page and the mock-up's page of the same name, drawn in this browser with the site's fonts.",
+    "A text counts as the same in both when its letters and digits are. It differs when its position",
+    `or width is off by more than ${TOLERANCE} px, or it breaks into another number of lines.`,
+    "",
+  ];
+  for (const record of records) {
+    const blocks = record.sections.flatMap((section) => section.blocks.map((block) => ({ section, ...block })));
+    const both = blocks.filter((block) => block.site && block.mockup);
+    const off = both.filter((block) => differs(block.site as Block, block.mockup as Block));
+    lines.push(
+      `## ${record.name}`,
+      "",
+      `The site is ${record.siteHeight} px high, the mock-up ${record.mockupHeight} px. ${both.length} texts are in both, and ${off.length} of them differ.`,
+      "",
+      "| Section | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
+      "|---|---|---|---|",
+      ...record.sections.map((section) => {
+        const box = (b: Box | null) => (b ? `${Math.round(b.y)}, ${fixed(b.height)}` : "none");
+        const delta = section.site && section.mockup ? fixed(section.site.height - section.mockup.height) : "";
+        return `| ${section.n === 0 ? "" : `${section.n} `}${section.slug} | ${box(section.site)} | ${box(section.mockup)} | ${delta} |`;
+      }),
+      "",
+    );
+    const headings = both.filter((block) => /^h[1-3]$/.test((block.site as Block).tag));
+    lines.push(
+      "Where each heading starts, from the top of the page:",
+      "",
+      "| Heading | Site: y | Mock-up: y | Site minus mock-up |",
+      "|---|---|---|---|",
+      ...headings.map((block) => `| ${block.text.slice(0, 40)} | ${fixed((block.site as Block).y)} | ${fixed((block.mockup as Block).y)} | ${fixed((block.site as Block).y - (block.mockup as Block).y)} |`),
+      "",
+    );
+    if (off.length > 0) {
+      lines.push("| Section | Text | Site | Mock-up |", "|---|---|---|---|", ...off.map((block) => `| ${block.section.slug} | ${block.text.slice(0, 50)} | ${where(block.site)} | ${where(block.mockup)} |`), "");
+    }
+    const alone = blocks.filter((block) => !block.site || !block.mockup);
+    if (alone.length > 0) {
+      lines.push(
+        "In one only:",
+        "",
+        ...alone.map((block) => `- ${block.section.slug}, ${block.site ? "the site" : "the mock-up"}: ${block.text.slice(0, 60)}`),
+        "",
+      );
+    }
+  }
+  writeFileSync(join(outDir, "sections.md"), lines.join("\n"));
+  writeFileSync(join(outDir, "sections.json"), JSON.stringify({ pages: records }, null, 2));
+});

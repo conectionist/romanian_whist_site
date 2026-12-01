@@ -1,12 +1,13 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Browser, Page } from "@playwright/test";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "../e2e/support/mockup";
+import type { Box } from "../e2e/support/contrast";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-1";
+export const PHASE = "phase-2";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -32,4 +33,88 @@ export async function openPage(browser: Browser, size: Size, lang: Lang, id: Pag
   }
   await page.evaluate(() => document.fonts.ready);
   return page;
+}
+
+/** The site's colour tokens by their value: "#b1bdae" to ["--ink-faint"]. */
+export function tokensByHex(): Map<string, string[]> {
+  const css = readFileSync(join(root, "src", "styles", "tokens.css"), "utf8");
+  const byHex = new Map<string, string[]>();
+  for (const [, name, hex] of css.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
+    byHex.set(hex.toLowerCase(), [...(byHex.get(hex.toLowerCase()) ?? []), name]);
+  }
+  return byHex;
+}
+
+/**
+ * The mock-up's page, drawn with the site's own font files in the same browser as the site. It
+ * needs the built site, for its fonts. The caller closes the page's context.
+ */
+export async function openMockup(browser: Browser, size: Size, lang: Lang, file: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: size.viewport });
+  const page = await context.newPage();
+  const assets = join(root, "dist", "_astro");
+  const sheets = readdirSync(assets).filter((name) => name.endsWith(".css"));
+  const fontRules = sheets.flatMap((name) => readFileSync(join(assets, name), "utf8").match(/@font-face\{[^}]*\}/g) ?? []);
+  // The mock-up asks Google for its fonts. The tests ask no one: the same fonts are the site's files.
+  await page.route(/^https?:/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "fonts.googleapis.com") {
+      return route.fulfill({ contentType: "text/css", body: fontRules.join("\n").replaceAll("url(/_astro/", "url(https://fonts.test/") });
+    }
+    if (url.hostname === "fonts.test") {
+      return route.fulfill({ contentType: "font/woff2", headers: { "Access-Control-Allow-Origin": "*" }, body: readFileSync(join(assets, url.pathname.slice(1))) });
+    }
+    return route.abort();
+  });
+  await page.goto(pathToFileURL(join(root, "docs", "site-mockup", lang, `${file}.html`)).href);
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+export interface TextOnFelt {
+  color: string;
+  box: Box;
+  large: boolean;
+  text: string;
+}
+
+/**
+ * Every text of a page's `main` that sits straight on the felt: no element from it up to `stop`
+ * has a background of its own. Used on the site (stop at `body`) and on the mock-up (stop at its
+ * `.felt`), so that both are read the same way.
+ */
+export async function textsOnFelt(page: Page, stop: string): Promise<{ texts: TextOnFelt[]; height: number }> {
+  return page.evaluate((stopSelector) => {
+    const texts: TextOnFelt[] = [];
+    const felt = document.querySelector(stopSelector);
+    for (const element of document.querySelectorAll<HTMLElement>("main *")) {
+      const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (own.length === 0 || element.getClientRects().length === 0) {
+        continue;
+      }
+      let onFelt = true;
+      for (let at: Element | null = element; at && at !== felt; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.backgroundImage !== "none" || !/rgba\([^)]*,\s*0\)$|transparent/.test(style.backgroundColor)) {
+          onFelt = false;
+        }
+      }
+      const style = getComputedStyle(element);
+      // A gold title is painted by its gradient, not by its colour: the titles have a check of their own.
+      if (!onFelt || /rgba\([^)]*,\s*0\)$/.test(style.color)) {
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      const fontSize = parseFloat(style.fontSize);
+      texts.push({
+        color: style.color,
+        box: { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height },
+        large: fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700),
+        text: (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+      });
+    }
+    return { texts, height: document.documentElement.scrollHeight };
+  }, stop);
 }
