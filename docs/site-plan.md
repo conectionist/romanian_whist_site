@@ -1511,7 +1511,7 @@ Dependabot file by PR #2, merged into `master`):
   - the gold headings' foot stop becomes `#d6ab52` (M17): the mock-up's `#b98a33` measured 2.18:1
     on the lightest felt behind a title on the real page, and the new value 3.17:1 at its lowest;
   - the three text tokens that fail on a phone (`--ink-faint`, `--ink-soft`, `--ink-muted`) are
-    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m));
+    decided in phase 2, on Home's real text ([Phase 2](#phase-2-home--m--complete));
   - the text the mock-up doesn't have is accepted as proposed: each page's description, the skip
     link, the 404 pages' line and button, and the version in the footer's last line, with the
     commit in its `title` (M11);
@@ -1589,7 +1589,7 @@ Dependabot file by PR #2, merged into `master`):
   `<meta>` and the size budgets (phase 6); `deploy.yml`, which GitHub can run only from `master`,
   so it is first tried in phase 7.
 
-### Phase 2: Home — M
+### Phase 2: Home — M ✅ COMPLETE
 
 - **Work:**
   - **first, the three text tokens that fail on a phone.** Phase 1 measured each text colour on the
@@ -1612,6 +1612,100 @@ Dependabot file by PR #2, merged into `master`):
     card fan, so it starts 38 px lower at 1440 px than phase 1 left it.
 - **Done when:** `compare-en-home`, `compare-ro-home` and their `-phone` are linked; no difference
   remains that the owner hasn't accepted; the owner approves.
+
+**Outcome** (branch `site/phase-2-home`, PR #4, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - `CardFan`, `FeatureList`, `HowToPlay` and `PlatformBand`, with Home's text in both languages and
+    five new icons;
+  - `Panel` is still unused: Home's two framed surfaces take the mock-up's own values. It is first
+    used in phase 3;
+  - the version is 0.2.0;
+  - the image is about 65 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)):
+  - Node went from 26.13.1 to 26.14.0; everything else was already the latest;
+  - TypeScript stays at 6.0.3, because `@astrojs/check` 0.9.12 accepts only `^5 || ^6`;
+  - Dependabot had opened no pull request.
+- **The owner's decisions:**
+  - **The smaller glow (M18), over lighter text tokens.** Home's real text was measured at its
+    natural height with `a11y.spec`'s pixel method, at 17 widths from 375 to 1920 px, in both
+    languages.
+    - The lowest contrast before M18:
+
+      | Token | Lowest contrast | Where |
+      |---|---|---|
+      | `--ink-faint` | 3.52:1 | 600 px Romanian, the row of clients |
+      | `--ink-soft` | 4.08:1 | 900 px English, the intro |
+      | `--ink-muted` | 4.37:1 | 430 px Romanian |
+      | `--ink-warm` | 4.44:1 | 430 px Romanian |
+      | `--ink-faint` | 4.43:1 | 1440 px Romanian |
+
+    - The failures ran from 375 to about 1150 px: below about 1116 px the hero is one column, near
+      the glow's centre.
+    - Lighter tokens would have needed `#ced6cc`, `#d5dcd1` and `#dce2d8`, and `#dcd3bd` for
+      `--ink-warm`. They would also have made "Android (soon)" lighter than the clients beside it.
+    - With M18 the lowest is 4.61:1 (`--ink-faint`, 500 px Romanian), and every width passes with
+      0.1 to spare.
+    - Even with no glow at all, the felt's texture leaves `--ink-faint` only 4.74:1 on a phone, so
+      that margin can't grow much.
+  - **The review's fixes as recommended, and no second review.**
+  - **The comparison pictures on a private page,** linked from the PR, since `build/` is not
+    committed.
+- **What phase 1 left open, settled:**
+  - **The Romanian title** starts at 166.6 px at 1440 px, where the mock-up's does: the hero
+    centres its two columns.
+  - **`--gold-warm` passes** with no change. "How to play"'s foot stop is 5.08:1 at its lowest at
+    1440 px and 4.52:1 on a phone. The h1's foot stop (`#d6ab52`, M17) is 3.12:1 at its lowest, on
+    a 390 px English page.
+  - **The footer's 11 px was not the CSS.** The site and the mock-up were drawn in the same
+    Chromium (158) with the same font files. Every text of Home then has the same position, width
+    and number of lines in both, the licences line included (x 918.25 and 393.75 px wide at
+    1440 px). So phase 1's narrower line came from the browser that took its pictures, most likely
+    Playwright's Chromium 159. That could not be proved, because 159 can't be installed in the
+    cloud container this phase ran in.
+- **Where the build departed from this plan:**
+  - the outline button, the platform chips and the ornament's diamonds draw their border outside
+    their box, as the mock-up does. So the button is 57 px high, the chips 50 px high, and the
+    diamonds 8 px across, like the mock-up's;
+  - at 600 px and below, the card fan spans the screen (a negative gutter margin) and clips
+    sideways (`overflow-x: clip`). At 360 px that cuts 1.9 px of the outer cards' corners, and the
+    page doesn't scroll sideways. The sideways test skips only what a `clip` container cuts;
+  - the features are one column up to 600 px, as [§10.2](#102-phones-and-narrow-windows) says. The
+    mock-up's own CSS makes them two by two from 472 to 600 px;
+  - the Android chip in the band has no fill, as in the mock-up. Its dashed border keeps
+    `--soon-border` (alpha 0.45, the mock-up's 0.5), which is invisible on a 1 px dashed line;
+  - links inside text get their 44 px target from one shared class, `.link-target`;
+  - `a11y.spec` checks every page at 768 px too, where Home's hero is one column;
+  - the look project measures:
+    - every gold heading;
+    - the site's own texts on the felt;
+    - each section of the page against the mock-up drawn with the site's fonts (`sections.spec`).
+
+    It also waits for lazy images, and `pair_shots.py` crops a close-up of each section.
+- **The cloud container this phase ran in:**
+  - Playwright's own Chromium couldn't be downloaded, so local browser runs used the preinstalled
+    Chromium 158 through a configuration kept outside the repository. CI ran 159;
+  - Docker Hub refused anonymous pulls (its rate limit), and containers don't trust the sandbox
+    proxy's certificate. So the local image was built from a mirror's base images, with a scratch
+    copy of the Dockerfile that adds the certificate;
+  - the repository's Dockerfile is unchanged, and builds in CI.
+- **One cold review,** by a fresh agent, read-only:
+  - it found 10 problems, none above severity 2. Checking the pictures found 2 more: the look
+    pictures were taken before the lazy screenshot loaded, and the ornament's diamonds were small;
+  - 11 were fixed. One is written down as later work (below about 312 px,
+    [Later](#later-when-there-is-a-reason)).
+
+  The owner chose no second review.
+- **The pictures** (`build/shots/phase-2/`, and the private page linked from PR #4):
+  - every section of Home matches the mock-up to 0.2 px, in both languages, at 1440 and 390 px;
+  - the differences are the agreed ones: the taller footer (M11, M14), the title's lighter foot
+    (M17), and the smaller glow (M18). The glow leaves the felt a little darker below the hero's
+    buttons on a phone.
+- **Left open:**
+  - the Rules links, `/about/#rules`, until phase 5;
+  - [§5.5](#55-the-parts-every-page-uses) says every page has the ornament, but the mock-up's About
+    and Screenshots have none, so phases 4 and 5 settle it;
+  - JSON-LD, in phase 6.
 
 ### Phase 3: Downloads and the release data — M
 
