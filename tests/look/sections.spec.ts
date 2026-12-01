@@ -12,7 +12,10 @@ import { openMockup, openPage, outDir, sizes } from "./support";
 
 const FILES: Record<PageId, string> = { home: "index", downloads: "downloads", screenshots: "screenshots", about: "about" };
 /** What each page's sections are called, in order; the rest are numbered. */
-const SLUGS: Partial<Record<PageId, string[]>> = { home: ["hero", "features", "look", "how", "platforms"] };
+const SLUGS: Partial<Record<PageId, string[]>> = { home: ["hero", "features", "look", "how", "platforms"], downloads: ["top", "versions", "notes", "motto"] };
+/** The cards of Downloads' second section, in order, which pair_shots.py cuts out one by one. */
+const CARDS = ["desktop", "terminal", "browser", "android"];
+const CARDS_SELECTOR = "main > section:nth-of-type(2) > ul > li";
 const TOLERANCE = 0.5;
 
 interface Block {
@@ -46,11 +49,13 @@ interface PageRecord {
   siteHeight: number;
   mockupHeight: number;
   sections: Compared[];
+  /** The box of each card, on a page that has cards. */
+  cards?: { name: string; site: Box; mockup: Box }[];
 }
 
-/** The header, the sections of `main` and the footer of a page, with the texts in each. */
-async function draw(page: Page): Promise<{ sections: Drawn[]; height: number }> {
-  return page.evaluate(() => {
+/** The header, the sections of `main` and the footer of a page, with the texts in each, and the boxes of its cards. */
+async function draw(page: Page, withCards = false): Promise<{ sections: Drawn[]; height: number; cards: Box[] }> {
+  return page.evaluate((cardsSelector) => {
     const pageBox = (rect: DOMRect) => ({ x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height });
     const roots = [document.querySelector("header"), ...document.querySelectorAll("main > section"), document.querySelector("footer")].filter(
       (element): element is HTMLElement => element !== null,
@@ -102,8 +107,9 @@ async function draw(page: Page): Promise<{ sections: Drawn[]; height: number }> 
       }
       return { tag: root.tagName.toLowerCase(), box: pageBox(root.getBoundingClientRect()), blocks };
     });
-    return { sections, height: document.documentElement.scrollHeight };
-  });
+    const cards = cardsSelector === null ? [] : [...document.querySelectorAll(cardsSelector)].map((card) => pageBox(card.getBoundingClientRect()));
+    return { sections, height: document.documentElement.scrollHeight, cards };
+  }, withCards ? CARDS_SELECTOR : null);
 }
 
 /** What makes two texts the same one: its letters and digits, whatever the spacing and the punctuation. */
@@ -147,12 +153,20 @@ for (const size of sizes) {
       const name = `${lang}-${id}${size.suffix}`;
       test(`sections ${name}`, async ({ browser }) => {
         const sitePage = await openPage(browser, size, lang, id);
-        const site = await draw(sitePage);
+        const site = await draw(sitePage, id === "downloads");
         await sitePage.context().close();
         const mockupPage = await openMockup(browser, size, lang, FILES[id]);
-        const mockup = await draw(mockupPage);
+        const mockup = await draw(mockupPage, id === "downloads");
         await mockupPage.context().close();
-        records.push({ name, scale: size.deviceScaleFactor, siteHeight: site.height, mockupHeight: mockup.height, sections: compare(id, site.sections, mockup.sections) });
+        const cards = site.cards.length === mockup.cards.length ? site.cards.map((box, index) => ({ name: CARDS[index] ?? String(index + 1), site: box, mockup: mockup.cards[index] })) : [];
+        records.push({
+          name,
+          scale: size.deviceScaleFactor,
+          siteHeight: site.height,
+          mockupHeight: mockup.height,
+          sections: compare(id, site.sections, mockup.sections),
+          ...(cards.length > 0 ? { cards } : {}),
+        });
       });
     }
   }
@@ -189,6 +203,14 @@ test.afterAll(() => {
       }),
       "",
     );
+    if (record.cards) {
+      lines.push(
+        "| Card | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
+        "|---|---|---|---|",
+        ...record.cards.map((card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} |`),
+        "",
+      );
+    }
     const headings = both.filter((block) => /^h[1-3]$/.test((block.site as Block).tag));
     lines.push(
       "Where each heading starts, from the top of the page:",

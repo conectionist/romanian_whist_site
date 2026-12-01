@@ -1,7 +1,7 @@
 import { en } from "../../src/i18n/en";
 import { formatDate, formatSize } from "../../src/i18n/format";
 import { ro } from "../../src/i18n/ro";
-import { PHONE, WIDE } from "./support/mockup";
+import { WIDE } from "./support/mockup";
 import { platforms, stubPlatform, type PlatformName } from "./support/platform";
 import { address, expect, langs, test } from "./support/site";
 import type { Locator, Page } from "@playwright/test";

@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { test } from "@playwright/test";
 import { contrast, groundOf, luminance, parseColor, toHex, type Rgb } from "../e2e/support/contrast";
 import { langs, pages } from "../e2e/support/site";
-import { openMockup, openPage, outDir, sizes, textsOnFelt, tokensByHex } from "./support";
+import { openMockup, openPage, outDir, sizes, tablet, textsOnFelt, tokensByHex } from "./support";
 
 // The felt of each page at the mock-up's height: its lightest pixel in every 100 px band, and the
 // contrast of each text colour on it: where the mock-up puts text of that colour straight on the
-// felt, and where the site itself does.
+// felt, and where the site itself does. The site is also read at 768 px, which the mock-up has no
+// picture of, and its texts that sit on a wash or a card are measured against what is behind them.
 
 /** The mock-up's text colours, by the token that holds each. */
 const TOKENS: Record<string, string> = {
@@ -45,11 +46,12 @@ interface Use {
 /** The mock-up's own texts on its felt, and the site's. */
 const uses: Use[] = [];
 const siteUses: Use[] = [];
+const washUses: Use[] = [];
 const bands: { page: string; rows: { y: number; lightest: string; median: string }[] }[] = [];
 const heights: string[] = [];
 const siteByHex = tokensByHex();
 
-for (const size of sizes) {
+for (const size of [...sizes, tablet]) {
   for (const lang of langs) {
     for (const { id } of pages) {
       const name = `${lang}-${id}${size.suffix}`;
@@ -64,6 +66,7 @@ for (const size of sizes) {
           return { top: rect.top + scrollY, bottom: rect.bottom + scrollY };
         });
         const own = await textsOnFelt(page, "body");
+        const washed = await textsOnFelt(page, "body", "wash");
         const ground = await groundOf(page);
         await page.context().close();
 
@@ -82,6 +85,18 @@ for (const size of sizes) {
           siteUses.push({ page: name, token, color: toHex(rgb), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
         }
 
+        // What a wash or a card is made of is part of the ground the text is read on.
+        for (const text of washed.texts) {
+          const rgb = parseColor(text.color).rgb;
+          const token = (siteByHex.get(toHex(rgb)) ?? []).join(" / ") || `(no token) ${toHex(rgb)}`;
+          const { ratio, against } = ground.lowestContrast(rgb, text.box);
+          washUses.push({ page: name, token, color: toHex(rgb), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
+        }
+
+        // The mock-up has no picture at this width.
+        if (size.name === "tablet") {
+          return;
+        }
         const mockupPage = await openMockup(browser, size, lang, FILES[id]);
         const mockup = await textsOnFelt(mockupPage, ".felt");
         await mockupPage.context().close();
@@ -156,6 +171,13 @@ test.afterAll(() => {
     "",
     ...report(siteUses),
     "",
+    "## The site's texts that sit on a wash or a card, each colour at its worst place",
+    "",
+    "Every text of a page's `main` that has a background of its own above it, such as a note's wash,",
+    "a card's panel or the gold button, measured against the pixels of that background.",
+    "",
+    ...report(washUses),
+    "",
     "## The mock-up's texts on the felt, in the site's colours",
     "",
     "Wherever the mock-up puts text of a colour straight on its felt, the token that holds that colour",
@@ -170,5 +192,5 @@ test.afterAll(() => {
   }
   lines.push("", "## The mock-up's height as drawn for this", "", ...heights.map((line) => `- ${line}`), "");
   writeFileSync(join(outDir, "felt-map.md"), lines.join("\n"));
-  writeFileSync(join(outDir, "felt-map.json"), JSON.stringify({ uses, siteUses, bands }, null, 2));
+  writeFileSync(join(outDir, "felt-map.json"), JSON.stringify({ uses, siteUses, washUses, bands }, null, 2));
 });

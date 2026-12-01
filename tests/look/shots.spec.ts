@@ -36,3 +36,42 @@ test("en-menu-phone", async ({ browser }) => {
   await page.screenshot({ path: join(outDir, "en-menu-phone.png"), clip: { x: 0, y: 0, width: 390, height: 700 }, animations: "disabled" });
   await page.context().close();
 });
+
+// The two moments of Downloads the mock-up has: the first 1250 px with Linux or macOS picked on both cards.
+for (const [name, system] of [
+  ["en-downloads-linux", "Linux"],
+  ["en-downloads-macos", "macOS"],
+] as const) {
+  test(name, async ({ browser }) => {
+    const page = await openPage(browser, sizes[0], "en", "downloads");
+    for (const client of ["desktop", "terminal"]) {
+      await page.locator(`li[data-client="${client}"]`).getByRole("button", { name: system, exact: true }).click();
+    }
+    await page.screenshot({ path: join(outDir, `${name}.png`), clip: { x: 0, y: 0, width: 1440, height: 1250 }, fullPage: true, animations: "disabled" });
+    await page.context().close();
+  });
+}
+
+// What the mock-up has no picture of: the list of Linux files open over the desktop card, and the page when no script runs.
+for (const size of sizes) {
+  test(`en-downloads-linux-menu${size.suffix}`, async ({ browser }) => {
+    const page = await openPage(browser, size, "en", "downloads");
+    const desktop = page.locator('li[data-client="desktop"]');
+    await desktop.getByRole("button", { name: "Linux", exact: true }).click();
+    await desktop.locator(".arrow:visible").click();
+    const box = (await desktop.boundingBox())!;
+    await page.screenshot({
+      path: join(outDir, `en-downloads-linux-menu${size.suffix}.png`),
+      clip: { x: 0, y: Math.max(0, box.y - 20), width: size.viewport.width, height: box.height + 120 },
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.context().close();
+  });
+
+  test(`en-downloads-nojs${size.suffix}`, async ({ browser }) => {
+    const page = await openPage(browser, size, "en", "downloads", { scripts: false });
+    await page.screenshot({ path: join(outDir, `en-downloads-nojs${size.suffix}.png`), fullPage: true, animations: "disabled" });
+    await page.context().close();
+  });
+}

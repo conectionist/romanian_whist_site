@@ -4,10 +4,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Browser, Page } from "@playwright/test";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "../e2e/support/mockup";
 import type { Box } from "../e2e/support/contrast";
+import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-2";
+export const PHASE = "phase-3";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -20,15 +21,29 @@ export const sizes = [
 
 export type Size = (typeof sizes)[number];
 
+/** A width between the two, where a page's columns change; the mock-up has no picture of it. */
+export const tablet = { name: "tablet", suffix: "-tablet", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 } as const;
+
 export const pathOf = (id: PageId) => pages.find((page) => page.id === id)?.path ?? "/";
 
+export interface OpenOptions {
+  /** The system the browser says it is on: Windows, where the mock-up's switches start. */
+  platform?: PlatformName;
+  /** False refuses the page's own scripts, as a script blocker does. */
+  scripts?: boolean;
+}
+
 /** A page of the site, at the mock-up's height when it is one of the four the mock-up has. */
-export async function openPage(browser: Browser, size: Size, lang: Lang, id: PageId | "notFound"): Promise<Page> {
+export async function openPage(browser: Browser, size: Size | typeof tablet, lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: size.viewport, deviceScaleFactor: size.deviceScaleFactor, bypassCSP: true });
   await keepLanguage(context);
+  await stubPlatform(context, platform);
+  if (!scripts) {
+    await context.route(/\.js(\?.*)?$/, (route) => route.abort());
+  }
   const page = await context.newPage();
   await page.goto(id === "notFound" ? (lang === "en" ? "/en/404/" : "/no-such-page/") : address(lang, pathOf(id)));
-  if (id !== "notFound") {
+  if (id !== "notFound" && size.name !== "tablet") {
     await setPageHeight(page, mockupHeights[lang][id][size.name]);
   }
   await page.evaluate(() => document.fonts.ready);
@@ -88,10 +103,11 @@ export interface TextOnFelt {
 /**
  * Every text of a page's `main` that sits straight on the felt: no element from it up to `stop`
  * has a background of its own. Used on the site (stop at `body`) and on the mock-up (stop at its
- * `.felt`), so that both are read the same way.
+ * `.felt`), so that both are read the same way. `on: "wash"` gives the others instead: the texts
+ * that sit on a background, such as a note's wash or a card.
  */
-export async function textsOnFelt(page: Page, stop: string): Promise<{ texts: TextOnFelt[]; height: number }> {
-  return page.evaluate((stopSelector) => {
+export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" = "felt"): Promise<{ texts: TextOnFelt[]; height: number }> {
+  return page.evaluate(([stopSelector, wanted]) => {
     const texts: TextOnFelt[] = [];
     const felt = document.querySelector(stopSelector);
     for (const element of document.querySelectorAll<HTMLElement>("main *")) {
@@ -108,7 +124,7 @@ export async function textsOnFelt(page: Page, stop: string): Promise<{ texts: Te
       }
       const style = getComputedStyle(element);
       // A gold title is painted by its gradient, not by its colour: the titles have a check of their own.
-      if (!onFelt || /rgba\([^)]*,\s*0\)$/.test(style.color)) {
+      if (onFelt !== (wanted === "felt") || /rgba\([^)]*,\s*0\)$/.test(style.color)) {
         continue;
       }
       const range = document.createRange();
@@ -123,5 +139,5 @@ export async function textsOnFelt(page: Page, stop: string): Promise<{ texts: Te
       });
     }
     return { texts, height: document.documentElement.scrollHeight };
-  }, stop);
+  }, [stop, on] as const);
 }
