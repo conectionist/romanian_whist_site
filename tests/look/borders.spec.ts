@@ -3,10 +3,9 @@ import { join } from "node:path";
 import { test, type Page } from "@playwright/test";
 import { openMockup, openPage, outDir, sizes } from "./support";
 
-// The mock-up sets sizes that its padding and border come on top of. This measures each such box, and a few
-// with no set size, in the site and in the mock-up, wide and on a phone, for each page that has some. The
-// mock-up's Downloads shows the Windows files and no macOS warning, which is not measured. The static
-// Screenshots has no open viewer, so the viewer's buttons and picture are held to the numbers of the canvas.
+// The mock-up sets sizes that its padding and border come on top of: each such box, and a few with none set, is
+// measured in the site and in the mock-up, wide and on a phone. The static Screenshots has no open viewer, so
+// the viewer's buttons and picture are held to the canvas's numbers; the Windows files of Downloads are all it shows.
 
 interface Element {
   name: string;
