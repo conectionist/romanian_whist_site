@@ -22,11 +22,13 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   // Which picture is the one being waited for, so that a file that arrives late is not taken for the current one.
   let loading = 0;
 
-  // The browser paints the old picture until the new file has come: it is hidden instead, in a box of the new one's shape.
+  // The browser paints the old picture until the new file has come: it is hidden instead, in a box the size the new one will be.
+  // The thumbnail's width and height are the file's own.
   const load = (tile: HTMLAnchorElement): void => {
     const token = ++loading;
     const thumbnail = tile.querySelector("img");
-    image.style.setProperty("--ratio", String(Number(thumbnail?.getAttribute("width")) / Number(thumbnail?.getAttribute("height"))));
+    image.style.setProperty("--w", thumbnail?.getAttribute("width") ?? "1");
+    image.style.setProperty("--h", thumbnail?.getAttribute("height") ?? "1");
     image.classList.add("pending");
     image.src = tile.href;
     const ready = (): void => {

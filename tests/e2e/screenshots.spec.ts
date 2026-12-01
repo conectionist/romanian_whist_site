@@ -368,6 +368,42 @@ for (const lang of langs) {
       expect(Math.abs((await viewer(page).locator("figcaption").boundingBox())!.y - caption.y)).toBeLessThan(3);
     });
 
+    // The caption stays put when the picture comes, in a window as tall as a desktop's and as one on a big screen, for a picture that is
+    // wider than tall and for the terminal's, which is square and never grows past its own size.
+    for (const [windowName, size] of [
+      ["1440 x 900", { width: 1440, height: 900 }],
+      ["2560 x 1300", { width: 2560, height: 1300 }],
+    ] as const) {
+      for (const filter of ["desktop", "terminal"] as const) {
+        test(`keeps the caption where it is when a ${filter} picture comes, at ${windowName}`, async ({ page }) => {
+          await page.setViewportSize(size);
+          await (await filterButton(page, lang, filter)).click();
+          await openFrom(page);
+          const picture = viewer(page).locator("img");
+          const second = (await tiles(page).nth(1).getAttribute("href")) ?? "";
+          let release = () => {};
+          const gate = new Promise<void>((resolve) => (release = resolve));
+          await page.route((url) => url.pathname === second, async (route) => {
+            await gate;
+            await route.continue();
+          });
+          await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+          await expect(picture).toBeHidden();
+          const held = (await picture.boundingBox())!;
+          const caption = (await viewer(page).locator("figcaption").boundingBox())!;
+
+          release();
+          await expect(picture).toBeVisible();
+          await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+          const after = (await picture.boundingBox())!;
+          const captionAfter = (await viewer(page).locator("figcaption").boundingBox())!;
+          expect(Math.abs(after.width - held.width), "the box's width").toBeLessThanOrEqual(1);
+          expect(Math.abs(after.height - held.height), "the box's height").toBeLessThanOrEqual(1);
+          expect(Math.abs(captionAfter.y - caption.y), "the caption's place").toBeLessThanOrEqual(1);
+        });
+      }
+    }
+
     test("ignores a picture that arrives after the visitor has moved on", async ({ page }) => {
       await openFrom(page);
       const picture = viewer(page).locator("img");

@@ -625,7 +625,7 @@ with Previous, Next and Close buttons. Focus starts on Close. Escape closes it (
 behaviour), and so does a click on its dark ground, if the press and the click were both on it. The
 left and right arrow keys move through the pictures **while the dialog is open** (the listener is on
 the dialog, never the document), Previous and Next go round at both ends, and the order follows the
-current filter. While a picture loads, the one that was there is not shown, in a box of the new one's shape, so
+current filter. While a picture loads, the one that was there is not shown, in a box the size it will be, so
 a caption is never under another picture; one that arrives after the visitor has moved on is ignored. Focus returns to the tile that opened it, set by the script, since Safari doesn't
 focus a clicked link. The page behind doesn't scroll while it is open. On a phone, Previous and Next
 sit below the picture, and a swipe moves too: the first finger makes it, a second one down makes it a

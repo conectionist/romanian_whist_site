@@ -123,11 +123,12 @@ const text = t(lang).screenshots;
     box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
   }
 
-  /* While its file loads, the picture is not shown and its box keeps the shape the file will have, so the caption stays where it is. */
+  /* While its file loads the picture is not shown, and its box is as big as it will be (never past the file's own size, nor the room), so the caption stays put. */
   .figure img.pending {
     visibility: hidden;
-    width: min(100%, calc(78vh * var(--ratio)));
-    aspect-ratio: var(--ratio);
+    box-sizing: content-box;
+    width: min(calc(var(--w) * 1px), calc(100% - 2px), calc((78vh - 2px) * var(--w) / var(--h)));
+    aspect-ratio: var(--w) / var(--h);
   }
 
   figcaption {
