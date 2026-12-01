@@ -95,9 +95,10 @@ const downloads = localizedPath(lang, pagePaths.downloads);
     background: color-mix(in srgb, var(--gold) 12%, transparent);
   }
 
-  /* Not a link: it has nothing to go to yet. */
+  /* Not a link, and drawn without the others' fill, so that it reads as unavailable. */
   .soon {
     border: 1px dashed var(--soon-border);
+    background: none;
     color: var(--ink-faint);
   }
 
