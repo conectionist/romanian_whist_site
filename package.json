@@ -16,7 +16,8 @@
     "preview": "node tools/astro.mjs preview",
     "test": "vitest run",
     "e2e": "npm run build && npm run build:pages && playwright test",
-    "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py"
+    "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py",
+    "releases:update": "node tools/update_releases.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",
