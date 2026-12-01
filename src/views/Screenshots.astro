@@ -141,10 +141,10 @@ const filters = [
     color: var(--ink-strong);
   }
 
-  /* The count is a lighter weight, and three quarters of its filter's colour. */
+  /* A lighter weight, and 80% of its filter's colour: at the design's 75% it is under 4.5:1 on the felt behind the filters. */
   .count {
     font-weight: 400;
-    color: color-mix(in srgb, currentcolor 75%, transparent);
+    color: color-mix(in srgb, currentcolor 80%, transparent);
   }
 
   .gallery {

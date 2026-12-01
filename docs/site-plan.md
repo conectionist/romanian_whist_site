@@ -139,6 +139,7 @@ components and data files.
 | M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
 | M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
 | M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 23 s). The caption is the mock-up's | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
+| M21 | The filters' count is drawn at 75% of its filter's colour | It is drawn at 80% | At 75% the inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px on the felt behind the filters, under 4.5:1; at 80% it is 4.81:1 at its lowest ([§5.1](#51-colours)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -386,9 +387,10 @@ as failures and sample the rendered pixels behind text where axe can't
 ([§13.2](#132-in-the-browser-playwright)). Phase 1 measured the pixels behind each text token on
 the real page. A token that fails comes to the owner with a **proposed** lighter value: nothing
 changes a token without the owner (`CLAUDE.md`), and an accepted change is written as a new M-row
-in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15, M17 and M18 are the ones
+in [§2.1](#21-where-the-site-departs-from-the-mock-up-on-purpose); M15, M17, M18 and M21 are the ones
 decided so far. **The text tokens keep the mock-up's values, and the felt's glow is smaller than the
-mock-up's: M18.**
+mock-up's: M18.** The one text colour with an alpha, the filters' count, is drawn at 80% of its
+filter's colour, where the mock-up has 75%: M21.
 
 **The gold page titles' foot stop is lighter than the mock-up's** (M17, decided by the owner,
 2026-11-29). The mock-up's gradient ends in `#b98a33`. Phase 1 measured the felt behind each title
@@ -612,7 +614,8 @@ page is drawn once, with the right file, and a browser that runs no script gets 
 
 **The filters** are buttons with `aria-pressed`. A filter hides the other tiles and the counts stay.
 Without JavaScript the filters are not shown, and every tile is: they are `display: none` until the
-script in `<head>` has put `data-os` on `<html>`, the same proof as Downloads'.
+script in `<head>` has put `data-os` on `<html>`, the same proof as Downloads'. A count is drawn at
+80% of its filter's colour (M21).
 
 **The viewer** is a `<dialog>`, drawn in the page and closed, and opened with `showModal()` when a
 tile is clicked (the link's own navigation is cancelled; a modified or middle click still follows

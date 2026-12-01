@@ -20,7 +20,7 @@ export function parseColor(value: string): { rgb: Rgb; alpha: number } {
   if (parts && parts.length >= 3 && !parts.some(Number.isNaN)) {
     return { rgb: [parts[0], parts[1], parts[2]], alpha: parts[3] ?? 1 };
   }
-  // What the browser gives for a colour made by color-mix(): color(srgb 0.76 0.8 0.74 / 0.75), the channels from 0 to 1.
+  // What the browser gives for a colour made by color-mix(): color(srgb 0.76 0.8 0.74 / 0.8), the channels from 0 to 1.
   const srgb = /^color\(srgb\s+([^)]+)\)$/.exec(value.trim())?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
   if (srgb && srgb.length >= 3 && !srgb.some(Number.isNaN)) {
     return { rgb: [Math.round(srgb[0] * 255), Math.round(srgb[1] * 255), Math.round(srgb[2] * 255)], alpha: srgb[3] ?? 1 };
