@@ -1,0 +1,107 @@
+---
+import Icon from "./Icon.astro";
+import { links } from "../data/links";
+import { pagePaths } from "../data/pages";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).home;
+const downloads = localizedPath(lang, pagePaths.downloads);
+---
+
+<section class="band" aria-label={text.platformsLabel}>
+  <div class="title">
+    <span class="rule" aria-hidden="true"></span>
+    <h2>{text.bandTitle}</h2>
+    <span class="rule end" aria-hidden="true"></span>
+  </div>
+  <div class="chips">
+    <a class="chip" href={downloads}><Icon name="monitor" size={20} />{text.bandDesktop}</a>
+    <a class="chip" href={downloads}><Icon name="terminal" size={20} />{text.bandTerminal}</a>
+    <a class="chip" href={links.game}><Icon name="globe" size={20} />{text.bandBrowser}</a>
+    <span class="chip soon"><Icon name="android" size={20} />{text.bandAndroid}</span>
+  </div>
+</section>
+
+<style>
+  .band {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 8px var(--gutter) 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+  }
+
+  .title {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 70%, transparent));
+  }
+
+  .rule.end {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 70%, transparent), transparent);
+  }
+
+  h2 {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  /* The design's 48 px is inside its border, which makes a chip 50 px high. */
+  .chip {
+    box-sizing: content-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: var(--radius-note);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    background: rgba(0, 0, 0, 0.18);
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .chip :global(svg) {
+    color: var(--gold);
+  }
+
+  a.chip:hover {
+    color: var(--ink-strong);
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+  }
+
+  /* Not a link: it has nothing to go to yet. */
+  .soon {
+    border: 1px dashed var(--soon-border);
+    color: var(--ink-faint);
+  }
+
+  .soon :global(svg) {
+    color: inherit;
+  }
+</style>

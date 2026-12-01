@@ -1,0 +1,86 @@
+---
+import Icon from "./Icon.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).home;
+const features = [
+  { icon: "people", ...text.features.players },
+  { icon: "chip", ...text.features.computer },
+  { icon: "clock", ...text.features.rounds },
+  { icon: "letters", ...text.features.languages },
+] as const;
+---
+
+<section class="features" aria-label={text.featuresLabel}>
+  <ul>
+    {
+      features.map((feature) => (
+        <li>
+          <Icon name={feature.icon} size={38} />
+          <h2>{feature.title}</h2>
+          <p>{feature.text}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .features {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 8px var(--gutter) 64px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 24px 0;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 24px;
+    text-align: center;
+  }
+
+  li:not(:last-child) {
+    border-right: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  }
+
+  li :global(svg) {
+    color: var(--gold);
+  }
+
+  h2 {
+    margin: 4px 0 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 21px;
+    color: var(--ink-strong);
+  }
+
+  p {
+    font-size: 15px;
+    color: var(--ink-muted);
+  }
+
+  /* One column: the dividers run between the rows instead. */
+  @media (max-width: 600px) {
+    li:not(:last-child) {
+      border-right: 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+    }
+  }
+</style>

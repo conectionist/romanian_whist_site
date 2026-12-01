@@ -1,0 +1,89 @@
+---
+import { Image } from "astro:assets";
+import tenOfSpades from "../assets/cards/TS.webp";
+import jackOfDiamonds from "../assets/cards/JD.webp";
+import queenOfClubs from "../assets/cards/QC.webp";
+import kingOfHearts from "../assets/cards/KH.webp";
+import aceOfSpades from "../assets/cards/AS.webp";
+
+// Decoration: the cards say nothing the text doesn't. From left to right.
+const cards = [tenOfSpades, jackOfDiamonds, queenOfClubs, kingOfHearts, aceOfSpades];
+---
+
+<div class="fan" aria-hidden="true">
+  <div class="fan-inner">
+    <div class="glow"></div>
+    {
+      cards.map((card, index) => (
+        <div class:list={["card", `card-${index}`]}>
+          <Image src={card} alt="" width={200} densities={[1, 1.55]} format="webp" loading="eager" decoding="async" />
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  /* A flex item of the hero's row. */
+  .fan {
+    position: relative;
+    flex: 1 1 520px;
+    min-width: 0;
+    height: 500px;
+  }
+
+  .fan-inner {
+    position: absolute;
+    inset: auto 0 0;
+    height: 500px;
+  }
+
+  .glow {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 560px;
+    height: 380px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fan-glow) 22%, transparent), transparent 65%);
+  }
+
+  /* Each card turns about a point below its foot, which spreads the five into a fan. */
+  .card {
+    position: absolute;
+    left: 50%;
+    bottom: 40px;
+    width: 200px;
+    margin-left: -100px;
+    transform-origin: 50% 115%;
+    filter: drop-shadow(var(--shadow-hero-card));
+  }
+
+  .card-0 {
+    transform: translateX(-40px) rotate(-30deg);
+  }
+
+  .card-1 {
+    transform: translateX(-20px) rotate(-15deg);
+  }
+
+  .card-3 {
+    transform: translateX(20px) rotate(15deg);
+  }
+
+  .card-4 {
+    transform: translateX(40px) rotate(30deg);
+  }
+
+  @media (max-width: 600px) {
+    .fan {
+      height: 230px;
+    }
+
+    .fan-inner {
+      transform: scale(0.62);
+      transform-origin: 50% 100%;
+    }
+  }
+</style>
