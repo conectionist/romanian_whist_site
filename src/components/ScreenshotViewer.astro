@@ -56,6 +56,11 @@ const text = t(lang).screenshots;
     touch-action: pan-y pinch-zoom;
   }
 
+  /* The fixed box above would otherwise cover the page in a browser that doesn't hide a closed dialog by itself. */
+  .viewer:not([open]) {
+    display: none;
+  }
+
   .viewer[open] {
     display: flex;
     align-items: center;
