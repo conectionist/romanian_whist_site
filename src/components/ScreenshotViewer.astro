@@ -1,0 +1,156 @@
+---
+import Icon from "./Icon.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).screenshots;
+---
+
+{/* The whole viewer is here, closed: the script only fills it in and opens it. */}
+<dialog id="screenshot-viewer" class="viewer" aria-label={text.gridLabel} tabindex="-1" data-position={text.viewer.position}>
+  <button class="round close" type="button" aria-label={text.viewer.close} data-viewer-close autofocus>
+    <Icon name="close" size={22} stroke={2} />
+  </button>
+  <button class="round step prev" type="button" aria-label={text.viewer.prev} data-viewer-step="-1">
+    <Icon name="chevron-left" size={22} />
+  </button>
+  <figure class="figure">
+    <img alt="" data-viewer-image />
+    <figcaption aria-live="polite">
+      <span class="client" data-viewer-client></span>
+      <span data-viewer-caption></span>
+      <span class="position" data-viewer-position></span>
+    </figcaption>
+  </figure>
+  <button class="round step next" type="button" aria-label={text.viewer.next} data-viewer-step="1">
+    <Icon name="chevron-right" size={22} />
+  </button>
+</dialog>
+
+<style>
+  /* The page behind does not scroll while the viewer is open. */
+  :global(html:has(dialog[open])) {
+    overflow: hidden;
+  }
+
+  .viewer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 32px;
+    border: 0;
+    overflow: auto;
+    outline: none;
+    color: var(--ink);
+    /* The dark ground is the dialog's own, so that what reads against it can be measured. */
+    background: color-mix(in srgb, var(--backdrop) 90%, transparent);
+    /* A swipe sideways moves on; without this the browser takes it for a pan and cancels it. */
+    touch-action: pan-y;
+  }
+
+  .viewer[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .viewer::backdrop {
+    background: transparent;
+  }
+
+  .round {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--ink-strong);
+    cursor: pointer;
+  }
+
+  .close {
+    position: absolute;
+    right: 24px;
+    top: 20px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .step {
+    flex: none;
+    width: 52px;
+    height: 52px;
+  }
+
+  .figure {
+    flex: 1;
+    min-width: 0;
+    max-width: 1400px;
+    margin: 0 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* No width and height attributes: with them the picture's height would not follow its width down. */
+  .figure img {
+    display: block;
+    max-width: 100%;
+    max-height: 78vh;
+    border-radius: var(--radius-picture);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .client {
+    color: var(--gold-text);
+    font-weight: 700;
+  }
+
+  .position {
+    color: var(--ink-faint);
+  }
+
+  @media (max-width: 600px) {
+    .viewer {
+      padding: 56px 12px 100px;
+    }
+
+    .figure {
+      margin: 0;
+    }
+
+    .step {
+      position: absolute;
+      bottom: 28px;
+    }
+
+    .prev {
+      left: calc(50% - 68px);
+    }
+
+    .next {
+      right: calc(50% - 68px);
+    }
+  }
+</style>

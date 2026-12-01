@@ -1,0 +1,175 @@
+---
+import { t, type Lang } from "../i18n";
+import type { Client } from "../data/screenshots";
+
+export interface Tile {
+  id: string;
+  client: Client;
+  caption: string;
+  /** A word of the caption in another language, which gets its own `lang`. */
+  foreign?: string;
+  /** The full-size WebP: where the tile's link goes, and what the viewer shows. */
+  href: string;
+  avifSet: string;
+  webpSet: string;
+  /** What a browser without `<picture>` loads. */
+  fallback: string;
+  sizes: string;
+  width: number;
+  height: number;
+  eager: boolean;
+}
+
+interface Props {
+  lang: Lang;
+  tiles: Tile[];
+}
+
+const { lang, tiles } = Astro.props;
+const text = t(lang);
+
+/** The caption in three pieces when it holds a foreign word: before it, the word, after it. */
+function pieces(tile: Tile): [string, string, string] | null {
+  const at = tile.foreign === undefined ? -1 : tile.caption.indexOf(tile.foreign);
+  return tile.foreign === undefined || at < 0 ? null : [tile.caption.slice(0, at), tile.foreign, tile.caption.slice(at + tile.foreign.length)];
+}
+---
+
+<ul class="grid">
+  {
+    tiles.map((tile) => {
+      const split = pieces(tile);
+      return (
+        <li data-client={tile.client}>
+          <a class:list={["tile", { terminal: tile.client === "terminal" }]} href={tile.href} data-tile>
+            <span class="visually-hidden">{text.screenshots.enlarge}</span>
+            <span class="thumb">
+              <picture>
+                <source type="image/avif" srcset={tile.avifSet} sizes={tile.sizes} />
+                <source type="image/webp" srcset={tile.webpSet} sizes={tile.sizes} />
+                <img
+                  src={tile.fallback}
+                  alt=""
+                  width={tile.width}
+                  height={tile.height}
+                  loading={tile.eager ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </picture>
+            </span>
+            <span class="text">
+              <span class="badge" data-badge>{text.clients[tile.client]}</span>
+              <span class="caption" data-caption>
+                {split ? <>{split[0]}<span lang="ro">{split[1]}</span>{split[2]}</> : tile.caption}
+              </span>
+            </span>
+          </a>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 26px;
+  }
+
+  /* As in the design, a tile is as high as its own text, not as its row: the grid item stretches, the link doesn't. */
+  .tile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    color: inherit;
+    text-decoration: none;
+    cursor: zoom-in;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--panel-top) 90%, transparent), color-mix(in srgb, var(--panel-bottom) 95%, transparent));
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .tile:hover {
+    color: inherit;
+    transform: translateY(-4px);
+    box-shadow: 0 26px 50px rgba(0, 0, 0, 0.5);
+  }
+
+  /* The design's 16:10 is the box inside its bottom border, so the border comes on top of it. */
+  .thumb {
+    box-sizing: content-box;
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--thumb-bg);
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+  }
+
+  .terminal .thumb {
+    background: var(--terminal-bg);
+  }
+
+  .thumb picture {
+    display: contents;
+  }
+
+  .thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* A terminal picture stands whole in its box. */
+  .terminal .thumb img {
+    object-fit: contain;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 18px 18px;
+  }
+
+  .badge {
+    align-self: flex-start;
+    padding: 1px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold-text);
+  }
+
+  .caption {
+    font-size: 16px;
+    color: var(--ink);
+  }
+
+  @media (max-width: 600px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile:hover {
+      transform: none;
+    }
+  }
+</style>

@@ -1,0 +1,103 @@
+// Takes over a plain click on a screenshot's link and shows the same picture in the page's <dialog>.
+// The link still works without this script, and for a modified or middle click. The viewer goes
+// through the tiles that are showing, in their order, so it follows the filter.
+import { positionText, stepIndex, swipeStep } from "./viewer-steps";
+
+const dialog = document.querySelector<HTMLDialogElement>("#screenshot-viewer");
+
+function part<T extends Element>(selector: string): T | null {
+  return dialog?.querySelector<T>(selector) ?? null;
+}
+
+const image = part<HTMLImageElement>("[data-viewer-image]");
+const client = part<HTMLElement>("[data-viewer-client]");
+const caption = part<HTMLElement>("[data-viewer-caption]");
+const position = part<HTMLElement>("[data-viewer-position]");
+
+if (dialog && image && client && caption && position && typeof dialog.showModal === "function") {
+  const pattern = dialog.dataset.position ?? "{n} / {total}";
+  let tiles: HTMLAnchorElement[] = [];
+  let current = 0;
+  let opener: HTMLElement | null = null;
+
+  const show = (index: number): void => {
+    current = index;
+    const tile = tiles[index];
+    const words = tile.querySelector<HTMLElement>("[data-caption]");
+    image.src = tile.href;
+    image.alt = words?.textContent?.trim() ?? "";
+    client.textContent = tile.querySelector("[data-badge]")?.textContent ?? "";
+    // A copy of the caption's nodes, so that a word of another language keeps its own `lang`.
+    caption.replaceChildren(...(words?.cloneNode(true).childNodes ?? []));
+    position.textContent = positionText(pattern, index + 1, tiles.length);
+  };
+
+  const step = (by: 1 | -1): void => show(stepIndex(current, by, tiles.length));
+
+  for (const tile of document.querySelectorAll<HTMLAnchorElement>("a[data-tile]")) {
+    tile.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      tiles = [...document.querySelectorAll<HTMLAnchorElement>("li[data-client]:not([hidden]) a[data-tile]")];
+      const index = tiles.indexOf(tile);
+      if (index < 0) {
+        return;
+      }
+      event.preventDefault();
+      opener = tile;
+      show(index);
+      dialog.showModal();
+    });
+  }
+
+  for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-viewer-step]")) {
+    button.addEventListener("click", () => step(button.dataset.viewerStep === "1" ? 1 : -1));
+  }
+  part<HTMLButtonElement>("[data-viewer-close]")?.addEventListener("click", () => dialog.close());
+
+  // Safari doesn't focus a link that was clicked, so the browser has no tile to give focus back to.
+  dialog.addEventListener("close", () => {
+    opener?.focus();
+    opener = null;
+  });
+
+  dialog.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) {
+      return;
+    }
+    event.preventDefault();
+    step(event.key === "ArrowRight" ? 1 : -1);
+  });
+
+  // The dark ground closes the viewer, if the press and the click were both on it: a drag that
+  // began on the picture and ended beside it is not a click on the ground.
+  const onGround = (target: EventTarget | null): boolean => target instanceof Element && target.closest("img, button, figcaption span") === null;
+  let pressedOnGround = false;
+  let touchFrom: { x: number; y: number } | null = null;
+
+  dialog.addEventListener("pointerdown", (event) => {
+    pressedOnGround = onGround(event.target);
+    touchFrom = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
+  });
+  dialog.addEventListener("click", (event) => {
+    if (pressedOnGround && onGround(event.target)) {
+      dialog.close();
+    }
+    pressedOnGround = false;
+  });
+
+  dialog.addEventListener("pointerup", (event) => {
+    if (touchFrom === null) {
+      return;
+    }
+    const by = swipeStep(event.clientX - touchFrom.x, event.clientY - touchFrom.y);
+    touchFrom = null;
+    if (by !== 0) {
+      step(by);
+    }
+  });
+  dialog.addEventListener("pointercancel", () => {
+    touchFrom = null;
+  });
+}
