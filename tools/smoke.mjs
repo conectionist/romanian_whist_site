@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
-// Against the image: every page, the files of the Downloads pages, each language's 404 page, the
-// headers and the caching. --dev is the short form for a dev server: every route, the Downloads
-// pages and the language script.
+// Against the image: every page, the files of the Downloads pages, the clips of the Screenshots
+// pages, each language's 404 page, the headers and the caching. --dev is the short form for a dev
+// server: every route, the Downloads pages, the clips and the language script.
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -20,6 +20,13 @@ const KEPT = /public|immutable|max-age=[1-9]|s-maxage=[1-9]/;
 async function get(baseUrl, path, headers = {}) {
   const response = await fetch(new URL(path, baseUrl), { headers, redirect: "manual", signal: AbortSignal.timeout(10000) });
   return { status: response.status, headers: response.headers, text: await response.text() };
+}
+
+// Only the head of a file: a clip is hundreds of kilobytes, and a video player asks for parts of it.
+async function getRange(baseUrl, path, range) {
+  const response = await fetch(new URL(path, baseUrl), { headers: { Range: range }, redirect: "manual", signal: AbortSignal.timeout(10000) });
+  const bytes = (await response.arrayBuffer()).byteLength;
+  return { status: response.status, headers: response.headers, bytes };
 }
 
 async function waitFor(baseUrl, timeoutMs) {
@@ -67,6 +74,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
   await waitFor(baseUrl, timeoutMs);
 
   let home = "";
+  const shots = {};
   for (const { path, lang } of PAGES) {
     await check(`GET ${path} is the ${lang} page`, async () => {
       const page = await get(baseUrl, path);
@@ -80,6 +88,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       if (path === "/") {
         home = page.text;
       }
+      shots[path] = page.text;
     });
   }
 
@@ -134,6 +143,31 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       notes.push(`${path} ${urls.length} of ${expected} files, desktop ${facts.badges[0]} from ${facts.sources[0]}, terminal ${facts.badges[1]} from ${facts.sources[1]}`);
     }
     return notes.join("; ");
+  });
+
+  // A video player asks a server for parts of a file, so each clip must answer a range as such, with its own type.
+  await check("the clips answer a request for a part of them", async () => {
+    const notes = [];
+    for (const path of ["/screenshots/", "/en/screenshots/"]) {
+      const sources = [...(shots[path] ?? "").matchAll(/<source\s+src="([^"]+)"\s+type="(video\/[a-z0-9]+)"/g)];
+      if (sources.length !== 4) {
+        throw new Error(`${path} names ${sources.length} video files, expected 4: a WebM and an MP4 for each of two clips`);
+      }
+      for (const [, src, type] of sources) {
+        const answer = await getRange(baseUrl, src, "bytes=0-99");
+        equal(`${src} status`, answer.status, 206);
+        equal(`${src} Content-Type`, (answer.headers.get("content-type") ?? "").split(";")[0], type);
+        equal(`${src} bytes`, answer.bytes, 100);
+        if (!/^bytes 0-99\/\d+$/.test(answer.headers.get("content-range") ?? "")) {
+          throw new Error(`${src} Content-Range is ${JSON.stringify(answer.headers.get("content-range"))}`);
+        }
+        if (!dev) {
+          equal(`${src} Cache-Control`, answer.headers.get("cache-control"), "public, max-age=31536000, immutable");
+        }
+      }
+      notes.push(`${path} ${sources.length} files`);
+    }
+    return notes.join(", ");
   });
 
   if (dev) {
