@@ -51,8 +51,9 @@ for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip
   updates.push(update);
 
   new IntersectionObserver(
-    ([entry]) => {
-      onScreen = entry.isIntersecting;
+    (entries) => {
+      // A busy page gets several at once, oldest first, and the last is where the clip is now.
+      onScreen = entries[entries.length - 1].isIntersecting;
       update();
     },
     { threshold: 0.35 },
