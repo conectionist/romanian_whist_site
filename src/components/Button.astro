@@ -2,12 +2,14 @@
 interface Props {
   href: string;
   variant?: "gold" | "outline";
+  /** The cards' button: as wide as its box, 52 px high, a size smaller. */
+  block?: boolean;
 }
 
-const { href, variant = "gold" } = Astro.props;
+const { href, variant = "gold", block = false, ...rest } = Astro.props;
 ---
 
-<a class:list={["button", variant]} href={href}><slot name="icon" /><slot /></a>
+<a class:list={["button", variant, { block }]} href={href} {...rest}><slot name="icon" /><slot /></a>
 
 <style>
   .button {
@@ -47,5 +49,25 @@ const { href, variant = "gold" } = Astro.props;
   .outline:hover {
     color: var(--gold-text);
     background: color-mix(in srgb, var(--gold) 12%, transparent);
+  }
+
+  .block {
+    display: flex;
+    justify-content: center;
+    min-height: 52px;
+    font-size: 18px;
+  }
+
+  .outline.block {
+    padding: 0;
+  }
+
+  /* A label that wraps grows the button, so its radius is the pill's 26 px, not half its height. The shadow is lighter than the hero buttons'. */
+  .gold.block {
+    padding: 12px 20px;
+    border-radius: 26px;
+    box-shadow:
+      0 8px 22px color-mix(in srgb, var(--button-bottom) 25%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
   }
 </style>

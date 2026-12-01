@@ -116,6 +116,7 @@ button {
 }
 
 .page-top {
+  position: relative;
   max-width: var(--width-content);
   margin: 0 auto;
   padding: 72px var(--gutter) 40px;
@@ -130,6 +131,15 @@ button {
   .page-top {
     padding-top: 44px;
   }
+}
+
+/* The line under a page's title. */
+.page-tagline {
+  font-family: var(--font-script);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 30px;
+  color: var(--ink-tagline);
 }
 
 @media (prefers-reduced-motion: reduce) {

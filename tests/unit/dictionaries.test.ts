@@ -50,6 +50,24 @@ describe("the dictionaries", () => {
     expect(ro.home.titleLines.join(" ")).toBe(ro.brand);
   });
 
+  it.each([
+    ["en", en],
+    ["ro", ro],
+  ])("%s has the downloads text, with the placeholders the page fills in", (_name, dictionary) => {
+    const text = dictionary.downloads;
+    expect(text.downloadFor).toContain("{os}");
+    expect(text.otherDownloads).toContain("{os}");
+    expect(text.sizeMb).toContain("{n}");
+    expect(text.sizeKb).toContain("{n}");
+    expect(Object.keys(text.os)).toEqual(["windows", "linux", "macos"]);
+    expect(Object.keys(text.formats)).toEqual(["appimage", "tarball"]);
+    expect(Object.keys(text.desktop.starts)).toEqual(["windows", "appimage", "tarball", "macos"]);
+    expect(Object.keys(text.terminal.starts)).toEqual(["windows", "linux", "macos"]);
+    // The path is written with a backslash on Windows and a slash elsewhere, as the clients' own text has it.
+    expect(text.desktop.starts.windows).toContain("bin\\romanian_whist_desktop.exe");
+    expect(text.desktop.starts.tarball).toContain("bin/romanian_whist_desktop");
+  });
+
   it("t() gives each language its own dictionary", () => {
     expect(t("ro")).toBe(ro);
     expect(t("en")).toBe(en);

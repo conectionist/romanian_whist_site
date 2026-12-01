@@ -1,0 +1,121 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { pageFacts, problemsOf } from "../../tools/check_downloads.mjs";
+import { trimRelease, type Release } from "../../src/data/release-fetch";
+import { mapFiles, systems, type Client } from "../../src/data/release-files";
+
+const release = (client: Client): Release => trimRelease(JSON.parse(readFileSync(new URL(`./fixtures/${client}-latest.json`, import.meta.url), "utf8")));
+const releases = { desktop: release("desktop"), terminal: release("terminal") };
+const repositories = { desktop: "conectionist/romanian_whist_desktop", terminal: "conectionist/romanian_whist_terminal" } as const;
+
+/** A Downloads page as the site writes it, from the releases, with what a test wants changed. */
+function page(change: (html: string) => string = (html) => html, from = releases): string {
+  const cards = (["desktop", "terminal"] as const)
+    .map((client) => {
+      const { files } = mapFiles(client, from[client], repositories[client]);
+      const panels = systems
+        .flatMap((system) => files[system])
+        .map(
+          (file) =>
+            `<div class="download"><a class="button" href="${file.url}" data-file="${file.name}" data-size="${file.size}"${file.sha256 ? ` data-sha256="${file.sha256}"` : ""}>Download</a>` +
+            `<dl><dd class="file"><span class="name">${file.name}</span><span class="size"> · 1 MB</span></dd>${file.sha256 ? `<dd class="sha">${file.sha256}</dd>` : ""}</dl></div>`,
+        )
+        .join("");
+      return `<li data-release-card="true" data-client="${client}" data-release-source="live"><span class="badge"><span>${from[client].tag_name}</span> · <time datetime="${from[client].published_at}">a day</time></span>${panels}</li>`;
+    })
+    .join("");
+  return change(`<ul>${cards}</ul>`);
+}
+
+/** Every file answers with its size, unless a test says otherwise. */
+const answering = (change: (url: string) => { status: number; size: number } | undefined = () => undefined) => async (url: string) => {
+  const size = Object.values(releases).flatMap((one) => one.assets).find((asset) => asset.browser_download_url === url)?.size ?? 0;
+  return change(url) ?? { status: 200, size };
+};
+
+const check = (html: string, head = answering(), from = releases) => problemsOf({ pages: [{ name: "en", html }], releases: from, head });
+
+describe("pageFacts", () => {
+  it("reads each download link's facts, the badges, the days and where the cards came from", () => {
+    const facts = pageFacts(page());
+    expect(facts.downloads).toHaveLength(7);
+    expect(facts.downloads[0]).toEqual({
+      href: "https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.3.0/romanian_whist_desktop-2.3.0-windows.zip",
+      file: "romanian_whist_desktop-2.3.0-windows.zip",
+      size: "30934012",
+      sha256: "c32344a2d19d90f5760e48b027e476188136b2b3da1871048f5c20226b50e0db",
+    });
+    expect(facts.badges).toEqual(["v2.3.0", "v2.5.7"]);
+    expect(facts.times).toEqual(["2026-12-01T11:56:14Z", "2026-11-24T11:21:49Z"]);
+    expect(facts.sources).toEqual(["live", "live"]);
+  });
+
+  it("takes a link with no digest as having none", () => {
+    expect(pageFacts('<a href="/x" data-file="x" data-size="1">x</a>').downloads).toEqual([{ href: "/x", file: "x", size: "1", sha256: null }]);
+  });
+});
+
+describe("problemsOf", () => {
+  it("passes pages whose links are the latest release's files, and that answer", async () => {
+    expect(await check(page())).toEqual([]);
+  });
+
+  it("fails a link with another size, digest or name than GitHub's", async () => {
+    expect((await check(page((html) => html.replace('data-size="30934012"', 'data-size="30934013"')))).join("\n")).toContain("has size 30934013, GitHub says 30934012");
+    expect((await check(page((html) => html.replace(/data-sha256="c32344a2/, 'data-sha256="c32344a3')))).join("\n")).toContain("has digest c32344a3");
+    expect((await check(page((html) => html.replace('data-file="romanian_whist_desktop-2.3.0-windows.zip"', 'data-file="other.zip"')))).join("\n")).toContain('is named "other.zip"');
+  });
+
+  it("fails a link with no digest where GitHub has one", async () => {
+    expect((await check(page((html) => html.replace(/ data-sha256="c32344a2[0-9a-f]*"/, "")))).join("\n")).toContain("has digest null");
+  });
+
+  it("fails a file that is missing, and a link to a file that the release doesn't have", async () => {
+    const missing = page((html) => html.replace(/<div class="download"><a class="button" href="[^"]*-linux-x86_64\.AppImage".*?<\/div>/, ""));
+    expect((await check(missing)).join("\n")).toContain("no link to romanian_whist_desktop-2.3.0-linux-x86_64.AppImage");
+    const extra = page((html) => html.replace("</ul>", '<li><a href="https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.1.2/old.zip" data-file="old.zip" data-size="1">x</a></li></ul>'));
+    expect((await check(extra)).join("\n")).toContain("old.zip is no file of desktop v2.3.0");
+  });
+
+  it("fails a page built from an older release: its badge, day and files", async () => {
+    const older = { ...releases, desktop: { ...releases.desktop, tag_name: "v2.1.2", published_at: "2026-11-25T00:00:00Z" } };
+    const problems = (await check(page(), answering(), older)).join("\n");
+    expect(problems).toContain("no badge names desktop v2.1.2");
+    expect(problems).toContain("no date is 2026-11-25T00:00:00Z");
+  });
+
+  it("fails a name or a digest that the page does not show", async () => {
+    const hidden = page((html) => html.replace(/<span class="name">romanian_whist_desktop-2\.3\.0-windows\.zip<\/span>/, ""));
+    expect((await check(hidden)).join("\n")).toContain("romanian_whist_desktop-2.3.0-windows.zip is not shown");
+    const noDigest = page((html) => html.replace(/<dd class="sha">c32344a2[0-9a-f]*<\/dd>/, ""));
+    expect((await check(noDigest)).join("\n")).toContain("the digest of romanian_whist_desktop-2.3.0-windows.zip is not shown");
+  });
+
+  it("fails a file that doesn't answer, answers with an error or answers with another size", async () => {
+    const windows = "romanian_whist_desktop-2.3.0-windows.zip";
+    const url = (name: string) => `https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.3.0/${name}`;
+    expect((await check(page(), answering((address) => (address === url(windows) ? { status: 404, size: 0 } : undefined)))).join("\n")).toContain(`${windows} answers 404`);
+    expect((await check(page(), answering((address) => (address === url(windows) ? { status: 200, size: 5 } : undefined)))).join("\n")).toContain(`${windows} answers with 5 bytes, GitHub says 30934012`);
+    expect(
+      (
+        await check(page(), async (address) => {
+          if (address === url(windows)) {
+            throw new Error("socket hang up");
+          }
+          return answering()(address);
+        })
+      ).join("\n"),
+    ).toContain(`${windows} did not answer: socket hang up`);
+  });
+
+  it("fails a release that has no file for a system", async () => {
+    const poor = { ...releases, terminal: { ...releases.terminal, assets: releases.terminal.assets.filter((asset) => !asset.name.endsWith("-macos")) } };
+    expect((await check(page(), answering(), poor)).join("\n")).toContain("terminal v2.5.7: GitHub has no usable file for macos, -macos");
+  });
+
+  it("checks every page it is given", async () => {
+    const problems = await problemsOf({ pages: [{ name: "ro", html: page() }, { name: "en", html: page((html) => html.replace(/<li data-release-card="true" data-client="terminal".*<\/li>/, "")) }], releases, head: answering() });
+    expect(problems.every((line) => line.startsWith("en: "))).toBe(true);
+    expect(problems.length).toBeGreaterThan(3);
+  });
+});

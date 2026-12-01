@@ -1,6 +1,6 @@
 {
   "name": "romanian_whist_site",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The website of Romanian Whist",
   "license": "AGPL-3.0-or-later",
@@ -16,7 +16,9 @@
     "preview": "node tools/astro.mjs preview",
     "test": "vitest run",
     "e2e": "npm run build && npm run build:pages && playwright test",
-    "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py"
+    "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py",
+    "releases:update": "node tools/update_releases.mjs",
+    "check:downloads": "node tools/check_downloads.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",

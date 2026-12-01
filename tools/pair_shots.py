@@ -20,6 +20,10 @@ and for each section of a page, from the boxes in sections.json,
 
     compare-<name>-<n>-<section>.png    the section of the site beside the mock-up's
 
+and for each card of a page that has them (Downloads'), from the same boxes,
+
+    compare-<name>-card-<n>-<card>.png  the card of the site beside the mock-up's
+
 A picture the mock-up has none of, such as a 404 page, stands alone and is left as it is.
 
 Needs Pillow.
@@ -43,8 +47,11 @@ TEXT = (241, 230, 204)
 # How much of the top and the foot of a page the close-ups show, in CSS pixels: wide, and on a phone.
 HEADER_HEIGHT = {'wide': 200, 'phone': 150}
 FOOTER_HEIGHT = {'wide': 520, 'phone': 1000}
-# The pictures of an open menu are small already, and have no footer.
-MOMENTS = {'en-language-menu', 'en-menu-phone'}
+# The pictures of an open menu are small already, and have no footer. The two Downloads pictures
+# are the top of the page, 1250 px of it, and stop short of the footer too.
+MOMENTS = {'en-language-menu', 'en-menu-phone', 'en-downloads-linux', 'en-downloads-macos'}
+# The margin around a card in its close-up, in CSS pixels.
+MARGIN = 14
 
 
 def label_font():
@@ -120,6 +127,33 @@ def pair_sections(shots, mockup_dir):
     return count
 
 
+def pair_cards(shots, mockup_dir):
+    """Cut each card of a page out of the two pictures, by the boxes sections.json holds for the cards."""
+    path = shots / 'sections.json'
+    if not path.is_file():
+        return 0
+    count = 0
+    for page in json.loads(path.read_text())['pages']:
+        name, scale = page['name'], page['scale']
+        site_path, mockup_path = shots / f'{name}.png', mockup_dir / f'{name}.jpg'
+        if not page.get('cards') or not (site_path.is_file() and mockup_path.is_file()):
+            continue
+        site = Image.open(site_path).convert('RGB')
+        mockup = Image.open(mockup_path).convert('RGB')
+        for number, card in enumerate(page['cards'], start=1):
+            crops = []
+            for label, picture, box in (('site', site, card['site']), ('mock-up', mockup, card['mockup'])):
+                # A little around the card, for its shadow.
+                left = max(0, int((box['x'] - MARGIN) * scale))
+                top = max(0, int((box['y'] - MARGIN) * scale))
+                right = min(picture.width, int((box['x'] + box['width'] + MARGIN) * scale))
+                bottom = min(picture.height, int((box['y'] + box['height'] + MARGIN) * scale))
+                crops.append((picture.crop((left, top, right, bottom)), label))
+            side_by_side(crops).save(shots / f'compare-{name}-card-{number}-{card["name"]}.png')
+            count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--shots', type=pathlib.Path)
@@ -159,6 +193,7 @@ def main():
         paired += 1
 
     sections = pair_sections(shots, args.mockup)
+    cards = pair_cards(shots, args.mockup)
 
     titles_path = shots / 'gold-titles.json'
     titles = json.loads(titles_path.read_text()) if titles_path.is_file() else []
@@ -180,7 +215,7 @@ def main():
         arrange = stacked if sum(picture.width for picture, _ in pictures) > 2600 else side_by_side
         arrange(pictures).save(shots / f'compare-title-{name}.png')
 
-    print(f'{paired} of {len(names)} pictures paired, {sections} sections and {len(titles)} titles compared, in {shots}')
+    print(f'{paired} of {len(names)} pictures paired, {sections} sections, {cards} cards and {len(titles)} titles compared, in {shots}')
     return 0
 
 

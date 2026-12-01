@@ -17,7 +17,15 @@ COPY . .
 ARG BASE_PATH=/
 # The commit the footer names. The build context has no git history to ask.
 ARG SITE_COMMIT=""
-RUN SITE_URL="$SITE_URL" BASE_PATH="$BASE_PATH" SITE_COMMIT="$SITE_COMMIT" nice -n 19 npm run build
+# The build reads the latest releases from GitHub, which nothing in the build context shows
+# changing: a new value here, such as the run's number, keeps a cached build from keeping old ones.
+ARG RELEASES_REFRESH=""
+# 1 makes the build fail when it had to use the fallback release data or lacks a file; empty is not strict.
+ARG RELEASES_STRICT=""
+# GitHub's token is a secret, never an argument or a layer. A build given none has an empty one,
+# which is the same as none: GitHub then allows fewer requests an hour.
+RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
+    SITE_URL="$SITE_URL" BASE_PATH="$BASE_PATH" SITE_COMMIT="$SITE_COMMIT" RELEASES_STRICT="$RELEASES_STRICT" nice -n 19 npm run build
 
 FROM caddy:2.11.9-alpine
 LABEL org.opencontainers.image.title="Romanian Whist website" \

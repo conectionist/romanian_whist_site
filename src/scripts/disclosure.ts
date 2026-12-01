@@ -1,5 +1,6 @@
 // Turns each menu of the header from a <details>, which works without this script, into a button
 // that shows and hides its list, so that Escape, a click or focus elsewhere and the other menu close it.
+// A button whose list is not in a <details>, as the split button's arrow, gets the same behaviour.
 
 interface Disclosure {
   button: HTMLButtonElement;
@@ -17,16 +18,23 @@ function isOpen(disclosure: Disclosure): boolean {
   return disclosure.button.getAttribute("aria-expanded") === "true";
 }
 
+/** Closes the list a script of its own has chosen from. */
+export function closeDisclosure(panel: HTMLElement): void {
+  const disclosure = disclosures.find((candidate) => candidate.panel === panel);
+  if (disclosure) {
+    setOpen(disclosure, false);
+  }
+}
+
 for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-disclosure]")) {
   const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
-  const details = panel?.closest("details");
-  if (!panel || !details) {
+  if (!panel) {
     continue;
   }
   const disclosure = { button, panel };
   disclosures.push(disclosure);
   setOpen(disclosure, false);
-  details.replaceWith(panel);
+  panel.closest("details")?.replaceWith(panel);
   button.hidden = false;
 
   button.addEventListener("click", () => {

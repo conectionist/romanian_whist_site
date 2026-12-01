@@ -10,5 +10,10 @@ export const links = {
     browser: `${github}/romanian_whist_web`,
     server: `${github}/romanian_whist_server`,
   },
+  // The pages of every release of a client, for the older ones and for a file the latest has none of.
+  releases: {
+    desktop: `${github}/romanian_whist_desktop/releases`,
+    terminal: `${github}/romanian_whist_terminal/releases`,
+  },
   issues: `${github}/romanian_whist_desktop/issues`,
 } as const;
