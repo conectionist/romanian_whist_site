@@ -74,11 +74,16 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   // began on the picture and ended beside it is not a click on the ground.
   const onGround = (target: EventTarget | null): boolean => target instanceof Element && target.closest("img, button, figcaption span") === null;
   let pressedOnGround = false;
-  let touchFrom: { x: number; y: number } | null = null;
+  // One finger, the first, makes a swipe. A second one down is a pinch, which is not.
+  let swipe: { id: number; x: number; y: number } | null = null;
 
   dialog.addEventListener("pointerdown", (event) => {
     pressedOnGround = onGround(event.target);
-    touchFrom = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
+    if (event.pointerType === "mouse" || swipe !== null || !event.isPrimary) {
+      swipe = null;
+    } else {
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
   });
   dialog.addEventListener("click", (event) => {
     if (pressedOnGround && onGround(event.target)) {
@@ -88,16 +93,16 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   });
 
   dialog.addEventListener("pointerup", (event) => {
-    if (touchFrom === null) {
+    if (swipe === null || event.pointerId !== swipe.id) {
       return;
     }
-    const by = swipeStep(event.clientX - touchFrom.x, event.clientY - touchFrom.y);
-    touchFrom = null;
+    const by = swipeStep(event.clientX - swipe.x, event.clientY - swipe.y);
+    swipe = null;
     if (by !== 0) {
       step(by);
     }
   });
   dialog.addEventListener("pointercancel", () => {
-    touchFrom = null;
+    swipe = null;
   });
 }

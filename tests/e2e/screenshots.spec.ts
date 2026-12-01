@@ -622,6 +622,42 @@ for (const lang of langs) {
       await page.context().close();
     });
 
+    test("lets the visitor pinch-zoom the picture, and takes no pinch for a swipe", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      expect(await viewer(page).evaluate((dialog) => getComputedStyle(dialog).touchAction)).toBe("pan-y pinch-zoom");
+
+      const touch = (type: string, id: number, x: number, primary: boolean) =>
+        page.evaluate(
+          ([kind, pointerId, clientX, isPrimary]) =>
+            (document.querySelector("#screenshot-viewer") as HTMLElement).dispatchEvent(
+              new PointerEvent(kind as string, { pointerType: "touch", pointerId: pointerId as number, isPrimary: isPrimary as boolean, clientX: clientX as number, clientY: 300, bubbles: true }),
+            ),
+          [type, id, x, primary] as const,
+        );
+      // Two fingers down side by side, and the first lifts 240 px to the left: that is a pinch, so the picture stays.
+      await touch("pointerdown", 1, 300, true);
+      await touch("pointerdown", 2, 340, false);
+      await touch("pointerup", 1, 60, true);
+      await touch("pointerup", 2, 60, false);
+      expect((await shownIn(page)).position).toBe(position(lang, 1, 18));
+
+      // A finger that is not the one that began the swipe does not end it.
+      await touch("pointerdown", 3, 300, true);
+      await touch("pointerup", 4, 60, false);
+      expect((await shownIn(page)).position).toBe(position(lang, 1, 18));
+      await touch("pointerup", 3, 60, true);
+      expect((await shownIn(page)).position).toBe(position(lang, 2, 18));
+
+      // A swipe the browser cancelled, as it does for a pan, moves nothing.
+      await touch("pointerdown", 5, 300, true);
+      await touch("pointercancel", 5, 300, true);
+      await touch("pointerup", 5, 60, true);
+      expect((await shownIn(page)).position).toBe(position(lang, 2, 18));
+      await page.context().close();
+    });
+
     test("does not scroll sideways with the viewer open at 360 px", async ({ browser }) => {
       const page = await phone(browser, lang, { width: 360, height: 740 });
       await (await filterButton(page, lang, "terminal")).tap();

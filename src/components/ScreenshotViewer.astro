@@ -52,8 +52,8 @@ const text = t(lang).screenshots;
     color: var(--ink);
     /* The dark ground is the dialog's own, so that what reads against it can be measured. */
     background: color-mix(in srgb, var(--backdrop) 90%, transparent);
-    /* A swipe sideways moves on; without this the browser takes it for a pan and cancels it. */
-    touch-action: pan-y;
+    /* Sideways is the script's, as a swipe: without this the browser takes it for a pan and cancels it. Pinch-zoom stays the visitor's. */
+    touch-action: pan-y pinch-zoom;
   }
 
   .viewer[open] {

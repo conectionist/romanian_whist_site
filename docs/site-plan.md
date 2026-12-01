@@ -627,7 +627,8 @@ left and right arrow keys move through the pictures **while the dialog is open**
 the dialog, never the document), Previous and Next go round at both ends, and the order follows the
 current filter. Focus returns to the tile that opened it, set by the script, since Safari doesn't
 focus a clicked link. The page behind doesn't scroll while it is open. On a phone, Previous and Next
-sit below the picture, and a swipe moves too.
+sit below the picture, and a swipe moves too: the first finger makes it, a second one down makes it a
+pinch, which moves nothing, and the visitor can pinch-zoom the picture.
 
 **The clips** play only while they are on screen and only if the visitor hasn't asked for less
 motion; a visitor's pause sticks, and under reduced motion nothing plays until Play.
