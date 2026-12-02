@@ -34,7 +34,9 @@ in PRs of their own, one area at a time, not mixed into unrelated changes.
 ## The plan and the mock-up
 
 `docs/site-plan.md` is the plan: read it before starting a phase, and write the phase's outcome
-under it when the phase closes. `docs/site-mockup/` is the design: how every page looks and what it
+under it when the phase closes. Its section 19, "Left to do", is the one list of what finished
+phases left open: read it when planning a phase, since some of it may be that phase's to do.
+`docs/site-mockup/` is the design: how every page looks and what it
 says, in both languages. Where the code and the mock-up differ, the mock-up wins, except for the
 departures in section 2.1 of the plan. Any other difference is the owner's to accept: show the two
 pictures side by side and ask.
@@ -96,7 +98,9 @@ Branches are stacked: `master` -> the feature branch, `site/v1` -> `site/phase-N
    Complex fixes usually need one. Another round is run the same way, by a fresh opus xhigh
    reviewer, of the fix commits. The owner decides.
 8. **Write the outcome** under the phase in the plan, only after the reviews, so no reviewer reads
-   an account of the work.
+   an account of the work. In the same commit, bring the plan's section 19, "Left to do", up to
+   date: add what the phase leaves open, and take out what it settled. Something left open that is
+   only in an outcome will not be seen again.
 9. **Merge.** Ask the owner first, every time, then merge the phase's PR into the feature branch
    with a merge commit.
 
