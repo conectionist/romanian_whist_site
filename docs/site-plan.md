@@ -1967,6 +1967,8 @@ Dependabot file by PR #2, merged into `master`):
     - a clip has a round pause button, and a clip the visitor paused stays paused;
     - a Romanian word inside an English caption has `lang="ro"`.
   - **Both reviews' fixes, all fifteen, and no third review.**
+  - **A clip the visitor started resumes when it comes back on screen.** It stops when none of
+    it shows, and plays again when any of it does. The owner saw that on a phone, and kept it.
   - **The comparison pictures on a private page,** linked from the PR, with every Romanian
     sentence of the page in one table.
   - For this phase, the reviewers ran on Fable 5.2 at high effort.
@@ -2036,6 +2038,17 @@ Dependabot file by PR #2, merged into `master`):
   close event had run. One failed about one run in ten, the other once in a whole-suite run.
   Both now wait for that event. The new and changed tests were then repeated 20 times each,
   640 runs, with no failure.
+- **What the owner's phone found, before the merge** (Android, in Brave, with the built site
+  served on the home network):
+  - after a swipe in the viewer, the first tap on Previous, Next or Close did nothing, and the
+    second worked. The browser makes a fling of its own out of a fast sideways drag, and a tap
+    that lands while the fling lives is spent on stopping it;
+  - the viewer now claims a one-finger sideways drag for itself (`preventDefault()` on
+    `touchmove`), judged once, after the first 10 px. An up-and-down drag, a pinch and a drag
+    while zoomed stay the browser's;
+  - neither review nor any test had seen it: the tests pressed the buttons with a simulated
+    click. The new tests use real touches, and failed on the code as it was;
+  - the owner tried it again on the phone, and it works.
 - **The pictures** (`build/shots/phase-4/`, and the private page linked from PR #7):
   - the title, the tagline, the filters, all 18 tiles and the "In motion" heading match the
     mock-up in size and place to 0.0 px, in both languages, at 1440 and 390 px. The viewer
@@ -2046,8 +2059,8 @@ Dependabot file by PR #2, merged into `master`):
 - **Left open:**
   - the desktop screenshots and clips show the menu bar from before v2.3.0, until the client
     retakes them;
-  - nothing was tried on a real phone. The pinch, the pan while zoomed and the swipe are tested
-    with Chromium's emulated touch only, and no test runs in Safari or Firefox;
+  - the page was tried on one real phone, Android in Brave, which has Chromium's engine. Safari
+    on iOS and Firefox are untried, and no test runs in them;
   - on a phone held on its side, Close scrolls away with the picture. A tap on the dark ground
     still closes the viewer;
   - two fixes have no test: the rule that hides a closed viewer in a browser without
