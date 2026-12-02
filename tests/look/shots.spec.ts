@@ -4,7 +4,7 @@ import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { keepLanguage, langs, pages } from "../e2e/support/site";
 import { enlargePlayersText } from "../e2e/support/text-scale";
-import { narrowPhones, openPage, outDir, sizes, tablet } from "./support";
+import { narrowPhones, openPage, outDir, sidewaysPhone, sizes, tablet } from "./support";
 
 // Each picture has the name of the mock-up's picture of the same thing, which pair_shots.py pairs it with.
 
@@ -168,13 +168,16 @@ for (const lang of langs) {
     await page.context().close();
   });
 
-  for (const size of sizes) {
+  // The Credits at a phone's two widths, and with the phone on its side, where their label folds above the sentence.
+  for (const size of [...sizes, sidewaysPhone]) {
     test(`${lang}-about-credits${size.suffix}`, async ({ browser }) => {
       const page = await openPage(browser, size, lang, "about");
       await page.locator("#credits").screenshot({ path: join(outDir, `${lang}-about-credits${size.suffix}.png`), animations: "disabled" });
       await page.context().close();
     });
+  }
 
+  for (const size of sizes) {
     test(`${lang}-about-table-focus${size.suffix}`, async ({ browser }) => {
       const page = await openPage(browser, size, lang, "about");
       await page.getByRole("link", { name: dictionaries[lang].about.rules.detail.link }).focus();

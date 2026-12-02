@@ -33,6 +33,7 @@ const foreign = lang === "ro" ? "en" : undefined;
 
 <style>
   .credits {
+    container-type: inline-size;
     margin: 0;
     padding: 4px 22px;
     border-radius: 14px;
@@ -64,6 +65,16 @@ const foreign = lang === "ro" ? "en" : undefined;
     margin: 0;
     font-size: 15px;
     color: var(--ink-soft);
+  }
+
+  /*
+   * A label beside its sentence leaves the sentence 262 px less than the box, so below 620 px of box the label goes above it.
+   * The media query does the same for a phone in a browser that has no container queries.
+   */
+  @container (width < 620px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 600px) {

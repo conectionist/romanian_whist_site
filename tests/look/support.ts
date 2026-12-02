@@ -24,6 +24,9 @@ export type Size = (typeof sizes)[number];
 /** A width between the two, where a page's columns change; the mock-up has no picture of it. */
 export const tablet = { name: "tablet", suffix: "-tablet", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 } as const;
 
+/** A phone held on its side, wider than the mock-up's phone and still under the width where About's columns have room. */
+export const sidewaysPhone = { name: "667", suffix: "-667", viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 } as const;
+
 /** The widths of a phone smaller than the mock-up's, where About's table has the least room. */
 export const narrowPhones = [
   { name: "360", suffix: "-360", viewport: { width: 360, height: 740 }, deviceScaleFactor: 2 },
@@ -40,7 +43,7 @@ export interface OpenOptions {
 }
 
 /** A page of the site, at the mock-up's height when it is one of the four the mock-up has. */
-export async function openPage(browser: Browser, size: Size | typeof tablet | (typeof narrowPhones)[number], lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
+export async function openPage(browser: Browser, size: Size | typeof tablet | typeof sidewaysPhone | (typeof narrowPhones)[number], lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: size.viewport, deviceScaleFactor: size.deviceScaleFactor, bypassCSP: true });
   await keepLanguage(context);
   await stubPlatform(context, platform);

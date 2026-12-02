@@ -342,6 +342,47 @@ for (const lang of langs) {
     }
   });
 
+  // A label beside its sentence must leave the sentence at least 300 px: below that the label goes above it, as on a phone.
+  test.describe(`${url}, the credits' label and sentence`, () => {
+    for (const width of [320, 390, 601, 667, 717, 718, 768, 1440]) {
+      test(`are laid out so that a sentence beside its label is 300 px wide at least, at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        const rows = await page.evaluate(() => {
+          const top = (document.querySelector("#credits") as HTMLElement).getBoundingClientRect().top + scrollY;
+          return [...document.querySelectorAll("#credits dl > div")].map((row) => {
+            const label = (row.querySelector("dt") as HTMLElement).getBoundingClientRect();
+            const sentence = (row.querySelector("dd") as HTMLElement).getBoundingClientRect();
+            return { label: { x: label.x, y: label.y + scrollY - top, bottom: label.bottom + scrollY - top }, sentence: { x: sentence.x, y: sentence.y + scrollY - top, width: sentence.width }, height: row.getBoundingClientRect().height };
+          });
+        });
+        expect(rows).toHaveLength(4);
+        for (const row of rows) {
+          const beside = row.sentence.x > row.label.x + 1;
+          if (beside) {
+            expect(row.sentence.width, "the sentence beside its label").toBeGreaterThanOrEqual(300);
+          } else {
+            expect(row.sentence.y, "the sentence under its label").toBeGreaterThanOrEqual(row.label.bottom - 0.5);
+          }
+        }
+        if (width === 601 || width === 667) {
+          expect(rows.every((row) => row.sentence.x === row.label.x), "the label is above its sentence").toBe(true);
+        }
+        if (width === 1440) {
+          // As it was before the label could fold at the box's width: the label at 201 px, the sentence at 463 px and 776 px wide, and the rows' places.
+          expect(rows.map((row) => [row.label.x, row.sentence.x, Math.round(row.sentence.width)])).toEqual(Array(4).fill([201, 463, 776]));
+          const near = (value: number, expected: number) => Math.abs(value - expected) < 0.3;
+          rows.forEach((row, index) => {
+            expect(near(row.label.y, [152.9, 209.1, 265.4, 321.6][index]), `label ${index + 1} at ${row.label.y}`).toBe(true);
+            expect(near(row.sentence.y, [149.9, 206.1, 262.4, 318.6][index]), `sentence ${index + 1} at ${row.sentence.y}`).toBe(true);
+            expect(near(row.height, [55.3, 56.3, 56.3, 79.5][index]), `row ${index + 1} is ${row.height} high`).toBe(true);
+          });
+        }
+      });
+    }
+  });
+
   test.describe(`${url}, the footer's and Home's Rules links and the language menu`, () => {
     test("the footer's Rules link lands on #rules, with its heading in view", async ({ page }) => {
       await page.goto(address(lang, "/downloads/"));
