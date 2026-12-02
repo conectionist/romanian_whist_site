@@ -959,6 +959,89 @@ for (const lang of langs) {
       await page.context().close();
     });
 
+    // Real touches (the browser's own input, not made-up pointer events): after a fast swipe the browser must not keep a fling
+    // of its own that a tap is spent on stopping, so the first tap on a button after a swipe does its work.
+    test("a swipe, and then one real tap on Next, Previous or Close, each does its work at once", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", points: [number, number][], timestamp?: number) =>
+        touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], index) => ({ x, y, id: index + 1 })), timestamp });
+      // 300 px in 130 ms, as a finger flicks: the events carry their own times, so how fast it was does not depend on how fast this test runs.
+      const flick = async (from: number, to: number, y: number) => {
+        const start = Date.now() / 1000;
+        await send("touchStart", [[from, y]], start);
+        for (let step = 1; step <= 10; step += 1) {
+          await send("touchMove", [[from + ((to - from) * step) / 10, y + (step === 10 ? 3 : 0)]], start + step * 0.013);
+        }
+        await send("touchEnd", [], start + 0.14);
+      };
+      const centreOf = (selector: string) =>
+        viewer(page).locator(selector).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return [box.x + box.width / 2, box.y + box.height / 2] as [number, number];
+        });
+      const tap = async (at: [number, number]) => {
+        await send("touchStart", [at]);
+        await page.waitForTimeout(40);
+        await send("touchEnd", []);
+      };
+      const middle = (await centreOf("img"))[1];
+      const clicks = () => page.evaluate(() => (window as unknown as { taps: number }).taps);
+      await page.evaluate(() => {
+        (window as unknown as { taps: number }).taps = 0;
+        document.addEventListener("click", () => ((window as unknown as { taps: number }).taps += 1), true);
+      });
+
+      // The swipe itself moves the picture, to the left and to the right.
+      await flick(330, 30, middle);
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 2, 18));
+      // And one tap on Next, 0.4 s after, moves on by one: the browser did not spend it.
+      await page.waitForTimeout(400);
+      await tap(await centreOf(".next"));
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 3, 18));
+      await page.waitForTimeout(300);
+      expect((await shownIn(page)).position, "one tap, one step").toBe(position(lang, 3, 18));
+      expect(await clicks()).toBe(1);
+
+      await flick(30, 330, middle);
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 2, 18));
+      await page.waitForTimeout(400);
+      await tap(await centreOf(".prev"));
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 1, 18));
+      await page.waitForTimeout(300);
+      expect((await shownIn(page)).position, "one tap, one step").toBe(position(lang, 1, 18));
+
+      await flick(330, 30, middle);
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 2, 18));
+      await page.waitForTimeout(400);
+      await tap(await centreOf(".close"));
+      await expect(viewer(page)).not.toHaveJSProperty("open", true);
+      await page.context().close();
+    });
+
+    test("an up-and-down drag still scrolls the viewer in a short window", async ({ browser }) => {
+      const page = await phone(browser, lang, { width: 568, height: 320 });
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      await expect.poll(() => viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0 && !image.classList.contains("pending"))).toBe(true);
+      expect(await viewer(page).evaluate((dialog) => dialog.scrollHeight > dialog.clientHeight)).toBe(true);
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+        touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+      await send("touchStart", 284, 280);
+      for (let step = 1; step <= 10; step += 1) {
+        await send("touchMove", 284 + (step % 2), 280 - step * 20);
+        await page.waitForTimeout(13);
+      }
+      await send("touchEnd", 284, 80);
+      await expect.poll(() => viewer(page).evaluate((dialog) => dialog.scrollTop)).toBeGreaterThan(20);
+      // Mostly up and down is no swipe: the picture stays.
+      expect((await shownIn(page)).position).toBe(position(lang, 1, 18));
+      await page.context().close();
+    });
+
     test("does not scroll sideways with the viewer open at 360 px", async ({ browser }) => {
       const page = await phone(browser, lang, { width: 360, height: 740 });
       await (await filterButton(page, lang, "terminal")).tap();

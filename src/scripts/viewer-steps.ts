@@ -13,6 +13,9 @@ export function positionText(pattern: string, position: number, total: number): 
 /** A swipe has to be at least this far, in pixels, to count. */
 export const SWIPE_DISTANCE = 48;
 
+/** A finger that has moved less than this is still where it was, and which way it is going is not yet told. */
+export const DRAG_SLOP = 10;
+
 /**
  * Which picture a touch that moved by (dx, dy) leads to: a swipe to the left shows the next one,
  * a swipe to the right the previous one. A short one, or one that is more up and down than

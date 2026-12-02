@@ -1,7 +1,7 @@
 // Takes over a plain click on a screenshot's link and shows the same picture in the page's <dialog>.
 // The link still works without this script, and for a modified or middle click. The viewer goes
 // through the tiles that are showing, in their order, so it follows the filter.
-import { positionText, stepIndex, swipeStep } from "./viewer-steps";
+import { DRAG_SLOP, positionText, stepIndex, swipeStep } from "./viewer-steps";
 
 const dialog = document.querySelector<HTMLDialogElement>("#screenshot-viewer");
 
@@ -147,5 +147,44 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   });
   dialog.addEventListener("pointercancel", () => {
     swipe = null;
+  });
+
+  // The browser makes a fling of its own out of a fast drag, and a tap that comes while it lives is spent on stopping it,
+  // so the first tap after a swipe did nothing. A swipe is kept from it: one finger, not zoomed in, more sideways than up
+  // and down, which is judged once, at the start, so a drag that began up and down stays the browser's to scroll.
+  let drag: { x: number; y: number; sideways: boolean | null } | null = null;
+  dialog.addEventListener(
+    "touchstart",
+    (event) => {
+      drag = event.touches.length === 1 && !zoomed() ? { x: event.touches[0].clientX, y: event.touches[0].clientY, sideways: null } : null;
+    },
+    { passive: true },
+  );
+  dialog.addEventListener(
+    "touchmove",
+    (event) => {
+      if (drag === null || event.touches.length !== 1 || zoomed()) {
+        drag = null;
+        return;
+      }
+      if (drag.sideways === null) {
+        const across = Math.abs(event.touches[0].clientX - drag.x);
+        const down = Math.abs(event.touches[0].clientY - drag.y);
+        if (Math.max(across, down) < DRAG_SLOP) {
+          return;
+        }
+        drag.sideways = across > down;
+      }
+      if (drag.sideways && event.cancelable) {
+        event.preventDefault();
+      }
+    },
+    { passive: false },
+  );
+  dialog.addEventListener("touchend", () => {
+    drag = null;
+  });
+  dialog.addEventListener("touchcancel", () => {
+    drag = null;
   });
 }
