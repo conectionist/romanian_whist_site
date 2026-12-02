@@ -1,0 +1,89 @@
+---
+import { computerPlayers } from "../data/computer-players";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** The id of the heading that names the box. */
+  labelledby: string;
+}
+
+const { lang, labelledby } = Astro.props;
+const { columns, rows } = t(lang).about.players;
+// The box is focusable, so that the keyboard can scroll it where it is narrower than its table.
+---
+
+<div class="box" role="region" aria-labelledby={labelledby} tabindex="0" data-scroll-x>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{columns.name}</th>
+        <th scope="col">{columns.how}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        computerPlayers.map((player) => (
+          <tr>
+            <th scope="row">{rows[player.id].name}</th>
+            <td>{rows[player.id].how}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .box {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+  }
+
+  table {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+
+  thead tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  }
+
+  /* The last row keeps a line of the same height, so that the box is as high as the design's. */
+  tbody tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 15%, transparent);
+  }
+
+  tbody tr:last-child {
+    border-bottom-color: transparent;
+  }
+
+  th {
+    padding: 12px 22px;
+    text-align: left;
+    color: var(--ink-strong);
+  }
+
+  td {
+    padding: 12px 22px;
+    color: var(--ink-soft);
+  }
+
+  /* The design's 240 px is inside the cell's padding. */
+  thead th {
+    box-sizing: content-box;
+    padding: 14px 22px;
+    font-size: 13px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  thead th:first-child {
+    width: 240px;
+  }
+</style>

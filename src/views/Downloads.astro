@@ -130,7 +130,7 @@ const cards = [
     <div class="note">
       <Icon name="code" size={24} />
       <p>
-        {page.notes.olderBefore}<a class="link-target" href={links.releases.desktop}>{page.notes.olderDesktop}</a>{page.notes.olderAnd}<a class="link-target" href={links.releases.terminal}>{page.notes.olderTerminal}</a>{page.notes.olderEnd}
+        {page.notes.olderBefore}<a class="link-inline" href={links.releases.desktop}>{page.notes.olderDesktop}</a>{page.notes.olderAnd}<a class="link-inline" href={links.releases.terminal}>{page.notes.olderTerminal}</a>{page.notes.olderEnd}
       </p>
     </div>
   </section>
@@ -257,15 +257,6 @@ const cards = [
   .note p {
     font-size: 15px;
     color: var(--ink-soft);
-  }
-
-  /*
-   * An inline link's box is as high as its letters, which is 1em in this font, not as high as the
-   * line that .link-target counts from: the padding that makes it 44 px high is measured from the letters.
-   */
-  .note a {
-    padding-block: calc((var(--target) - 1em) / 2);
-    margin-block: calc((var(--target) - 1em) / -2);
   }
 
   @media (max-width: 600px) {

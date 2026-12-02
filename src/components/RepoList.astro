@@ -1,0 +1,91 @@
+---
+import { repos } from "../data/repos";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const cards = t(lang).about.source.repos;
+// A repository's name is an English identifier, on the Romanian page too.
+const identifierLang = lang === "ro" ? "en" : undefined;
+---
+
+<ul class="repos">
+  {
+    repos.map((repo) => (
+      <li>
+        <a class="repo" href={repo.url} hreflang="en">
+          <span class="head">
+            <strong>{cards[repo.id].name}</strong>
+            <span class="licence">{repo.licence}</span>
+          </span>
+          <span class="text">{cards[repo.id].text}</span>
+          <span class="name" lang={identifierLang}>{repo.name}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .repos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+  }
+
+  .repo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    padding: 20px 22px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .repo:hover {
+    border-color: color-mix(in srgb, var(--gold) 80%, transparent);
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  strong {
+    font-size: 19px;
+    color: var(--ink-strong);
+  }
+
+  .licence {
+    font-size: 13px;
+    color: var(--ink-faint);
+  }
+
+  .text {
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  .name {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--gold-text);
+  }
+
+  @media (max-width: 600px) {
+    .repos {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

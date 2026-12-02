@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkSite } from "../../tools/check_links.mjs";
+import { KNOWN_MISSING_ANCHORS, checkSite } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -55,6 +55,17 @@ describe("check_links", () => {
     ['<img src="data:image/png;base64,AAAA">', "a data: address"],
   ])("fails %s", (body, message) => {
     expect(problemsOf(body).join("\n")).toContain(message);
+  });
+
+  it("lets no link miss its section: a link to #rules on a page that has none fails", () => {
+    expect(KNOWN_MISSING_ANCHORS).toEqual([]);
+    const bare = {
+      "about/index.html": page("ro", "/about/", "/en/about/", "<p>no sections</p>"),
+      "en/about/index.html": page("en", "/en/about/", "/about/", "<p>no sections</p>"),
+    };
+    expect(problemsOf('<a href="/about/#rules">x</a>', bare).join("\n")).toContain("/about/#rules: the page has no #rules");
+    const whole = { ...bare, "about/index.html": page("ro", "/about/", "/en/about/", '<section id="rules"></section>') };
+    expect(problemsOf('<a href="/about/#rules">x</a>', whole)).toEqual([]);
   });
 
   it("allows a JSON-LD block, which is data", () => {

@@ -63,10 +63,19 @@ a:hover {
   color: var(--gold-hover);
 }
 
-/* A link inside a sentence is a 44 px target; the equal negative margin keeps the text where the design has it. */
+/* A link whose box is as high as its line is a 44 px target; the equal negative margin keeps the text where the design has it. */
 .link-target {
   padding-block: calc((var(--target) - 1lh) / 2);
   margin-block: calc((var(--target) - 1lh) / -2);
+}
+
+/*
+ * A link inside a sentence is an inline box, as high as its letters (1em in this font) and not as the
+ * line, so the padding that makes it a 44 px target is measured from the letters.
+ */
+.link-inline {
+  padding-block: calc((var(--target) - 1em) / 2);
+  margin-block: calc((var(--target) - 1em) / -2);
 }
 
 img,

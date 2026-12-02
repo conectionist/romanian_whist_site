@@ -13,7 +13,7 @@ import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 // Links to sections that the pages don't have yet. Each is printed, and a link that isn't here fails.
-export const KNOWN_MISSING_ANCHORS = ["/about/#rules", "/en/about/#rules"];
+export const KNOWN_MISSING_ANCHORS = [];
 
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTRIBUTE = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;

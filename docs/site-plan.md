@@ -448,7 +448,7 @@ on `body`, in `global.css`.
 
 | Part | In the mock-up | Component |
 |---|---|---|
-| The spade logo and the ornament (line, diamond, spade, diamond, line) | The logo on every page. The ornament on Home, Downloads and the 404 pages: Screenshots has none, and About's is phase 5's | `Icon`, `Ornament` |
+| The spade logo and the ornament (line, diamond, spade, diamond, line) | The logo on every page. The ornament on Home, Downloads and the 404 pages: Screenshots and About have none | `Icon`, `Ornament` |
 | The gold button and the outline button, 52 to 54 px high | Home, Downloads | `Button` with `variant` |
 | The panel: gradient, gold border, radius, shadow | Everywhere | `Panel` |
 | The segmented control | Downloads' OS switches | `OsSwitch` |
@@ -664,14 +664,21 @@ and `ro.ts`.
 5. **Open source** (`#source`): five cards, one per repository (engine, desktop, terminal, server,
    browser), each with its licence. Android has none: its repository is private, with no app yet, so
    it is not on the page and nothing links to it.
-6. **Credits** (`#credits`), new (M7, D14): the card art (Byron Knoll, public domain), the fonts
-   (SIL Open Font License), the portraits seen in the screenshots (made with AI image tools, as the
-   desktop README says), and the Android robot: "The Android robot is reproduced or modified from
-   work created and shared by Google and used according to terms described in the Creative Commons
-   3.0 Attribution License." The credit is Google's wording, kept in English on both pages (in an
-   element with `lang="en"`); whether to translate it is the owner's to decide in phase 5. If phase
-   8 uses DB-IP's country database ([§7.3](#73-picking-the-language-by-location)), its credit goes
-   here too.
+6. **Credits** (`#credits`; "Mulțumiri" in Romanian), new (M7, D14), as the owner decided on
+   2026-12-02: four rows in a quiet box, each with its label, and three links.
+   - **Card art:** "Vector Playing Cards" by Byron Knoll, in the public domain, linked to its page
+     on OpenGameArt.
+   - **Fonts:** Playfair Display, Cormorant Garamond and Alegreya Sans, under the "SIL Open Font
+     License", linked to the licence.
+   - **Portraits:** the players' portraits in the screenshots were generated with AI image tools,
+     named as the desktop README names them (ChatGPT, Meta AI, Lumo and Claude).
+   - **Android robot:** "The Android robot is reproduced or modified from work created and shared
+     by Google and used according to terms described in the Creative Commons 3.0 Attribution
+     License." It is Google's wording, kept in English on both pages (in an element with
+     `lang="en"` on the Romanian one), with the licence linked.
+
+   If phase 8 uses DB-IP's country database ([§7.3](#73-picking-the-language-by-location)), its
+   credit goes here too.
 
 The section ids are the same in both languages, so `#rules` works from either.
 
@@ -2218,7 +2225,7 @@ The plan assumes each default until the owner decides otherwise.
 | D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
-| D14 | Credits? | A short Credits section at the end of About: the card art, the fonts, the portraits, and the Android robot ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License"); DB-IP's, if phase 8 uses it |
+| D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if phase 8 uses it ([§6.5](#65-about)) |
 | D15 | Versions and releases? | `package.json`'s version, tags on `master` checked against it, the image published per tag, `CHANGELOG.md` from 1.0.0 ([§14.2](#142-versions-tags-and-the-changelog)) |
 | D16 | Where does "Report a problem" go? | The desktop client's issues, as in the mock-up. The alternative is a short page that lists each repository's issues |
 | D17 | macOS? | **Decided by the owner, 2026-11-26:** both clients' macOS builds are labelled experimental, with a warning that also names what they need (Apple Silicon, macOS 26 or later), so that only people who know what they're doing install them ([§6.3](#63-downloads)) |
