@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Browser, Page } from "@playwright/test";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "../e2e/support/mockup";
-import type { Box } from "../e2e/support/contrast";
+import { clipToView, type Box, type View } from "../e2e/support/contrast";
 import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
@@ -94,6 +94,8 @@ export async function openMockup(browser: Browser, size: Size, lang: Lang, file:
 }
 
 export interface TextOnFelt {
+  /** The element's place among the `main *` of the page, so that the same text can be found again in another state of the page. */
+  id: number;
   color: string;
   box: Box;
   large: boolean;
@@ -105,10 +107,10 @@ export interface TextOnFelt {
  * `.felt` in the mock-up), or, with `on: "wash"`, every other: the texts on a wash or a card.
  */
 export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" = "felt"): Promise<{ texts: TextOnFelt[]; height: number }> {
-  return page.evaluate(([stopSelector, wanted]) => {
-    const texts: TextOnFelt[] = [];
+  const found = await page.evaluate(([stopSelector, wanted]) => {
+    const texts: (TextOnFelt & { view: View | null })[] = [];
     const felt = document.querySelector(stopSelector);
-    for (const element of document.querySelectorAll<HTMLElement>("main *")) {
+    for (const [id, element] of [...document.querySelectorAll<HTMLElement>("main *")].entries()) {
       const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
       // Text that is there for screen readers only is not read against anything.
       if (own.length === 0 || element.getClientRects().length === 0 || element.closest(".visually-hidden")) {
@@ -129,22 +131,23 @@ export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" 
       const range = document.createRange();
       range.selectNodeContents(element);
       const rect = range.getBoundingClientRect();
-      // What a box that scrolls cuts off is not drawn, so it has no ground to be read against: only the part in view counts.
       const scroller = element.closest<HTMLElement>("[data-scroll-x]");
-      const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft;
-      const left = scroller ? Math.max(rect.left, inside as number) : rect.left;
-      const right = scroller ? Math.min(rect.right, (inside as number) + scroller.clientWidth) : rect.right;
-      if (right <= left) {
-        continue;
-      }
+      const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft + scrollX;
       const fontSize = parseFloat(style.fontSize);
       texts.push({
+        id,
         color: style.color,
-        box: { x: left + scrollX, y: rect.y + scrollY, width: right - left, height: rect.height },
+        box: { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height },
+        view: scroller && { left: inside as number, right: (inside as number) + scroller.clientWidth },
         large: fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700),
         text: (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
       });
     }
     return { texts, height: document.documentElement.scrollHeight };
   }, [stop, on] as const);
+  const shown = found.texts.flatMap(({ view, box, ...text }) => {
+    const clipped = clipToView(box, view);
+    return clipped.cutOff ? [] : [{ ...text, box: clipped.box }];
+  });
+  return { texts: shown, height: found.height };
 }
