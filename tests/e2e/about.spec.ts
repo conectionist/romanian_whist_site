@@ -14,6 +14,9 @@ const GOOGLE = "The Android robot is reproduced or modified from work created an
 const GOOD = "rgb(159, 220, 179)";
 const BAD = "rgb(242, 165, 142)";
 
+/** Waits until the page is at exactly this path and hash: a link into the other language's page, whose path ends the same way, does not pass. */
+const expectAt = (page: Page, path: string, hash: string) => expect(page).toHaveURL((at) => at.pathname + at.hash === `${path}#${hash}`);
+
 /** A phone, with a touch screen. */
 async function phone(browser: Browser, lang: Lang): Promise<Page> {
   const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -62,7 +65,7 @@ for (const lang of langs) {
     for (const [index, id] of ["game", "rules", "opponents", "source"].entries()) {
       test(`the chip for #${id} lands on its section, with its heading in view`, async ({ page }) => {
         await page.getByRole("navigation", { name: about.tocLabel }).getByRole("link").nth(index).click();
-        await expect(page).toHaveURL(new RegExp(`/about/#${id}$`));
+        await expectAt(page, url, id);
         // The browser puts the section at the top of the window.
         await expect.poll(() => page.locator(`#${id}`).evaluate((section) => Math.abs(section.getBoundingClientRect().top))).toBeLessThan(2);
         await expect(page.locator(`#${id}-title`)).toBeInViewport({ ratio: 1 });
@@ -254,14 +257,14 @@ for (const lang of langs) {
     test("the footer's Rules link lands on #rules, with its heading in view", async ({ page }) => {
       await page.goto(address(lang, "/downloads/"));
       await page.locator(".site-footer").getByRole("link", { name: text.footer.rules }).click();
-      await expect(page).toHaveURL(new RegExp(`${url}#rules$`));
+      await expectAt(page, url, "rules");
       await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
     });
 
     test("Home's \"The full rules\" lands on #rules, with its heading in view", async ({ page }) => {
       await page.goto(address(lang, "/"));
       await page.getByRole("link", { name: text.home.fullRules }).click();
-      await expect(page).toHaveURL(new RegExp(`${url}#rules$`));
+      await expectAt(page, url, "rules");
       await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
     });
 
@@ -270,7 +273,7 @@ for (const lang of langs) {
       await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
       await page.locator(".lang-button:not([hidden])").click();
       await page.locator("#lang-list").getByRole("link", { name: text.languages[other(lang)] }).click();
-      await expect(page).toHaveURL(new RegExp(`${address(other(lang), "/about/")}#rules$`));
+      await expectAt(page, address(other(lang), "/about/"), "rules");
       await expect(page.locator("html")).toHaveAttribute("lang", other(lang));
       await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
     });
@@ -338,7 +341,7 @@ for (const lang of langs) {
       const quiet = await context.newPage();
       await quiet.goto(url);
       await quiet.getByRole("navigation", { name: about.tocLabel }).getByRole("link").nth(1).click();
-      await expect(quiet).toHaveURL(new RegExp(`/about/#rules$`));
+      await expectAt(quiet, url, "rules");
       await expect(quiet.locator("#rules-title")).toBeInViewport({ ratio: 1 });
 
       const facts = await box(quiet).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
