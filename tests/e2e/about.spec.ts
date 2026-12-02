@@ -1,0 +1,354 @@
+import type { Browser, Page } from "@playwright/test";
+import { computerPlayers } from "../../src/data/computer-players";
+import { links } from "../../src/data/links";
+import { repos } from "../../src/data/repos";
+import { en } from "../../src/i18n/en";
+import { ro } from "../../src/i18n/ro";
+import { PHONE, WIDE } from "./support/mockup";
+import { address, expect, keepLanguage, langs, test, watchErrors, type Lang } from "./support/site";
+
+const dictionaries = { en, ro };
+const other = (lang: Lang): Lang => (lang === "ro" ? "en" : "ro");
+const GOOGLE = "The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.";
+// The colours of --good and --bad, as the browser writes them.
+const GOOD = "rgb(159, 220, 179)";
+const BAD = "rgb(242, 165, 142)";
+
+/** A phone, with a touch screen. */
+async function phone(browser: Browser, lang: Lang): Promise<Page> {
+  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await keepLanguage(context);
+  const page = await context.newPage();
+  await page.goto(address(lang, "/about/"));
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+/** A drag by real touches, the browser's own input, over `duration` seconds that the events carry themselves. */
+async function drag(page: Page, from: [number, number], to: [number, number], duration = 0.24): Promise<void> {
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at: [number, number] | null, timestamp: number) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints: at === null ? [] : [{ x: at[0], y: at[1], id: 1 }], timestamp });
+  const start = Date.now() / 1000;
+  await send("touchStart", from, start);
+  for (let step = 1; step <= 12; step += 1) {
+    await send("touchMove", [from[0] + ((to[0] - from[0]) * step) / 12, from[1] + ((to[1] - from[1]) * step) / 12], start + (duration * step) / 12);
+  }
+  await send("touchEnd", null, start + duration);
+}
+
+for (const lang of langs) {
+  const text = dictionaries[lang];
+  const about = text.about;
+  const url = address(lang, "/about/");
+  const box = (page: Page) => page.locator("[data-scroll-x]");
+  const scrolled = (page: Page) => box(page).evaluate((element) => element.scrollLeft);
+
+  test.describe(url, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+    });
+
+    test("has the title, the tagline and four contents chips, linked to the sections", async ({ page }) => {
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(about.title);
+      await expect(page.locator(".page-tagline")).toHaveText(about.subtitle);
+      const chips = page.getByRole("navigation", { name: about.tocLabel }).getByRole("link");
+      await expect(chips).toHaveText([about.game.title, about.rules.title, about.players.toc, about.source.title]);
+      const hrefs = await chips.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+      expect(hrefs).toEqual(["game", "rules", "opponents", "source"].map((id) => address(lang, `/about/#${id}`)));
+    });
+
+    for (const [index, id] of ["game", "rules", "opponents", "source"].entries()) {
+      test(`the chip for #${id} lands on its section, with its heading in view`, async ({ page }) => {
+        await page.getByRole("navigation", { name: about.tocLabel }).getByRole("link").nth(index).click();
+        await expect(page).toHaveURL(new RegExp(`/about/#${id}$`));
+        // The browser puts the section at the top of the window.
+        await expect.poll(() => page.locator(`#${id}`).evaluate((section) => Math.abs(section.getBoundingClientRect().top))).toBeLessThan(2);
+        await expect(page.locator(`#${id}-title`)).toBeInViewport({ ratio: 1 });
+      });
+    }
+
+    test("has its five sections after the title, in order, each named by its heading, and the headings in order", async ({ page }) => {
+      const ids = await page.locator("main > section").evaluateAll((sections) => sections.map((section) => section.id));
+      expect(ids).toEqual(["", "game", "rules", "opponents", "source", "credits"]);
+      const named = [
+        ["game", about.game.title],
+        ["rules", about.rules.title],
+        ["source", about.source.title],
+        ["credits", about.credits.title],
+      ] as const;
+      for (const [id, name] of named) {
+        await expect(page.locator(`#${id}`)).toHaveAccessibleName(name);
+      }
+      // The players' section is named by the region of its table, which carries the heading's name: one region of it, not two.
+      await expect(page.getByRole("region", { name: about.players.title })).toHaveCount(1);
+      await expect(page.locator("#opponents [data-scroll-x]")).toHaveAccessibleName(about.players.title);
+      const headings = await page.locator("main h1, main h2, main h3").evaluateAll((all) => all.map((heading) => ({ level: Number(heading.tagName[1]), text: (heading.textContent ?? "").trim() })));
+      const { deal, bidding, play } = about.rules.steps;
+      expect(headings).toEqual([
+        { level: 1, text: about.title },
+        { level: 2, text: about.game.title },
+        { level: 2, text: about.rules.title },
+        { level: 3, text: deal.title },
+        { level: 3, text: bidding.title },
+        { level: 3, text: play.title },
+        { level: 2, text: about.players.title },
+        { level: 2, text: about.source.title },
+        { level: 2, text: about.credits.title },
+      ]);
+    });
+
+    test("tells the game in three paragraphs beside the forehead round, which is a picture that loaded, with no link", async ({ page }) => {
+      await expect(page.locator("#game .text p")).toHaveText(about.game.paragraphs);
+      const figure = page.locator("#game figure");
+      const image = figure.locator("img");
+      await expect(image).toHaveAttribute("alt", about.game.alt);
+      await expect(image).toHaveAttribute("width", "1920");
+      await expect(image).toHaveAttribute("height", "1043");
+      await expect(image).toHaveAttribute("loading", "eager");
+      expect(await figure.locator("source").evaluateAll((sources) => sources.map((source) => source.getAttribute("type")))).toEqual(["image/avif", "image/webp"]);
+      await expect.poll(() => image.evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth)).toBeGreaterThan(0);
+      expect(await image.evaluate((picture: HTMLImageElement) => picture.currentSrc)).toContain("desktop-forehead-round");
+      await expect(figure.locator("figcaption")).toHaveText(about.game.caption);
+      await expect(figure.getByRole("link")).toHaveCount(0);
+    });
+
+    test("has three steps in a list, with their numbers hidden from a screen reader", async ({ page }) => {
+      const { deal, bidding, play } = about.rules.steps;
+      const list = page.locator("#rules ol");
+      await expect(list.getByRole("listitem")).toHaveCount(3);
+      await expect(list.getByRole("heading", { level: 3 })).toHaveText([deal.title, bidding.title, play.title]);
+      await expect(list.locator("li p")).toHaveText([deal.text, bidding.text, play.text]);
+      await expect(list.locator(".number")).toHaveText(["1", "2", "3"]);
+      expect(await list.locator(".number").evaluateAll((numbers) => numbers.map((number) => number.getAttribute("aria-hidden")))).toEqual(["true", "true", "true"]);
+    });
+
+    test("has the scoring table: its caption, four rows and their values, green for a gain and red for a loss", async ({ page }) => {
+      const { score } = about.rules;
+      const table = page.getByRole("table", { name: score.caption });
+      await expect(table.getByRole("row")).toHaveCount(4);
+      const rows = [score.rows.exact, score.rows.missed, score.rows.exactStreak, score.rows.missStreak];
+      await expect(table.getByRole("rowheader")).toHaveText(rows.map((row) => row.label));
+      await expect(table.getByRole("cell")).toHaveText(rows.map((row) => row.value));
+      expect(await table.getByRole("cell").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).color))).toEqual([GOOD, BAD, GOOD, BAD]);
+      await expect(page.locator("#rules .score .note")).toHaveText(score.note);
+    });
+
+    test("links to the engine's rules, in English, with every word of the sentence in place", async ({ page }) => {
+      const { detail } = about.rules;
+      const sentence = page.locator("#rules .detail");
+      // Exactly, so that a space between the words and the link can't go missing.
+      expect(await sentence.textContent()).toBe(detail.before + detail.link + detail.after);
+      const link = sentence.getByRole("link", { name: detail.link });
+      await expect(link).toHaveAttribute("href", links.rules);
+      await expect(link).toHaveAttribute("hreflang", "en");
+    });
+
+    test("has seven computer players in a table, in order, in a focusable region named by the heading", async ({ page }) => {
+      const { columns, rows } = about.players;
+      await expect(box(page)).toHaveCount(1);
+      await expect(box(page)).toHaveAttribute("role", "region");
+      await expect(box(page)).toHaveAttribute("tabindex", "0");
+      await expect(box(page)).toHaveAccessibleName(about.players.title);
+      const table = box(page).getByRole("table");
+      await expect(table.getByRole("columnheader")).toHaveText([columns.name, columns.how]);
+      await expect(table.getByRole("rowheader")).toHaveText(computerPlayers.map((player) => rows[player.id].name));
+      await expect(table.locator("tbody td")).toHaveText(computerPlayers.map((player) => rows[player.id].how));
+      expect(computerPlayers.reduce((sum, player) => sum + player.players, 0)).toBe(9);
+    });
+
+    test("has five repository cards in order, each a link with its licence, and none for Android", async ({ page }) => {
+      const cards = page.locator("#source ul > li > a");
+      await expect(cards).toHaveCount(5);
+      for (const [index, repo] of repos.entries()) {
+        const card = cards.nth(index);
+        const own = about.source.repos[repo.id];
+        await expect(card, repo.id).toHaveAttribute("href", repo.url);
+        await expect(card, repo.id).toHaveAttribute("hreflang", "en");
+        await expect(card.locator("strong"), repo.id).toHaveText(own.name);
+        await expect(card.locator(".licence"), repo.id).toHaveText(repo.licence);
+        await expect(card.locator(".text"), repo.id).toHaveText(own.text);
+        await expect(card.locator(".name"), repo.id).toHaveText(repo.name);
+        // A repository's name is English, on the Romanian page too.
+        if (lang === "ro") {
+          await expect(card.locator(".name")).toHaveAttribute("lang", "en");
+        } else {
+          await expect(card.locator(".name")).not.toHaveAttribute("lang");
+        }
+      }
+      await expect(page.locator("#source a[href*='android' i]")).toHaveCount(0);
+      expect((await page.locator("#source").textContent()) ?? "").not.toMatch(/android/i);
+    });
+
+    test("has the four credits, with three links, and Google's sentence in English", async ({ page }) => {
+      const { credits } = about;
+      const rows = page.locator("#credits dl > div");
+      await expect(rows).toHaveCount(4);
+      await expect(page.locator("#credits dt")).toHaveText([credits.cards.label, credits.fonts.label, credits.portraits.label, credits.android.label]);
+      const sentence = (index: number) => rows.nth(index).locator("dd");
+      // Exactly, so that a space between the words and a link can't go missing.
+      expect(await sentence(0).textContent()).toBe(credits.cards.link + credits.cards.after);
+      expect(await sentence(1).textContent()).toBe(credits.fonts.before + credits.fonts.link + credits.fonts.after);
+      expect(await sentence(2).textContent()).toBe(credits.portraits.text);
+      expect(await sentence(3).textContent()).toBe(GOOGLE);
+      expect(credits.android.before + credits.android.link + credits.android.after).toBe(GOOGLE);
+
+      const found = page.locator("#credits a");
+      await expect(found).toHaveText([credits.cards.link, credits.fonts.link, credits.android.link]);
+      expect(await found.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")))).toEqual([links.credits.cards, links.credits.fonts, links.credits.android]);
+      expect(await found.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("hreflang")))).toEqual(["en", "en", "en"]);
+
+      // The English words are marked on the Romanian page, and the English page marks nothing of its own.
+      if (lang === "ro") {
+        await expect(page.locator("#credits [lang]")).toHaveCount(3);
+        await expect(sentence(3)).toHaveAttribute("lang", "en");
+        await expect(found.nth(0)).toHaveAttribute("lang", "en");
+        await expect(found.nth(1)).toHaveAttribute("lang", "en");
+        expect(await sentence(2).evaluate((element) => element.closest("[lang]")?.getAttribute("lang"))).toBe("ro");
+      } else {
+        await expect(page.locator("#credits [lang]")).toHaveCount(0);
+      }
+      expect(await found.nth(2).evaluate((element) => element.closest("[lang]")?.getAttribute("lang"))).toBe("en");
+    });
+
+    test("has no script of its own: the language script and the header's two are all it loads", async ({ page }) => {
+      const scripts = await page.locator("script").evaluateAll((all) => all.map((script) => ({ src: script.getAttribute("src") ?? "", type: script.getAttribute("type") })));
+      expect(scripts.filter((script) => script.type === null)).toHaveLength(1);
+      const modules = scripts.filter((script) => script.type === "module").map((script) => script.src);
+      expect(modules).toHaveLength(2);
+      for (const src of modules) {
+        expect(src).toMatch(/\/(Header|LanguageMenu)\.astro_/);
+      }
+      expect(scripts).toHaveLength(3);
+    });
+
+    test("loads with no error and no refused file", async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForLoadState("networkidle");
+      expect(errors).toEqual([]);
+    });
+  });
+
+  // Every link of the page, the chips and the cards and the sentences' included, is a 44 px target.
+  for (const [name, viewport] of [
+    ["wide", WIDE],
+    ["phone", PHONE],
+  ] as const) {
+    test(`${url}: its 13 links are 44 px high, ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const heights = await page.locator("main a").evaluateAll((anchors) =>
+        anchors.map((anchor) => ({ what: (anchor.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30), height: anchor.getBoundingClientRect().height })),
+      );
+      // Four chips, the rules, three credits and five cards.
+      expect(heights).toHaveLength(13);
+      expect(heights.filter((link) => link.height < 44)).toEqual([]);
+    });
+  }
+
+  test.describe(`${url}, the footer's and Home's Rules links and the language menu`, () => {
+    test("the footer's Rules link lands on #rules, with its heading in view", async ({ page }) => {
+      await page.goto(address(lang, "/downloads/"));
+      await page.locator(".site-footer").getByRole("link", { name: text.footer.rules }).click();
+      await expect(page).toHaveURL(new RegExp(`${url}#rules$`));
+      await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
+    });
+
+    test("Home's \"The full rules\" lands on #rules, with its heading in view", async ({ page }) => {
+      await page.goto(address(lang, "/"));
+      await page.getByRole("link", { name: text.home.fullRules }).click();
+      await expect(page).toHaveURL(new RegExp(`${url}#rules$`));
+      await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
+    });
+
+    test(`the language menu goes from ${url}#rules to the ${other(lang)} page's #rules`, async ({ page }) => {
+      await page.goto(`${url}#rules`);
+      await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
+      await page.locator(".lang-button:not([hidden])").click();
+      await page.locator("#lang-list").getByRole("link", { name: text.languages[other(lang)] }).click();
+      await expect(page).toHaveURL(new RegExp(`${address(other(lang), "/about/")}#rules$`));
+      await expect(page.locator("html")).toHaveAttribute("lang", other(lang));
+      await expect(page.locator("#rules-title")).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  test.describe(`${url}, the players' table in its box`, () => {
+    test("fits its box at 1440 px, where nothing scrolls, and can still be reached with Tab", async ({ page }) => {
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const facts = await box(page).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+      expect(facts.scroll).toBeLessThanOrEqual(facts.client);
+      await page.getByRole("link", { name: about.rules.detail.link }).focus();
+      await page.keyboard.press("Tab");
+      await expect(box(page)).toBeFocused();
+    });
+
+    test("scrolls at 390 px and the page does not; Tab reaches it, the arrow keys scroll it, and Shift+Tab leaves it", async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const facts = await page.evaluate(() => {
+        const element = document.querySelector("[data-scroll-x]") as HTMLElement;
+        return { scroll: element.scrollWidth, client: element.clientWidth, page: document.documentElement.scrollWidth, width: document.documentElement.clientWidth };
+      });
+      expect(facts.scroll).toBeGreaterThan(facts.client + 100);
+      expect(facts.page).toBeLessThanOrEqual(facts.width);
+
+      const rulesLink = page.getByRole("link", { name: about.rules.detail.link });
+      await rulesLink.focus();
+      await page.keyboard.press("Tab");
+      await expect(box(page)).toBeFocused();
+      expect(await scrolled(page)).toBe(0);
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+      await page.keyboard.press("Shift+Tab");
+      await expect(rulesLink).toBeFocused();
+    });
+
+    // Real touches, the browser's own input: a made-up event would not tell a pan of the box from a scroll of the page.
+    test("a sideways drag of a finger moves the table and leaves the page still", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      await page.evaluate(() => scrollTo(0, (document.querySelector("[data-scroll-x]") as HTMLElement).getBoundingClientRect().top + scrollY - 200));
+      await expect.poll(() => box(page).evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(200);
+      const before = await page.evaluate(() => scrollY);
+      await drag(page, [330, 330], [60, 330]);
+      await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+      const after = await page.evaluate(() => ({ y: scrollY, x: document.documentElement.scrollLeft, visualX: visualViewport!.offsetLeft, scale: visualViewport!.scale }));
+      expect(after).toEqual({ y: before, x: 0, visualX: 0, scale: 1 });
+      await page.context().close();
+    });
+
+    test("an up-and-down drag that begins on the table scrolls the page, and moves the table not at all", async ({ browser }) => {
+      const page = await phone(browser, lang);
+      await page.evaluate(() => scrollTo(0, (document.querySelector("[data-scroll-x]") as HTMLElement).getBoundingClientRect().top + scrollY - 200));
+      await expect.poll(() => box(page).evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(200);
+      const before = await page.evaluate(() => scrollY);
+      await drag(page, [200, 450], [204, 150]);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+      expect(await scrolled(page)).toBe(0);
+      await page.context().close();
+    });
+
+    test("works with no script: the chips land on their sections, and the table scrolls and takes the focus", async ({ browser }) => {
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE });
+      const quiet = await context.newPage();
+      await quiet.goto(url);
+      await quiet.getByRole("navigation", { name: about.tocLabel }).getByRole("link").nth(1).click();
+      await expect(quiet).toHaveURL(new RegExp(`/about/#rules$`));
+      await expect(quiet.locator("#rules-title")).toBeInViewport({ ratio: 1 });
+
+      const facts = await box(quiet).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+      expect(facts.scroll).toBeGreaterThan(facts.client + 100);
+      await quiet.getByRole("link", { name: about.rules.detail.link }).focus();
+      await quiet.keyboard.press("Tab");
+      await expect(box(quiet)).toBeFocused();
+      await quiet.keyboard.press("ArrowRight");
+      await expect.poll(() => scrolled(quiet)).toBeGreaterThan(0);
+      await context.close();
+    });
+  });
+}

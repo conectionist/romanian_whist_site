@@ -1,7 +1,9 @@
 import { join } from "node:path";
 import { test } from "@playwright/test";
+import { en } from "../../src/i18n/en";
+import { ro } from "../../src/i18n/ro";
 import { keepLanguage, langs, pages } from "../e2e/support/site";
-import { openPage, outDir, sizes } from "./support";
+import { openPage, outDir, sizes, tablet } from "./support";
 
 // Each picture has the name of the mock-up's picture of the same thing, which pair_shots.py pairs it with.
 
@@ -152,4 +154,73 @@ for (const [name, scrolled] of [
     await page.screenshot({ path: join(outDir, `${name}.png`), animations: "disabled" });
     await context.close();
   });
+}
+
+// About: what the mock-up has no picture of. The page between the phone and the wide layout, the Credits on their
+// own, the players' table on a phone at the start and at the end of its scroll, and the table's box with the focus on it.
+const dictionaries = { en, ro };
+
+for (const lang of langs) {
+  test(`${lang}-about-tablet`, async ({ browser }) => {
+    const page = await openPage(browser, tablet, lang, "about");
+    await page.screenshot({ path: join(outDir, `${lang}-about-tablet.png`), fullPage: true, animations: "disabled" });
+    await page.context().close();
+  });
+
+  for (const size of sizes) {
+    test(`${lang}-about-credits${size.suffix}`, async ({ browser }) => {
+      const page = await openPage(browser, size, lang, "about");
+      await page.locator("#credits").screenshot({ path: join(outDir, `${lang}-about-credits${size.suffix}.png`), animations: "disabled" });
+      await page.context().close();
+    });
+
+    test(`${lang}-about-table-focus${size.suffix}`, async ({ browser }) => {
+      const page = await openPage(browser, size, lang, "about");
+      await page.getByRole("link", { name: dictionaries[lang].about.rules.detail.link }).focus();
+      await page.keyboard.press("Tab");
+      const box = page.locator("[data-scroll-x]");
+      await box.waitFor();
+      const place = await box.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { y: rect.top + scrollY, height: rect.height, focused: document.activeElement === element };
+      });
+      if (!place.focused) {
+        throw new Error("the table's box did not take the focus");
+      }
+      await page.screenshot({
+        path: join(outDir, `${lang}-about-table-focus${size.suffix}.png`),
+        clip: { x: 0, y: Math.max(0, place.y - 24), width: size.viewport.width, height: place.height + 48 },
+        fullPage: true,
+        animations: "disabled",
+      });
+      await page.context().close();
+    });
+  }
+
+  for (const end of [false, true]) {
+    test(`${lang}-about-table-phone${end ? "-end" : ""}`, async ({ browser }) => {
+      const page = await openPage(browser, sizes[1], lang, "about");
+      const box = page.locator("[data-scroll-x]");
+      if (end) {
+        await box.evaluate((element) => {
+          element.scrollLeft = element.scrollWidth;
+        });
+        await page.waitForFunction(() => {
+          const element = document.querySelector("[data-scroll-x]") as HTMLElement;
+          return element.scrollLeft + element.clientWidth >= element.scrollWidth - 1;
+        });
+      }
+      const place = await box.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { y: rect.top + scrollY, height: rect.height };
+      });
+      await page.screenshot({
+        path: join(outDir, `${lang}-about-table-phone${end ? "-end" : ""}.png`),
+        clip: { x: 0, y: place.y - 24, width: sizes[1].viewport.width, height: place.height + 48 },
+        fullPage: true,
+        animations: "disabled",
+      });
+      await page.context().close();
+    });
+  }
 }

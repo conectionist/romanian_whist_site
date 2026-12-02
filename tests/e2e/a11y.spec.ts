@@ -66,7 +66,8 @@ async function expectAccessible(page: Page, results: AxeResults, within = "body"
     facts.push(await textFacts(page, selector));
   }
   const ground = await groundOf(page);
-  const measured = facts.flatMap((fact) => measure(fact, ground));
+  // A text that a scrolling box has cut off entirely is not drawn, and there is nothing to read.
+  const measured = facts.filter((fact) => fact.box.width > 0).flatMap((fact) => measure(fact, ground));
   expect(measured.filter((result) => !result.passes).map(summary)).toEqual([]);
   return measured;
 }
@@ -192,6 +193,24 @@ for (const { name, viewport } of sizes) {
       await page.context().close();
     });
   }
+}
+
+// On a phone About's table of computer players is wider than its box, and what the box cuts off is not
+// measured where it is hidden, so the page is measured again with the box scrolled to its end.
+for (const { lang, url } of everyPage.filter((candidate) => candidate.id === "about")) {
+  test(`${url} with the players' table scrolled to its end is accessible, phone`, async ({ browser }) => {
+    const page = await open(browser, PHONE, url);
+    await setPageHeight(page, mockupHeights[lang].about.phone);
+    const box = page.locator("[data-scroll-x]");
+    await box.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await expect.poll(() => box.evaluate((element) => element.scrollLeft + element.clientWidth >= element.scrollWidth - 1)).toBe(true);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+    await expectAccessible(page, results);
+    await page.context().close();
+  });
 }
 
 // An open menu covers the page under it, so only the header is checked.

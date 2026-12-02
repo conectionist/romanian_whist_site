@@ -16,16 +16,23 @@ const SLUGS: Partial<Record<PageId, string[]>> = {
   home: ["hero", "features", "look", "how", "platforms"],
   downloads: ["top", "versions", "notes", "motto"],
   screenshots: ["top", "grid", "motion"],
+  about: ["top", "game", "rules", "players", "source", "credits"],
 };
 /**
  * The boxes of a page that pair_shots.py cuts out one by one, and what each is called, in order: the
- * cards of Downloads, and the tiles and clips of Screenshots. The site and the mock-up draw them in the same places.
+ * cards of Downloads, the tiles and clips of Screenshots, and About's frame, score panel, table's box and cards.
+ * The site and the mock-up draw them in the same places; where their markup differs, the mock-up has selectors of its own.
  */
-const BOXES: Partial<Record<PageId, { selectors: string[]; names: string[] }>> = {
+const BOXES: Partial<Record<PageId, { selectors: string[]; mockupSelectors?: string[]; names: string[] }>> = {
   downloads: { selectors: ["main > section:nth-of-type(2) > ul > li"], names: ["desktop", "terminal", "browser", "android"] },
   screenshots: {
     selectors: ["main > section:nth-of-type(2) > ul > li", "main > section:nth-of-type(3) > div:last-child > figure"],
     names: [...Array.from({ length: 8 }, (_, index) => `desktop-${index + 1}`), ...Array.from({ length: 4 }, (_, index) => `browser-${index + 1}`), ...Array.from({ length: 6 }, (_, index) => `terminal-${index + 1}`), "clip-desktop", "clip-terminal"],
+  },
+  about: {
+    selectors: ["main > section:nth-of-type(2) > figure", "main > section:nth-of-type(3) > .columns > .score", "main > section:nth-of-type(4) > [data-scroll-x]", "main > section:nth-of-type(5) > ul > li"],
+    mockupSelectors: ["main > section:nth-of-type(2) > figure", "main > section:nth-of-type(3) > div > div:nth-of-type(2)", "main > section:nth-of-type(4) > div:nth-of-type(2)", "main > section:nth-of-type(5) > ul > li"],
+    names: ["frame", "score", "table-box", "engine", "desktop", "terminal", "server", "browser"],
   },
 };
 const TOLERANCE = 0.5;
@@ -169,7 +176,7 @@ for (const size of sizes) {
         const site = await draw(sitePage, boxes?.selectors);
         await sitePage.context().close();
         const mockupPage = await openMockup(browser, size, lang, FILES[id]);
-        const mockup = await draw(mockupPage, boxes?.selectors);
+        const mockup = await draw(mockupPage, boxes?.mockupSelectors ?? boxes?.selectors);
         await mockupPage.context().close();
         const cards = site.cards.length === mockup.cards.length ? site.cards.map((box, index) => ({ name: boxes?.names[index] ?? String(index + 1), site: box, mockup: mockup.cards[index] })) : [];
         records.push({

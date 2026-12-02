@@ -37,9 +37,13 @@ for (const { url } of everyPage) {
       const width = document.documentElement.clientWidth;
       // Only overflow-x: clip, which the card fan uses, is a cut the page accepts; the container itself is still checked.
       // A box that hides or scrolls its overflow, such as Panel, would hide content that is cut off by mistake.
+      // The one other thing the page accepts is a box a visitor can scroll: marked, scrolling sideways, and reachable with the keyboard.
       const clipped = (element: Element) => {
         for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
           if (getComputedStyle(at).overflowX === "clip") {
+            return true;
+          }
+          if (at.hasAttribute("data-scroll-x") && getComputedStyle(at).overflowX === "auto" && (at as HTMLElement).tabIndex >= 0) {
             return true;
           }
         }
@@ -56,11 +60,22 @@ for (const { url } of everyPage) {
   });
 }
 
+// The only box that scrolls sideways is About's table of computer players, and a keyboard reaches it.
+for (const { id, url } of everyPage) {
+  test(`${url} has ${id === "about" ? "exactly one box" : "no box"} that scrolls sideways`, async ({ page }) => {
+    await page.goto(url);
+    const boxes = await page.locator("[data-scroll-x]").evaluateAll((all) =>
+      all.map((element) => ({ overflowX: getComputedStyle(element).overflowX, tabIndex: (element as HTMLElement).tabIndex, role: element.getAttribute("role") })),
+    );
+    expect(boxes).toEqual(id === "about" ? [{ overflowX: "auto", tabIndex: 0, role: "region" }] : []);
+  });
+}
+
 for (const [name, viewport] of [
   ["wide", WIDE],
   ["phone", PHONE],
 ] as const) {
-  for (const url of ["/", "/en/", "/en/about/", "/en/404/", "/downloads/", "/en/downloads/", "/screenshots/", "/en/screenshots/"]) {
+  for (const url of ["/", "/en/", "/about/", "/en/about/", "/en/404/", "/downloads/", "/en/downloads/", "/screenshots/", "/en/screenshots/"]) {
     test(`${url}: every target of the header and the footer is 44 px high, ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(url);

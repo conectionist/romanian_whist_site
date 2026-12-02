@@ -8,7 +8,7 @@ import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-4";
+export const PHASE = "phase-5";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -129,10 +129,18 @@ export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" 
       const range = document.createRange();
       range.selectNodeContents(element);
       const rect = range.getBoundingClientRect();
+      // What a box that scrolls cuts off is not drawn, so it has no ground to be read against: only the part in view counts.
+      const scroller = element.closest<HTMLElement>("[data-scroll-x]");
+      const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft;
+      const left = scroller ? Math.max(rect.left, inside as number) : rect.left;
+      const right = scroller ? Math.min(rect.right, (inside as number) + scroller.clientWidth) : rect.right;
+      if (right <= left) {
+        continue;
+      }
       const fontSize = parseFloat(style.fontSize);
       texts.push({
         color: style.color,
-        box: { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height },
+        box: { x: left + scrollX, y: rect.y + scrollY, width: right - left, height: rect.height },
         large: fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700),
         text: (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
       });

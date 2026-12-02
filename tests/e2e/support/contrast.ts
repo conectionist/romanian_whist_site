@@ -131,7 +131,7 @@ export async function groundOf(page: Page): Promise<Pixels> {
 
 export interface TextFacts {
   selector: string;
-  /** The box of the text itself, in page coordinates, without the element's padding and border. */
+  /** The box of the text itself, in page coordinates, without the element's padding and border; as wide as the part in view, which is none when a scrolling box has cut it all off. */
   box: Box;
   color: string;
   /** Whether the text counts as large: 24 px, or 18.66 px bold. */
@@ -151,6 +151,12 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
     range.selectNodeContents(element);
     const size = parseFloat(style.fontSize);
     const weight = Number(style.fontWeight) || 400;
+    // What a box that scrolls cuts off is not drawn, so it has no ground to be read against: only the part in view counts.
+    const text = range.getBoundingClientRect();
+    const scroller = element.closest<HTMLElement>("[data-scroll-x]");
+    const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft;
+    const left = scroller ? Math.max(text.left, inside as number) : text.left;
+    const right = scroller ? Math.min(text.right, (inside as number) + scroller.clientWidth) : text.right;
 
     let clipped: Element | null = element;
     while (clipped && getComputedStyle(clipped).backgroundClip !== "text") {
@@ -161,7 +167,7 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
 
     return {
       selector,
-      box: pageBox(range.getBoundingClientRect()),
+      box: { x: left + scrollX, y: text.y + scrollY, width: Math.max(0, right - left), height: text.height },
       color: style.color,
       large: size >= 24 || (size >= 18.66 && weight >= 700),
       gold: gradient ? (gradient.match(/rgba?\([^)]+\)/g) ?? []) : null,
