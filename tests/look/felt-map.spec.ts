@@ -213,8 +213,10 @@ test.afterAll(() => {
     "## The texts that a box which scrolls cuts off at first",
     "",
     "A page with a box that scrolls sideways is read again with the box scrolled to its end, against the ground drawn then, and each",
-    "text that was not whole in view at first is counted once, above and here. About's table of computer players fits a phone (M22), so",
-    "nothing of it is cut off and the list says none.",
+    "text that was not whole in view at first is counted once, above and here.",
+    washUses.some((use) => use.scrolled)
+      ? "The texts below were cut off at first."
+      : "No text was cut off at first: About's table of computer players fits a phone (M22), and the list says none.",
     "",
     "| Page | Token | Text | y | Contrast | Needed | On |",
     "|---|---|---|---|---|---|---|",

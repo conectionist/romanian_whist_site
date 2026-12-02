@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { computerPlayers } from "../../src/data/computer-players";
+import { computerPlayers, inTwoLines } from "../../src/data/computer-players";
 import { links } from "../../src/data/links";
 import { repos } from "../../src/data/repos";
 import { en } from "../../src/i18n/en";
@@ -228,6 +228,13 @@ describe("the computer players", () => {
       expect(name.slice(0, name.indexOf(" ")), lang).toBe(family);
       expect(name.slice(name.indexOf(" ") + 1).trim(), lang).not.toBe("");
     }
+  });
+
+  it("split a name after its first word, and a name of one word is not split", () => {
+    expect(inTwoLines("Reckoner Beta, Gamma, Delta")).toEqual(["Reckoner", "Beta, Gamma, Delta"]);
+    expect(inTwoLines("Socotitor Alfa")).toEqual(["Socotitor", "Alfa"]);
+    expect(inTwoLines("Socotitor")).toBeNull();
+    expect(inTwoLines("")).toBeNull();
   });
 
   it("are robots in Romanian and computer players in English, never bots or opponents", () => {

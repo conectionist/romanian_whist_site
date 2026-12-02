@@ -1,9 +1,9 @@
 import type { BrowserContext, Page } from "@playwright/test";
 
 /**
- * A visitor who enlarges the text, with a phone's font size or the browser's text zoom, is what makes About's table of
- * computer players scroll in its box, now that it fits a phone. Chromium has no text scale to switch on in a test, so the
- * table's own text is set to `scale` times its size by a style.
+ * About's table of computer players fits a phone, and its box scrolls only for a visitor who enlarges the text, with a phone's
+ * font size or the browser's text zoom. Chromium has no text scale to switch on in a test, so the table's own text is set to
+ * `scale` times its size by a style.
  */
 const rules = (scale: number) => `[data-scroll-x] table { font-size: ${16 * scale}px !important } [data-scroll-x] thead th { font-size: ${13 * scale}px !important }`;
 

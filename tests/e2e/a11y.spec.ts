@@ -196,9 +196,9 @@ for (const { name, viewport } of sizes) {
   }
 }
 
-// The table of computer players fits a phone, so at first nothing of it is cut off. A visitor who enlarges the text makes its box
-// scroll, and then what the box hides is measured where it is shown: with the text at three times its size, the browser's largest,
-// and the box scrolled to its end. The test says first that something is cut off, so that it can't pass for nothing.
+// Nothing of the table of computer players is cut off on a phone, as it fits. A visitor who enlarges the text makes its box scroll,
+// and what the box hides is measured where it is shown: with the text at three times its size, the browser's largest, and the
+// box scrolled to its end. The test says first that something is cut off, so that it can't pass for nothing.
 for (const { lang, url } of everyPage.filter((candidate) => candidate.id === "about")) {
   test(`${url} with the text enlarged and the players' table scrolled to its end is accessible, phone`, async ({ browser }) => {
     const page = await open(browser, PHONE, url);

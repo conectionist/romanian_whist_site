@@ -10,7 +10,8 @@ const { deal, bidding, play } = t(lang).about.rules.steps;
 const steps = [deal, bidding, play];
 ---
 
-<ol class="steps">
+{/* Safari drops the role of a list whose markers are hidden by list-style: none, so the role is written out. */}
+<ol class="steps" role="list">
   {
     steps.map((step, index) => (
       <li>

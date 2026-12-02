@@ -1,5 +1,5 @@
 ---
-import { computerPlayers } from "../data/computer-players";
+import { computerPlayers, inTwoLines } from "../data/computer-players";
 import { t, type Lang } from "../i18n";
 
 interface Props {
@@ -10,8 +10,6 @@ interface Props {
 
 const { lang, labelledby } = Astro.props;
 const { columns, rows } = t(lang).about.players;
-const firstWordOf = (name: string) => name.slice(0, name.indexOf(" "));
-const restOf = (name: string) => name.slice(name.indexOf(" ") + 1);
 // The box is focusable, so that the keyboard can scroll it where its table is wider than it is.
 ---
 
@@ -27,13 +25,14 @@ const restOf = (name: string) => name.slice(name.indexOf(" ") + 1);
       {
         computerPlayers.map((player) => {
           const { name, how } = rows[player.id];
+          const lines = player.nameInTwoLines ? inTwoLines(name) : null;
           return (
             <tr>
               <th scope="row">
-                {player.nameInTwoLines ? (
+                {lines ? (
                   <>
-                    <span class="first">{firstWordOf(name)}</span>{" "}
-                    <span class="rest">{restOf(name)}</span>
+                    <span class="first">{lines[0]}</span>{" "}
+                    <span class="rest">{lines[1]}</span>
                   </>
                 ) : (
                   name
@@ -112,7 +111,7 @@ const restOf = (name: string) => name.slice(name.indexOf(" ") + 1);
 
   /*
    * Where the box is narrower than the 620 px the table asks for, the table fits it instead of scrolling: the first column is as
-   * wide as its longest name, the grouped name is in two lines, and the descriptions wrap. Enlarged text still scrolls the box.
+   * wide as its longest name, the grouped name is in two lines, and the descriptions wrap. Enlarged text scrolls the box.
    */
   @container (width < 620px) {
     table {

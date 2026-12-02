@@ -53,22 +53,34 @@ interface Drawn {
   blocks: Block[];
 }
 
-/** Where the site differs from the mock-up on purpose, and says so in the report: the departure's number and what it is. */
+/**
+ * Where the site differs from the mock-up on purpose, and says so in the report: the departure's number and what it is.
+ * `blocks` are the tags of the texts it explains, so that a heading or a sentence of the same section is not taken for it.
+ */
 const DEPARTURES = [
   {
+    number: "M22",
     page: /^(en|ro)-about-phone$/,
     section: "players",
     card: "table-box",
-    note: "M22: the table fits the phone, where the mock-up's scrolls sideways, so its columns, lines and height differ",
+    blocks: ["th", "td"],
+    what: "the table fits the phone, where the mock-up's scrolls sideways, so its columns, lines and height differ",
   },
 ] as const;
+
+interface Departure {
+  number: string;
+  what: string;
+  blocks: string[];
+}
+const noteOf = (departure: Departure) => `${departure.number}: ${departure.what}`;
 
 interface Compared {
   /** The section's place among the page's, from 1; 0 for the header and the footer. */
   n: number;
   slug: string;
   /** Set where the site differs from the mock-up on purpose. */
-  note?: string;
+  departure?: Departure;
   site: Box | null;
   mockup: Box | null;
   blocks: { text: string; site: Block | null; mockup: Block | null }[];
@@ -81,7 +93,7 @@ interface PageRecord {
   mockupHeight: number;
   sections: Compared[];
   /** The box of each card, tile or clip, on a page that has them. */
-  cards?: { name: string; site: Box; mockup: Box; note?: string }[];
+  cards?: { name: string; site: Box; mockup: Box; departure?: Departure }[];
 }
 
 /** The header, the sections of `main` and the footer of a page, with the texts in each, and the boxes of its cards. */
@@ -173,8 +185,8 @@ function compare(id: PageId, site: Drawn[], mockup: Drawn[], name: string): Comp
         blocks.push({ text: block.text, site: null, mockup: block });
       }
     });
-    const note = DEPARTURES.find((departure) => departure.page.test(name) && departure.section === slug)?.note;
-    return { n, slug, ...(note ? { note } : {}), site: s?.box ?? null, mockup: m?.box ?? null, blocks };
+    const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.section === slug);
+    return { n, slug, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}), site: s?.box ?? null, mockup: m?.box ?? null, blocks };
   });
 }
 
@@ -199,7 +211,14 @@ for (const size of sizes) {
           siteHeight: site.height,
           mockupHeight: mockup.height,
           sections: compare(id, site.sections, mockup.sections, name),
-          ...(cards.length > 0 ? { cards: cards.map((card) => ({ ...card, note: DEPARTURES.find((departure) => departure.page.test(name) && departure.card === card.name)?.note })) } : {}),
+          ...(cards.length > 0
+            ? {
+                cards: cards.map((card) => {
+                  const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.card === card.name);
+                  return { ...card, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}) };
+                }),
+              }
+            : {}),
         });
       });
     }
@@ -228,15 +247,18 @@ test.afterAll(() => {
       "",
       `The site is ${record.siteHeight} px high, the mock-up ${record.mockupHeight} px. ${both.length} texts are in both, and ${off.length} of them differ.`,
       "",
-      ...(record.sections.some((section) => section.note)
-        ? ["On purpose: departure M22 of the site plan. The players' table fits the phone, where the mock-up's scrolls sideways. Its rows are marked M22 below.", ""]
+      ...(record.sections.some((section) => section.departure)
+        ? [
+            `On purpose, in the site plan: ${record.sections.flatMap((section) => (section.departure ? [noteOf(section.departure)] : [])).join("; ")}. The texts it explains are marked with its number below.`,
+            "",
+          ]
         : []),
       "| Section | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's | Note |",
       "|---|---|---|---|---|",
       ...record.sections.map((section) => {
         const box = (b: Box | null) => (b ? `${Math.round(b.y)}, ${fixed(b.height)}` : "none");
         const delta = section.site && section.mockup ? fixed(section.site.height - section.mockup.height) : "";
-        return `| ${section.n === 0 ? "" : `${section.n} `}${section.slug} | ${box(section.site)} | ${box(section.mockup)} | ${delta} | ${section.note ?? ""} |`;
+        return `| ${section.n === 0 ? "" : `${section.n} `}${section.slug} | ${box(section.site)} | ${box(section.mockup)} | ${delta} | ${section.departure ? noteOf(section.departure) : ""} |`;
       }),
       "",
     );
@@ -245,7 +267,7 @@ test.afterAll(() => {
         "| Card, tile or clip | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's | Note |",
         "|---|---|---|---|---|",
         ...record.cards.map(
-          (card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} | ${card.note ?? ""} |`,
+          (card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} | ${card.departure ? noteOf(card.departure) : ""} |`,
         ),
         "",
       );
@@ -263,7 +285,10 @@ test.afterAll(() => {
       lines.push(
         "| Section | Text | Site | Mock-up |",
         "|---|---|---|---|",
-        ...off.map((block) => `| ${block.section.slug}${block.section.note ? " (M22)" : ""} | ${block.text.slice(0, 50)} | ${where(block.site)} | ${where(block.mockup)} |`),
+        ...off.map((block) => {
+          const explained = block.section.departure?.blocks.includes((block.site as Block).tag);
+          return `| ${block.section.slug}${explained ? ` (${block.section.departure?.number})` : ""} | ${block.text.slice(0, 50)} | ${where(block.site)} | ${where(block.mockup)} |`;
+        }),
         "",
       );
     }

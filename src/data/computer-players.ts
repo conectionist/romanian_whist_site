@@ -24,3 +24,9 @@ export const computerPlayers: readonly ComputerPlayer[] = [
   { id: "reckonerAlpha", players: 1 },
   { id: "reckonerOthers", players: 3, nameInTwoLines: true },
 ];
+
+/** A name drawn in two lines, as its first word and the rest; a name of one word is not split. */
+export function inTwoLines(name: string): [string, string] | null {
+  const at = name.indexOf(" ");
+  return at < 0 ? null : [name.slice(0, at), name.slice(at + 1)];
+}

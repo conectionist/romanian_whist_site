@@ -176,6 +176,9 @@ for (const lang of langs) {
     test("has three steps in a list, with their numbers hidden from a screen reader", async ({ page }) => {
       const { deal, bidding, play } = about.rules.steps;
       const list = page.locator("#rules ol");
+      // Chromium keeps a list's role whatever the CSS says, so the attribute is what is checked: Safari with VoiceOver drops the role
+      // of a list that has list-style: none, and the attribute puts it back.
+      await expect(list).toHaveAttribute("role", "list");
       await expect(list.getByRole("listitem")).toHaveCount(3);
       await expect(list.getByRole("heading", { level: 3 })).toHaveText([deal.title, bidding.title, play.title]);
       await expect(list.locator("li p")).toHaveText([deal.text, bidding.text, play.text]);
@@ -486,8 +489,8 @@ for (const lang of langs) {
     });
   });
 
-  // Where the table fits, nothing scrolls. What makes its box scroll is a visitor who has enlarged the text, which is emulated
-  // here by a style that sets the table's text to twice its size. The box is still the safety net for that.
+  // The box scrolls when a visitor has enlarged the text, which is emulated here by a style that sets the table's text to
+  // twice its size.
   test.describe(`${url}, the players' table with the text enlarged twice`, () => {
     test("scrolls in its box and the page does not; Tab reaches it, the arrow keys scroll it, and Shift+Tab leaves it", async ({ browser }) => {
       const page = await phone(browser, lang, 2);
