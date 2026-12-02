@@ -1,12 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 3 of 8 are built, and phase 4 is being built, 2026-12-01.** Phase 0, the
+> **Status: phases 1 to 4 of 8 are built, 2026-12-02.** Phase 0, the
 > mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
 > is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
 > look, the header and footer, both languages and the language choice, the tests, Docker and CI.
 > Phase 2, Home, is complete (2026-12-01, PR #4). Phase 3, Downloads and the release data, is
-> complete (2026-12-01, PR #5). Phase 4, Screenshots, is built on `site/phase-4-screenshots` and
-> not yet reviewed or merged. About has its title and an empty body; phase 5 builds it
+> complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). About has
+> its title and an empty body; phase 5 builds it
 > ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 
@@ -1921,7 +1921,7 @@ Dependabot file by PR #2, merged into `master`):
     terminal's files are not archives. It is the mock-up's sentence;
   - the Rules links, `/about/#rules`, until phase 5.
 
-### Phase 4: Screenshots — M
+### Phase 4: Screenshots — M ✅ COMPLETE
 
 - **Work:** [§6.4](#64-screenshots): the data, the thumbnails and full sizes from the image
   pipeline, the grid of 16:10 boxes, the filters, the `<dialog>` viewer, the clips
@@ -1930,6 +1930,132 @@ Dependabot file by PR #2, merged into `master`):
 - **Done when:** `compare-en-screenshots`, `compare-ro-screenshots`, their `-phone`,
   `compare-en-screenshot-viewer` and `compare-en-screenshot-viewer-phone` are linked; the viewer
   passes its keyboard and focus tests; the page is within its budget; the owner approves.
+
+**Outcome** (branch `site/phase-4-screenshots`, PR #7, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - the three clips: `tools/make_clips.sh` and `import_assets.py --clips` turn each GIF into a
+    WebM (VP9), an MP4 (H.264) and a WebP poster, with no audio. The nine files are 21 to 412 KB
+    each, where the GIFs are 0.4, 3.7 and 5.0 MB;
+  - the page: `ScreenshotGrid`, `ScreenshotViewer` and `Clip`, a `pause` icon,
+    `src/data/screenshots.ts`, and four scripts: the filters, the viewer, the clips, and
+    `viewer-steps.ts` for the viewer's small decisions, which the unit tests cover;
+  - the budgets of [§11](#11-search-engines-sharing-and-speed), checked for the first time:
+    `tools/check_budgets.mjs` in every build, and `budget.spec.ts` in the browser;
+  - the version is 0.4.0;
+  - the image is about 71 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)):
+  - everything was already the latest, so there was no update commit;
+  - TypeScript stays at 6.0.3, because `@astrojs/check` 0.9.12 accepts only `^5 || ^6`;
+  - Dependabot had opened no pull request.
+- **The clients, against `src/assets/SOURCES.md`:** none of the mock-up's 18 screenshots or two
+  clips was new, changed or gone. The desktop client's v2.3.0 regrouped its menu bar (File, Game,
+  View), and its README's pictures and GIFs still show the old one.
+- **The owner's decisions:**
+  - **The desktop pictures are used as they are,** with the old menu bar. A later import
+    refreshes them.
+  - **The Romanian page's desktop clip is the client's Romanian one (M20).** The other four
+    pictures of the clients' READMEs that the mock-up doesn't use stay out.
+  - **The filters' count is drawn at 80% of its filter's colour (M21).** At the mock-up's 75% the
+    inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px. At 80% it is 4.81:1 at its
+    lowest.
+  - **The defaults of the phase's plan, approved with it:**
+    - a tile links to one full-size WebP, and the viewer shows that same file;
+    - the viewer also closes on a click on its dark ground;
+    - the page behind doesn't scroll while the viewer is open;
+    - focus starts on Close;
+    - a clip has a round pause button, and a clip the visitor paused stays paused;
+    - a Romanian word inside an English caption has `lang="ro"`.
+  - **Both reviews' fixes, all fifteen, and no third review.**
+  - **The comparison pictures on a private page,** linked from the PR, with every Romanian
+    sentence of the page in one table.
+  - For this phase, the reviewers ran on Fable 5.2 at high effort.
+    [§15.2](#152-how-each-phase-runs) is unchanged.
+- **What phase 2 left open, settled:** Screenshots has no ornament, as in the mock-up.
+  [§5.5](#55-the-parts-every-page-uses) now names the pages that have one. The filters don't
+  reuse the OS switch's CSS: the mock-up draws them as a pill, with the gold button's gradient on
+  the active one.
+- **How the page knows a script ran:** the filters show only under `html[data-os]`, the proof
+  Downloads uses. A tile is a real link, so the viewer needs no proof. A clip has `controls` in
+  its markup, which its script takes away when it shows the pause button.
+- **Where the build departed from this plan:**
+  - the viewer's round buttons are 48 and 52 px whole, not 50 and 54: a browser sizes a
+    `<button>` by its border box, so the mock-up's numbers include the border. The pause button
+    is 46 px whole;
+  - the pictures a page loads before a scroll are counted by a browser test, not by a script
+    over `dist/`: which pictures load depends on the window;
+  - the contrast check reads a see-through text colour and judges it as drawn. Before, it
+    stopped on one, and it never saw `opacity`;
+  - axe lists every `<video>` without captions as incomplete. `a11y.spec` accepts that for a
+    clip and for nothing else, and a test proves the clips decode no audio;
+  - the clips run at a constant frame rate (12 frames a second, 10 for the terminal's), so the
+    terminal clip keeps the four seconds its last frame is held;
+  - a thumbnail's fallback is its largest WebP, not the full-size file;
+  - Tab inside the open viewer never reaches the page behind, but after the last button
+    Chromium hands the focus to its own toolbar, as it does for every modal dialog.
+- **Contrast** ([§5.1](#51-colours)): Screenshots' text was measured at 390, 768 and 1440 px in
+  both languages, with each filter picked, the viewer open and the scripts blocked.
+
+  | Text | Lowest contrast | Needed | Where |
+  |---|---|---|---|
+  | The inactive filters' count, at 80% (M21) | 4.81:1 | 4.5:1 | 768 px, English |
+  | The active filter's count, on gold | 5.83:1 | 4.5:1 | 390 px, Romanian |
+  | The title's foot stop | 3.17:1 | 3:1 | 390 px, Romanian |
+  | The tagline | 5.60:1 | 3:1 | 390 px, English |
+  | The inactive filters' label | 6.39:1 | 4.5:1 | 768 px, English |
+  | The viewer's position line | 8.14:1 | 4.5:1 | 390 px, Romanian |
+
+- **The budgets:**
+  - Screenshots loads 142 to 146 KB of pictures before any scroll at 1440 px, of 400 KB: all 18
+    thumbnails, the felt and two posters;
+  - its HTML, CSS and JavaScript are about 15 KB gzipped, of 100 KB;
+  - no video byte is fetched before a clip plays;
+  - no other page is over a budget: Home loads about 100 KB of pictures and Downloads about
+    50 KB.
+- **Borders:** every tile, its 16:10 box, the badge, the filters' group and one filter measure
+  the same as the mock-up's, wide and on a phone. The clips' frames are 0.4 to 0.5 px lower: a
+  video's height must be even, so one row of pixels was cut, never scaled.
+- **Two cold reviews,** each by a fresh agent, read-only:
+  - the first found 10 problems, none above severity 3, and all were fixed. The three that
+    mattered:
+    - the open viewer could not be pinch-zoomed on a phone;
+    - the viewer could show the previous picture under the new caption while a file loaded;
+    - the clips kept playing behind the open viewer;
+  - the second, of the whole PR again, found 5, none above severity 3, and all were fixed:
+    - a sideways drag on a zoomed picture changed the picture instead of panning it;
+    - a clip started with little of it showing kept playing off screen;
+    - in a short window the viewer's buttons sat on the caption;
+    - the caption jumped when a terminal picture loaded in a tall window;
+    - a comment was too long;
+  - two of the second review's five came from the first one's fixes: allowing pinch-zoom left
+    the swipe on while zoomed, and the box that holds a loading picture's place was not capped
+    at the file's own size.
+
+  The owner chose no third review.
+- **What the tests found in themselves:** two tests of the viewer read it before the dialog's
+  close event had run. One failed about one run in ten, the other once in a whole-suite run.
+  Both now wait for that event. The new and changed tests were then repeated 20 times each,
+  640 runs, with no failure.
+- **The pictures** (`build/shots/phase-4/`, and the private page linked from PR #7):
+  - the title, the tagline, the filters, all 18 tiles and the "In motion" heading match the
+    mock-up in size and place to 0.0 px, in both languages, at 1440 and 390 px. The viewer
+    matches too, wide and on a phone;
+  - the differences are the agreed ones: videos with a pause button (M6), the Romanian clip
+    (M20), the count at 80% (M21), and from earlier phases the footer (M11, M14), the title's
+    foot (M17) and the glow (M18).
+- **Left open:**
+  - the desktop screenshots and clips show the menu bar from before v2.3.0, until the client
+    retakes them;
+  - nothing was tried on a real phone. The pinch, the pan while zoomed and the swipe are tested
+    with Chromium's emulated touch only, and no test runs in Safari or Firefox;
+  - on a phone held on its side, Close scrolls away with the picture. A tap on the dark ground
+    still closes the viewer;
+  - two fixes have no test: the rule that hides a closed viewer in a browser without
+    `<dialog>`, which Chromium can't show, and a clip acting on its newest crossing of the
+    screen, which can't be forced;
+  - the viewer's picture has its caption as its alternative text, as in the mock-up, so a
+    screen reader hears the caption twice;
+  - the Rules links, `/about/#rules`, until phase 5.
 
 ### Phase 5: About — S
 
