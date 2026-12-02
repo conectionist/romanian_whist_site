@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import sharp from "sharp";
 import { computerPlayers } from "../../src/data/computer-players";
 import { links } from "../../src/data/links";
 import { repos } from "../../src/data/repos";
@@ -6,6 +7,7 @@ import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { PHONE, WIDE } from "./support/mockup";
 import { address, expect, keepLanguage, langs, test, watchErrors, type Lang } from "./support/site";
+import { enlargePlayersText, enlargePlayersTextBeforeLoad } from "./support/text-scale";
 
 const dictionaries = { en, ro };
 const other = (lang: Lang): Lang => (lang === "ro" ? "en" : "ro");
@@ -17,15 +19,69 @@ const BAD = "rgb(242, 165, 142)";
 /** Waits until the page is at exactly this path and hash: a link into the other language's page, whose path ends the same way, does not pass. */
 const expectAt = (page: Page, path: string, hash: string) => expect(page).toHaveURL((at) => at.pathname + at.hash === `${path}#${hash}`);
 
-/** A phone, with a touch screen. */
-async function phone(browser: Browser, lang: Lang): Promise<Page> {
-  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+/** A phone, with a touch screen, and with the players' table's text enlarged `scale` times where a number is given. */
+async function phone(browser: Browser, lang: Lang, scale?: number): Promise<Page> {
+  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2, bypassCSP: true });
   await keepLanguage(context);
   const page = await context.newPage();
   await page.goto(address(lang, "/about/"));
   await page.evaluate(() => document.fonts.ready);
+  if (scale !== undefined) {
+    await enlargePlayersText(page, scale);
+  }
   return page;
 }
+
+/** What the page says of the players' table: whether its box and the page scroll, the first column's width, and the width of each line of each name. */
+async function playersTable(page: Page) {
+  return page.evaluate(() => {
+    const box = document.querySelector("[data-scroll-x]") as HTMLElement;
+    // A name's lines are found from the rectangles of its text: a name in two lines has rectangles at two heights.
+    const linesOf = (name: Element) => {
+      const lines = new Map<number, { left: number; right: number }>();
+      const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if ((node.textContent ?? "").trim() === "") {
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          const line = lines.get(Math.round(rect.top));
+          lines.set(Math.round(rect.top), { left: Math.min(rect.left, line?.left ?? Infinity), right: Math.max(rect.right, line?.right ?? -Infinity) });
+        }
+      }
+      return [...lines.values()].map((line) => line.right - line.left);
+    };
+    const names = [...box.querySelectorAll("tbody th")];
+    const style = getComputedStyle(names[0]);
+    return {
+      box: { scroll: box.scrollWidth, client: box.clientWidth },
+      page: { scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth },
+      first: (box.querySelector("thead th") as HTMLElement).getBoundingClientRect().width,
+      padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
+      names: names.map(linesOf),
+    };
+  });
+}
+
+/**
+ * The red of seven pixels across the left edge of a cell of the second column, taken where the cell has no text:
+ * the line between the columns is the one that is lighter than the pixels on either side.
+ */
+async function lineBeside(page: Page, cell: string): Promise<{ before: number; line: number; after: number }> {
+  const place = await page.locator(cell).first().evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: Math.floor(rect.left + scrollX), y: rect.top + scrollY + 3 };
+  });
+  const picture = await page.screenshot({ clip: { x: place.x - 3, y: place.y, width: 7, height: 1 }, fullPage: true });
+  const { data, info } = await sharp(picture).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const red = (pixel: number) => data[pixel * info.channels];
+  return { before: red(0), line: red(3), after: red(6) };
+}
+
+// The table asks for 620 px, and its box is that wide when the window is as wide as the box, its border and the page's margins.
+const SWITCH_AT = 620 + 2 + 2 * 48;
 
 /** A drag by real touches, the browser's own input, over `duration` seconds that the events carry themselves. */
 async function drag(page: Page, from: [number, number], to: [number, number], duration = 0.24): Promise<void> {
@@ -279,27 +335,91 @@ for (const lang of langs) {
     });
   });
 
-  test.describe(`${url}, the players' table in its box`, () => {
-    test("fits its box at 1440 px, where nothing scrolls, and can still be reached with Tab", async ({ page }) => {
+  const { rows, columns } = about.players;
+  const inLines = computerPlayers.map((player) => (player.nameInTwoLines ? 2 : 1));
+  const grouped = rows.reckonerOthers.name;
+
+  test.describe(`${url}, the players' table fits its box`, () => {
+    for (const width of [390, 360, 320]) {
+      test(`at ${width} px nothing scrolls, the grouped name is in two lines and the others in one, and the first column is as wide as the longest name needs`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        const facts = await playersTable(page);
+        expect(facts.box.scroll).toBeLessThanOrEqual(facts.box.client);
+        expect(facts.page.scroll).toBeLessThanOrEqual(facts.page.client);
+        expect(facts.names.map((lines) => lines.length)).toEqual(inLines);
+        // The first column is its longest line of text and its padding, and no wider, measured from the texts themselves.
+        expect(Math.abs(facts.first - (Math.max(...facts.names.flat()) + facts.padding))).toBeLessThan(1.5);
+        expect(facts.first).toBeLessThan(284);
+        // A screen reader hears the grouped name once, whole, in order.
+        expect(await box(page).locator("tbody th").last().textContent()).toBe(grouped);
+        await expect(box(page).getByRole("rowheader", { name: grouped })).toHaveCount(1);
+      });
+    }
+
+    test("is the mock-up's at 1440 px: a first column of 284 px, every name in one line, nothing scrolls, and Tab reaches the box", async ({ page }) => {
       await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
-      const facts = await box(page).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
-      expect(facts.scroll).toBeLessThanOrEqual(facts.client);
+      const facts = await playersTable(page);
+      expect(facts.box.scroll).toBeLessThanOrEqual(facts.box.client);
+      expect(facts.first).toBe(284);
+      expect(facts.names.map((lines) => lines.length)).toEqual(inLines.map(() => 1));
       await page.getByRole("link", { name: about.rules.detail.link }).focus();
       await page.keyboard.press("Tab");
       await expect(box(page)).toBeFocused();
     });
 
-    test("scrolls at 390 px and the page does not; Tab reaches it, the arrow keys scroll it, and Shift+Tab leaves it", async ({ page }) => {
-      await page.setViewportSize(PHONE);
-      await page.goto(url);
-      await page.evaluate(() => document.fonts.ready);
-      const facts = await page.evaluate(() => {
-        const element = document.querySelector("[data-scroll-x]") as HTMLElement;
-        return { scroll: element.scrollWidth, client: element.clientWidth, page: document.documentElement.scrollWidth, width: document.documentElement.clientWidth };
+    for (const [name, width, tight] of [
+      ["just below", SWITCH_AT - 1, true],
+      ["at", SWITCH_AT, false],
+    ] as const) {
+      test(`switches between the two layouts where the box is 620 px wide, and nothing scrolls ${name} ${SWITCH_AT} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        const facts = await playersTable(page);
+        expect(facts.box.scroll).toBeLessThanOrEqual(facts.box.client);
+        expect(facts.page.scroll).toBeLessThanOrEqual(facts.page.client);
+        expect(facts.names.map((lines) => lines.length)).toEqual(tight ? inLines : inLines.map(() => 1));
+        if (tight) {
+          expect(facts.first).toBeLessThan(284);
+        } else {
+          expect(facts.first).toBe(284);
+        }
       });
-      expect(facts.scroll).toBeGreaterThan(facts.client + 100);
-      expect(facts.page).toBeLessThanOrEqual(facts.width);
+    }
+
+    for (const [name, viewport] of [
+      ["390", PHONE],
+      ["1440", WIDE],
+    ] as const) {
+      test(`has a thin line between the columns, in the header and in a row, at ${name} px`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        for (const cell of ["[data-scroll-x] thead th:nth-child(2)", "[data-scroll-x] tbody tr:nth-child(2) td"]) {
+          const pixels = await lineBeside(page, cell);
+          expect(pixels.line - pixels.before, cell).toBeGreaterThanOrEqual(15);
+          expect(pixels.line - pixels.after, cell).toBeGreaterThanOrEqual(15);
+        }
+      });
+    }
+
+    test("keeps the headers of its columns", async ({ page }) => {
+      await page.goto(url);
+      await expect(box(page).getByRole("columnheader")).toHaveText([columns.name, columns.how]);
+    });
+  });
+
+  // Where the table fits, nothing scrolls. What makes its box scroll is a visitor who has enlarged the text, which is emulated
+  // here by a style that sets the table's text to twice its size. The box is still the safety net for that.
+  test.describe(`${url}, the players' table with the text enlarged twice`, () => {
+    test("scrolls in its box and the page does not; Tab reaches it, the arrow keys scroll it, and Shift+Tab leaves it", async ({ browser }) => {
+      const page = await phone(browser, lang, 2);
+      const facts = await playersTable(page);
+      expect(facts.box.scroll).toBeGreaterThan(facts.box.client + 40);
+      expect(facts.page.scroll).toBeLessThanOrEqual(facts.page.client);
 
       const rulesLink = page.getByRole("link", { name: about.rules.detail.link });
       await rulesLink.focus();
@@ -310,23 +430,26 @@ for (const lang of langs) {
       await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
       await page.keyboard.press("Shift+Tab");
       await expect(rulesLink).toBeFocused();
+      await page.context().close();
     });
 
     // Real touches, the browser's own input: a made-up event would not tell a pan of the box from a scroll of the page.
     test("a sideways drag of a finger moves the table and leaves the page still", async ({ browser }) => {
-      const page = await phone(browser, lang);
+      const page = await phone(browser, lang, 2);
+      const range = (await playersTable(page)).box;
       await page.evaluate(() => scrollTo(0, (document.querySelector("[data-scroll-x]") as HTMLElement).getBoundingClientRect().top + scrollY - 200));
       await expect.poll(() => box(page).evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(200);
       const before = await page.evaluate(() => scrollY);
       await drag(page, [330, 330], [60, 330]);
-      await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+      // The drag is longer than the table's room to scroll, so it ends at the end.
+      await expect.poll(() => scrolled(page)).toBeGreaterThan((range.scroll - range.client) / 2);
       const after = await page.evaluate(() => ({ y: scrollY, x: document.documentElement.scrollLeft, visualX: visualViewport!.offsetLeft, scale: visualViewport!.scale }));
       expect(after).toEqual({ y: before, x: 0, visualX: 0, scale: 1 });
       await page.context().close();
     });
 
     test("an up-and-down drag that begins on the table scrolls the page, and moves the table not at all", async ({ browser }) => {
-      const page = await phone(browser, lang);
+      const page = await phone(browser, lang, 2);
       await page.evaluate(() => scrollTo(0, (document.querySelector("[data-scroll-x]") as HTMLElement).getBoundingClientRect().top + scrollY - 200));
       await expect.poll(() => box(page).evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(200);
       const before = await page.evaluate(() => scrollY);
@@ -336,22 +459,30 @@ for (const lang of langs) {
       await page.context().close();
     });
 
-    test("works with no script: the chips land on their sections, and the table scrolls and takes the focus", async ({ browser }) => {
+    test("works with no script: the chips land on their sections, the table fits, and with the text enlarged it scrolls and takes the focus", async ({ browser }) => {
       const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE });
       const quiet = await context.newPage();
       await quiet.goto(url);
       await quiet.getByRole("navigation", { name: about.tocLabel }).getByRole("link").nth(1).click();
       await expectAt(quiet, url, "rules");
       await expect(quiet.locator("#rules-title")).toBeInViewport({ ratio: 1 });
-
-      const facts = await box(quiet).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
-      expect(facts.scroll).toBeGreaterThan(facts.client + 100);
-      await quiet.getByRole("link", { name: about.rules.detail.link }).focus();
-      await quiet.keyboard.press("Tab");
-      await expect(box(quiet)).toBeFocused();
-      await quiet.keyboard.press("ArrowRight");
-      await expect.poll(() => scrolled(quiet)).toBeGreaterThan(0);
+      const fits = await box(quiet).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+      expect(fits.scroll).toBeLessThanOrEqual(fits.client);
       await context.close();
+
+      // A page that runs no script can't be given a style once it is open: the stylesheets get it as they load.
+      const enlarged = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE });
+      await enlargePlayersTextBeforeLoad(enlarged, 2);
+      const big = await enlarged.newPage();
+      await big.goto(url);
+      const facts = await box(big).evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+      expect(facts.scroll).toBeGreaterThan(facts.client + 40);
+      await big.getByRole("link", { name: about.rules.detail.link }).focus();
+      await big.keyboard.press("Tab");
+      await expect(box(big)).toBeFocused();
+      await big.keyboard.press("ArrowRight");
+      await expect.poll(() => scrolled(big)).toBeGreaterThan(0);
+      await enlarged.close();
     });
   });
 }

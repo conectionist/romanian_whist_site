@@ -144,6 +144,7 @@ components and data files.
 | M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
 | M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 23 s). The caption is the mock-up's | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
 | M21 | The filters' count is drawn at 75% of its filter's colour | It is drawn at 80% | At 75% the inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px on the felt behind the filters, under 4.5:1; at 80% it is 4.81:1 at its lowest ([§5.1](#51-colours)) |
+| M22 | The computer players' table is 620 px wide at least, with a 240 px first column, and scrolls sideways in its box on a phone; its two columns have no line between them | Where the box is narrower than 620 px, the first column is as wide as its longest text, the grouped row's name is on two lines, and the table fits without scrolling; a thin line parts the two columns at every width; the box still scrolls when the text is enlarged | Decided by the owner, 2026-12-02, after trying the page on a phone: a phone should not need a sideways scroll ([§6.5](#65-about), [§10.2](#102-phones-and-narrow-windows)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -659,8 +660,11 @@ and `ro.ts`.
    the scoring table (exact bid: 5 + bid; a miss: minus the difference; 5th exact bid in a row:
    +10; 5th miss in a row: −10) and its note; then the link to the engine's `docs/RULES.md` ("(in
    English)" on the Romanian page).
-4. **Nine computer players** (`#opponents`, the mock-up's id; "Nouă roboți" in Romanian): a table,
-   in a box that scrolls sideways on a phone.
+4. **Nine computer players** (`#opponents`, the mock-up's id; "Nouă roboți" in Romanian): a table
+   in a box, with a thin line between its two columns. The table asks for 620 px. Where its box is
+   narrower, as a phone's is, it fits the box instead of scrolling (M22): the first column is as wide
+   as its longest name, the grouped row's name is on two lines, and the descriptions wrap. The box
+   scrolls sideways only when a visitor has enlarged the text.
 5. **Open source** (`#source`): five cards, one per repository (engine, desktop, terminal, server,
    browser), each with its licence. Android has none: its repository is private, with no app yet, so
    it is not on the page and nothing links to it.
@@ -1054,8 +1058,8 @@ Between the two, and up from 600 px, the grids reflow by themselves (`auto-fit` 
 column width), as the mock-up's do.
 
 Each page phase checks its page at 360, 390, 768 and 1440 px, and shows the owner its 390 px
-pictures beside the mock-up's. The computer players' table scrolls sideways in its own box; nothing else
-makes the page scroll sideways (a browser test checks it at 360 px). Every target is 44 px at least,
+pictures beside the mock-up's. The computer players' table fits a phone (M22) and scrolls sideways in its own
+box only when the text is enlarged; nothing makes the page scroll sideways (a browser test checks it at 360 px). Every target is 44 px at least,
 on a phone too.
 
 ### 10.3 Without JavaScript

@@ -8,6 +8,11 @@ export interface ComputerPlayer {
   id: ComputerPlayerId;
   /** How many of the nine computer players the row stands for. */
   players: number;
+  /**
+   * The name is a family and the members it lists, so where the table is tight it is drawn in two lines, the first word and
+   * then the rest. It is a mark of its own, since the number of players says how many there are, not how the name is drawn.
+   */
+  nameInTwoLines?: true;
 }
 
 export const computerPlayers: readonly ComputerPlayer[] = [
@@ -17,5 +22,5 @@ export const computerPlayers: readonly ComputerPlayer[] = [
   { id: "ducking", players: 1 },
   { id: "cyborg", players: 1 },
   { id: "reckonerAlpha", players: 1 },
-  { id: "reckonerOthers", players: 3 },
+  { id: "reckonerOthers", players: 3, nameInTwoLines: true },
 ];

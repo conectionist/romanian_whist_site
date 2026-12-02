@@ -10,7 +10,9 @@ interface Props {
 
 const { lang, labelledby } = Astro.props;
 const { columns, rows } = t(lang).about.players;
-// The box is focusable, so that the keyboard can scroll it where it is narrower than its table.
+const firstWordOf = (name: string) => name.slice(0, name.indexOf(" "));
+const restOf = (name: string) => name.slice(name.indexOf(" ") + 1);
+// The box is focusable, so that the keyboard can scroll it where its table is wider than it is.
 ---
 
 <div class="box" role="region" aria-labelledby={labelledby} tabindex="0" data-scroll-x>
@@ -23,12 +25,24 @@ const { columns, rows } = t(lang).about.players;
     </thead>
     <tbody>
       {
-        computerPlayers.map((player) => (
-          <tr>
-            <th scope="row">{rows[player.id].name}</th>
-            <td>{rows[player.id].how}</td>
-          </tr>
-        ))
+        computerPlayers.map((player) => {
+          const { name, how } = rows[player.id];
+          return (
+            <tr>
+              <th scope="row">
+                {player.nameInTwoLines ? (
+                  <>
+                    <span class="first">{firstWordOf(name)}</span>{" "}
+                    <span class="rest">{restOf(name)}</span>
+                  </>
+                ) : (
+                  name
+                )}
+              </th>
+              <td>{how}</td>
+            </tr>
+          );
+        })
       }
     </tbody>
   </table>
@@ -36,6 +50,9 @@ const { columns, rows } = t(lang).about.players;
 
 <style>
   .box {
+    --line: color-mix(in srgb, var(--gold) 15%, transparent);
+    /* The table's layout follows the room the box has, not the window's width, so it is asked of the box. */
+    container-type: inline-size;
     overflow-x: auto;
     border-radius: 16px;
     border: 1px solid var(--panel-border);
@@ -55,7 +72,7 @@ const { columns, rows } = t(lang).about.players;
 
   /* The last row keeps a line of the same height, so that the box is as high as the design's. */
   tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, var(--gold) 15%, transparent);
+    border-bottom: 1px solid var(--line);
   }
 
   tbody tr:last-child {
@@ -85,5 +102,39 @@ const { columns, rows } = t(lang).about.players;
 
   thead th:first-child {
     width: 240px;
+  }
+
+  /* The line between the columns is drawn inside the second column's cells, so that it takes no room: a border would move them. */
+  thead th:last-child,
+  td {
+    box-shadow: inset 1px 0 0 var(--line);
+  }
+
+  /*
+   * Where the box is narrower than the 620 px the table asks for, the table fits it instead of scrolling: the first column is as
+   * wide as its longest name, the grouped name is in two lines, and the descriptions wrap. Enlarged text still scrolls the box.
+   */
+  @container (width < 620px) {
+    table {
+      min-width: 0;
+    }
+
+    thead th:first-child {
+      width: 1px;
+    }
+
+    thead th,
+    tbody th,
+    td {
+      padding-inline: 16px;
+    }
+
+    tbody th {
+      white-space: nowrap;
+    }
+
+    .rest {
+      display: block;
+    }
   }
 </style>

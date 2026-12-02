@@ -3,7 +3,8 @@ import { test } from "@playwright/test";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { keepLanguage, langs, pages } from "../e2e/support/site";
-import { openPage, outDir, sizes, tablet } from "./support";
+import { enlargePlayersText } from "../e2e/support/text-scale";
+import { narrowPhones, openPage, outDir, sizes, tablet } from "./support";
 
 // Each picture has the name of the mock-up's picture of the same thing, which pair_shots.py pairs it with.
 
@@ -156,8 +157,8 @@ for (const [name, scrolled] of [
   });
 }
 
-// About: what the mock-up has no picture of. The page between the phone and the wide layout, the Credits on their
-// own, the players' table on a phone at the start and at the end of its scroll, and the table's box with the focus on it.
+// About: what the mock-up has no picture of. The page between the phone and the wide layout, the Credits on their own,
+// the players' table at three phone widths, with the focus on its box, and with the text enlarged and the box scrolled.
 const dictionaries = { en, ro };
 
 for (const lang of langs) {
@@ -197,30 +198,46 @@ for (const lang of langs) {
     });
   }
 
-  for (const end of [false, true]) {
-    test(`${lang}-about-table-phone${end ? "-end" : ""}`, async ({ browser }) => {
-      const page = await openPage(browser, sizes[1], lang, "about");
-      const box = page.locator("[data-scroll-x]");
-      if (end) {
-        await box.evaluate((element) => {
-          element.scrollLeft = element.scrollWidth;
-        });
-        await page.waitForFunction(() => {
-          const element = document.querySelector("[data-scroll-x]") as HTMLElement;
-          return element.scrollLeft + element.clientWidth >= element.scrollWidth - 1;
-        });
-      }
-      const place = await box.evaluate((element) => {
+  // The table fits at every phone width, where the mock-up's scrolls sideways.
+  for (const size of [sizes[1], ...narrowPhones]) {
+    test(`${lang}-about-table-${size.viewport.width}`, async ({ browser }) => {
+      const page = await openPage(browser, size, lang, "about");
+      const place = await page.locator("[data-scroll-x]").evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { y: rect.top + scrollY, height: rect.height };
       });
       await page.screenshot({
-        path: join(outDir, `${lang}-about-table-phone${end ? "-end" : ""}.png`),
-        clip: { x: 0, y: place.y - 24, width: sizes[1].viewport.width, height: place.height + 48 },
+        path: join(outDir, `${lang}-about-table-${size.viewport.width}.png`),
+        clip: { x: 0, y: place.y - 24, width: size.viewport.width, height: place.height + 48 },
         fullPage: true,
         animations: "disabled",
       });
       await page.context().close();
     });
   }
+
+  // What the box is for: the text enlarged twice, which makes it scroll, with the box scrolled to its end.
+  test(`${lang}-about-table-enlarged-end`, async ({ browser }) => {
+    const page = await openPage(browser, sizes[1], lang, "about");
+    await enlargePlayersText(page, 2);
+    const box = page.locator("[data-scroll-x]");
+    await box.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await page.waitForFunction(() => {
+      const element = document.querySelector("[data-scroll-x]") as HTMLElement;
+      return element.scrollWidth > element.clientWidth && element.scrollLeft + element.clientWidth >= element.scrollWidth - 1;
+    });
+    const place = await box.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { y: rect.top + scrollY, height: rect.height };
+    });
+    await page.screenshot({
+      path: join(outDir, `${lang}-about-table-enlarged-end.png`),
+      clip: { x: 0, y: place.y - 24, width: sizes[1].viewport.width, height: place.height + 48 },
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.context().close();
+  });
 }

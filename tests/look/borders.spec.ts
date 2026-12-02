@@ -8,6 +8,8 @@ import { openMockup, openPage, outDir, sizes } from "./support";
 // the viewer's buttons and picture are held to the canvas's numbers; the Windows files of Downloads are all it shows.
 
 interface Element {
+  /** Set where the site differs from the mock-up on a phone on purpose, with the departure's number and what it is. */
+  phoneNote?: string;
   name: string;
   /** What the mock-up sets for the box. */
   note: string;
@@ -78,12 +80,19 @@ const ABOUT: Element[] = [
     site: "main > section:nth-of-type(3) > .columns > .score",
     mockup: "main > section:nth-of-type(3) > div > div:nth-of-type(2)",
   },
-  { name: "The players' table box", note: "no set size", site: "main > section:nth-of-type(4) > [data-scroll-x]", mockup: "main > section:nth-of-type(4) > div:nth-of-type(2)" },
+  {
+    name: "The players' table box",
+    note: "no set size",
+    site: "main > section:nth-of-type(4) > [data-scroll-x]",
+    mockup: "main > section:nth-of-type(4) > div:nth-of-type(2)",
+    phoneNote: "M22: the table fits the phone, so its rows are taller",
+  },
   {
     name: "The table's first column",
     note: "240 px inside 22 px of padding",
     site: "main > section:nth-of-type(4) thead th:nth-of-type(1)",
     mockup: "main > section:nth-of-type(4) thead th:nth-of-type(1)",
+    phoneNote: "M22: on a phone the column is as wide as its longest name, with 16 px of padding",
   },
   { name: "A repository card", note: "no set size", site: "main > section:nth-of-type(5) ul > li:nth-of-type(1) > a", mockup: "main > section:nth-of-type(5) ul > li:nth-of-type(1) > a" },
 ];
@@ -183,9 +192,12 @@ test.afterAll(() => {
     "(an ornament's diamond by its own size, since it is turned). The last column is the site's minus the mock-up's.",
     "Downloads: the badge's text and the widths that follow a card's text differ, since the site shows the real release.",
     "",
-    "| Page | Element | The mock-up sets | Width x height | Mock-up | Site | Site minus mock-up |",
-    "|---|---|---|---|---|---|---|",
-    ...rows.map((row) => `| ${row.page} | ${row.element.name} | ${row.element.note} | ${row.size} | ${dims(row.mockup)} | ${dims(row.site)} | ${delta(row.site, row.mockup)} |`),
+    "| Page | Element | The mock-up sets | Width x height | Mock-up | Site | Site minus mock-up | Note |",
+    "|---|---|---|---|---|---|---|---|",
+    ...rows.map(
+      (row) =>
+        `| ${row.page} | ${row.element.name} | ${row.element.note} | ${row.size} | ${dims(row.mockup)} | ${dims(row.site)} | ${delta(row.site, row.mockup)} | ${row.size === "phone" ? (row.element.phoneNote ?? "") : ""} |`,
+    ),
     "",
     "## The viewer's buttons and picture, which the static mock-up cannot show",
     "",

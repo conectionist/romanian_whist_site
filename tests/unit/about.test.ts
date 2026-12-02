@@ -218,6 +218,18 @@ describe("the computer players", () => {
     }
   });
 
+  it("have one row whose name is drawn in two lines where the table is tight: the grouped one, with a first word to break after", () => {
+    expect(computerPlayers.filter((row) => row.nameInTwoLines).map((row) => row.id)).toEqual(["reckonerOthers"]);
+    for (const [lang, family] of [
+      ["en", "Reckoner"],
+      ["ro", "Socotitor"],
+    ] as const) {
+      const name = dictionaries[lang].players.rows.reckonerOthers.name;
+      expect(name.slice(0, name.indexOf(" ")), lang).toBe(family);
+      expect(name.slice(name.indexOf(" ") + 1).trim(), lang).not.toBe("");
+    }
+  });
+
   it("are robots in Romanian and computer players in English, never bots or opponents", () => {
     expect(ro.about.players.title).toBe("Nouă roboți");
     expect(en.about.players.title).toBe("Nine computer players");

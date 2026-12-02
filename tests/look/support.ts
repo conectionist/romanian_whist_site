@@ -24,6 +24,12 @@ export type Size = (typeof sizes)[number];
 /** A width between the two, where a page's columns change; the mock-up has no picture of it. */
 export const tablet = { name: "tablet", suffix: "-tablet", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 } as const;
 
+/** The widths of a phone smaller than the mock-up's, where About's table has the least room. */
+export const narrowPhones = [
+  { name: "360", suffix: "-360", viewport: { width: 360, height: 740 }, deviceScaleFactor: 2 },
+  { name: "320", suffix: "-320", viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 },
+] as const;
+
 export const pathOf = (id: PageId) => pages.find((page) => page.id === id)?.path ?? "/";
 
 export interface OpenOptions {
@@ -34,7 +40,7 @@ export interface OpenOptions {
 }
 
 /** A page of the site, at the mock-up's height when it is one of the four the mock-up has. */
-export async function openPage(browser: Browser, size: Size | typeof tablet, lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
+export async function openPage(browser: Browser, size: Size | typeof tablet | (typeof narrowPhones)[number], lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: size.viewport, deviceScaleFactor: size.deviceScaleFactor, bypassCSP: true });
   await keepLanguage(context);
   await stubPlatform(context, platform);
@@ -43,7 +49,7 @@ export async function openPage(browser: Browser, size: Size | typeof tablet, lan
   }
   const page = await context.newPage();
   await page.goto(id === "notFound" ? (lang === "en" ? "/en/404/" : "/no-such-page/") : address(lang, pathOf(id)));
-  if (id !== "notFound" && size.name !== "tablet") {
+  if (id !== "notFound" && (size.name === "wide" || size.name === "phone")) {
     await setPageHeight(page, mockupHeights[lang][id][size.name]);
   }
   await page.evaluate(() => document.fonts.ready);

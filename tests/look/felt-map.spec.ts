@@ -212,14 +212,17 @@ test.afterAll(() => {
     "",
     "## The texts that a box which scrolls cuts off at first",
     "",
-    "On a phone About's table of computer players is wider than its box. Each of its texts that is not whole in",
-    "view at first is read again with the box scrolled to its end, against the ground drawn then, and is counted once, above and here.",
+    "A page with a box that scrolls sideways is read again with the box scrolled to its end, against the ground drawn then, and each",
+    "text that was not whole in view at first is counted once, above and here. About's table of computer players fits a phone (M22), so",
+    "nothing of it is cut off and the list says none.",
     "",
     "| Page | Token | Text | y | Contrast | Needed | On |",
     "|---|---|---|---|---|---|---|",
-    ...washUses
-      .filter((use) => use.scrolled)
-      .map((use) => `| ${use.page} | \`${use.token}\` ${use.color} | ${use.text} | ${use.y} | ${use.ratio.toFixed(2)} | ${use.needed} | ${use.against} |`),
+    ...(washUses.some((use) => use.scrolled)
+      ? washUses
+          .filter((use) => use.scrolled)
+          .map((use) => `| ${use.page} | \`${use.token}\` ${use.color} | ${use.text} | ${use.y} | ${use.ratio.toFixed(2)} | ${use.needed} | ${use.against} |`)
+      : ["| none | | | | | | |"]),
     "",
     "## The mock-up's texts on the felt, in the site's colours",
     "",
