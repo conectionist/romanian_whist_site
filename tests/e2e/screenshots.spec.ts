@@ -62,6 +62,19 @@ async function openFrom(page: Page, index = 0): Promise<void> {
   await expect(viewer(page)).toHaveJSProperty("open", true);
 }
 
+/**
+ * Presses Escape and waits for the dialog's close event, which comes as a task of its own: the script puts the
+ * viewer in order (its picture, the focus) when it runs, so what the page shows is settled only after it.
+ */
+async function closeWithEscape(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const dialog = document.querySelector("#screenshot-viewer") as HTMLDialogElement;
+    (window as unknown as { closeSeen: Promise<void> }).closeSeen = new Promise<void>((resolve) => dialog.addEventListener("close", () => resolve(), { once: true }));
+  });
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as unknown as { closeSeen: Promise<void> }).closeSeen);
+}
+
 /** Where the focus is: in the open viewer, in the browser's own controls (the page has none), or on a part of the page behind. */
 const focusAt = (page: Page) =>
   page.evaluate(() => {
@@ -303,12 +316,7 @@ for (const lang of langs) {
       const tile = tiles(page).nth(4);
       await openFrom(page, 4);
       // The browser puts the focus back by itself when the dialog closes, and the close event, where the script does, comes a moment later: wait for it.
-      await page.evaluate(() => {
-        const dialog = document.querySelector("#screenshot-viewer") as HTMLDialogElement;
-        (window as unknown as { closeSeen: Promise<void> }).closeSeen = new Promise<void>((resolve) => dialog.addEventListener("close", () => resolve(), { once: true }));
-      });
-      await page.keyboard.press("Escape");
-      await page.evaluate(() => (window as unknown as { closeSeen: Promise<void> }).closeSeen);
+      await closeWithEscape(page);
       await expect(tile).toBeFocused();
 
       // Not focused at all, as Safari leaves a clicked link: a click that comes from a script.
@@ -504,8 +512,7 @@ for (const lang of langs) {
 
     test("does nothing with the arrow keys when it is closed, and takes no key of the page", async ({ page }) => {
       await openFrom(page);
-      await page.keyboard.press("Escape");
-      await expect(viewer(page)).not.toHaveJSProperty("open", true);
+      await closeWithEscape(page);
       const before = await shownIn(page);
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowLeft");
