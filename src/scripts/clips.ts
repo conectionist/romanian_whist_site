@@ -3,7 +3,8 @@
 // the browser's controls are there and nothing plays by itself.
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-// How much of a clip has to show for it to start by itself; the visitor may start it when less shows, and it plays while any does.
+// How much of a clip has to show for it to start by itself. The visitor may start it when less shows,
+// and it plays while any of it does.
 const ENOUGH = 0.35;
 // An open dialog covers the page with a ground that is a little see-through, and its button can't be reached from behind it.
 const covered = (): boolean => document.querySelector("dialog[open]") !== null;

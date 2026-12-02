@@ -625,14 +625,15 @@ with Previous, Next and Close buttons. Focus starts on Close. Escape closes it (
 behaviour), and so does a click on its dark ground, if the press and the click were both on it. The
 left and right arrow keys move through the pictures **while the dialog is open** (the listener is on
 the dialog, never the document), Previous and Next go round at both ends, and the order follows the
-current filter. While a picture loads, the one that was there is not shown, in a box the size it will be, so
-a caption is never under another picture; one that arrives after the visitor has moved on is ignored. Focus returns to the tile that opened it, set by the script, since Safari doesn't
+current filter. While a picture loads, the one that was there is not shown, in a box the size it
+will be, so a caption is never under another picture; one that arrives after the visitor has moved
+on is ignored. Focus returns to the tile that opened it, set by the script, since Safari doesn't
 focus a clicked link. The page behind doesn't scroll while it is open. On a phone, Previous and Next
-sit below the picture, in a row under its caption, and a swipe moves too: the first finger makes it, a second one down makes it a
-pinch, which moves nothing, and the visitor can pinch-zoom the picture. While zoomed in, the browser
-pans the picture both ways and no drag is a swipe; zoomed back out, the swipe works again.
-In a window too short for the picture, its caption and the buttons, the dialog scrolls: nothing is cut
-off above, and no button lies on the caption or on the picture.
+sit below the picture, in a row under its caption, and a swipe moves too: the first finger makes it,
+a second one down makes it a pinch, which moves nothing, and the visitor can pinch-zoom the picture.
+While zoomed in, the browser pans the picture both ways and no drag is a swipe; zoomed back out, the
+swipe works again. In a window too short for the picture, its caption and the buttons, the dialog
+scrolls: nothing is cut off above, and no button lies on the caption or on the picture.
 
 **The clips** start by themselves when a third of them shows, and only if the visitor hasn't asked for
 less motion; a visitor's pause sticks, and under reduced motion nothing plays until Play. A clip the

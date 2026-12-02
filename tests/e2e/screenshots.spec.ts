@@ -368,8 +368,8 @@ for (const lang of langs) {
       expect(Math.abs((await viewer(page).locator("figcaption").boundingBox())!.y - caption.y)).toBeLessThan(3);
     });
 
-    // The caption stays put when the picture comes, in a window as tall as a desktop's and as one on a big screen, for a picture that is
-    // wider than tall and for the terminal's, which is square and never grows past its own size.
+    // The caption stays put when the picture comes, in a desktop's window and in a big screen's, for a picture
+    // that is wider than tall and for the terminal's, which is square and never grows past its own size.
     for (const [windowName, size] of [
       ["1440 x 900", { width: 1440, height: 900 }],
       ["2560 x 1300", { width: 2560, height: 1300 }],
@@ -677,7 +677,8 @@ for (const lang of langs) {
       await quiet.waitForTimeout(700);
       expect(await paused(), "a fifth is too little to start by itself").toBe(true);
 
-      // The visitor presses its button, of which a part is in view (a fifth of a small clip is little more than the button), and it plays.
+      // The visitor presses its button, of which a part is in view (a fifth of a small clip is little more than it),
+      // and it plays.
       const place = (await button.boundingBox())!;
       expect(place.y + place.height).toBeGreaterThan(10);
       expect(place.y).toBeLessThan(viewport.height);
@@ -886,7 +887,8 @@ for (const lang of langs) {
       await page.context().close();
     });
 
-    // A real pinch: two touch points of the browser's own input, which zoom the visual viewport; the page's pointer events are not made up.
+    // A real pinch: two touch points of the browser's own input zoom the visual viewport, and the page's pointer
+    // events are not made up.
     test("while the visitor is zoomed in, a sideways drag pans the picture and moves nothing; zoomed out, a swipe moves on", async ({ browser }) => {
       const page = await phone(browser, lang);
       await tiles(page).first().tap();
@@ -966,8 +968,8 @@ for (const lang of langs) {
   });
 }
 
-// The viewer in windows of every shape: its three buttons never lie on its text or on its picture, nothing is out of reach above the
-// top of what scrolls, and the picture and the caption can both be reached, by scrolling in the dialog where they don't fit.
+// The viewer in windows of every shape: its three buttons never lie on its text or its picture, nothing is out of
+// reach above the top of what scrolls, and the picture and the caption can both be reached by scrolling the dialog.
 interface Rect {
   x: number;
   y: number;

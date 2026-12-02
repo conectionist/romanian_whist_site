@@ -127,7 +127,8 @@ for (const [name, lang, pause] of [
   });
 }
 
-// The viewer in a window as short as a phone held on its side, at the top and scrolled to the end, which the mock-up has no picture of.
+// The viewer in a window as short as a phone held on its side, at the top and scrolled to the end: the mock-up has
+// no picture of it.
 for (const [name, scrolled] of [
   ["en-screenshot-viewer-short", false],
   ["en-screenshot-viewer-short-end", true],
