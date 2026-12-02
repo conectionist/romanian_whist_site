@@ -9,6 +9,9 @@
 > its title and an empty body; phase 5 builds it
 > ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
+>
+> **What the finished phases left open is in one list, [§19](#19-left-to-do).** Read it before
+> starting a phase.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -47,6 +50,7 @@ do.
 16. [Risks](#16-risks)
 17. [Decisions, with defaults](#17-decisions-with-defaults)
 18. [References](#18-references)
+19. [Left to do](#19-left-to-do)
 
 ---
 
@@ -1456,7 +1460,8 @@ which makes its pull requests go against the feature branch. When the feature br
 ## 15. Phases
 
 Each phase has a branch and a pull request. Its outcome is written under it when it closes: what was
-built, what the owner decided, and where the build departed from this plan. Sizes are relative: S,
+built, what the owner decided, and where the build departed from this plan. What it leaves open
+also goes into [§19](#19-left-to-do), the one list of what is left to do. Sizes are relative: S,
 M, L.
 
 ### 15.1 Branches and tags
@@ -1511,7 +1516,8 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
    run the same way, by a fresh opus reviewer at extra-high effort, of the fix commits. The owner
    decides.
 9. **The outcome** is written under the phase in this plan, with the pictures linked in the closing
-   message.
+   message. In the same commit, [§19](#19-left-to-do) is brought up to date: what the phase leaves
+   open is added, and what it settled is taken out.
 10. **The merge.** The main agent asks the owner first, then merges the phase's pull request into
    the feature branch.
 
@@ -2118,7 +2124,10 @@ Dependabot file by PR #2, merged into `master`):
     `github.io` sub-path that means a verification `<meta>` tag in Home's `<head>` or a file in
     `public/`, deployed with the site, which the owner generates in each tool first;
   - then, the owner deciding each, small pull requests in the other repositories that link to the
-    site: the READMEs, and the browser client's About.
+    site: the READMEs, and the browser client's About;
+  - **a small pull request against `master` that takes `target-branch: site/v1` out of
+    `.github/dependabot.yml`,** so that Dependabot's updates go to `master` once the feature
+    branch is merged ([§14.6](#146-ci-and-automation)).
 - **Done when:** the site is live at `conectionist.github.io/romanian_whist_site`, the deploy's
   release data has been seen to work in the three ways above, the scheduled rebuild has run once
   by itself, the sitemap is submitted, and the owner approves.
@@ -2257,3 +2266,57 @@ The plan assumes each default until the owner decides otherwise.
 - GitHub's REST API: [the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release).
 - GitHub Pages: custom domains, and deploying with Actions.
 - WAI-ARIA Authoring Practices: the disclosure (the menus) and the modal dialog (the viewer).
+
+---
+
+## 19. Left to do
+
+Everything a finished phase left open, in one place, so that it is not only in that phase's
+outcome. Last brought up to date on 2026-12-02, after phase 4.
+
+**How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
+the phase leaves open here, and takes out what it settled
+([§15.2](#152-how-each-phase-runs)). An item leaves the list when it is done, or when the owner
+says it will not be done. "Left by" names the phase whose outcome has the details.
+
+### Waiting for a phase
+
+| What | Left by | Where it is dealt with |
+|---|---|---|
+| The Rules links, `/about/#rules`, in the footer and on Home, have no target. `tools/check_links.mjs` lets them pass from a named list, `KNOWN_MISSING_ANCHORS`, which must be empty again | Phases 1 to 4 | Phase 5, which builds About and its `#rules` |
+| Whether About has the ornament. The mock-up's About has none, and [§5.5](#55-the-parts-every-page-uses) names the pages that have one | Phase 2 | Phase 5 |
+| The content-security-policy as a `<meta>` in the build for GitHub Pages, and its tests. Today only Caddy sends it, as a header | Phase 1 | Phase 6 |
+| The structured data on Home (JSON-LD) | Phase 2 | Phase 6 |
+| Screenshots was tried on one real phone, Android in Brave. Safari on iOS and Firefox are untried, and no test runs in them | Phase 4 | Phase 6, in its last look at every page |
+| The viewer's picture has its caption as its alternative text, as in the mock-up, so a screen reader hears the caption twice | Phase 4 | Phase 6, in its screen reader pass |
+| `deploy.yml` has never run: GitHub runs it only from `master`. Its token and its strict mode are untried | Phases 1 and 3 | Phase 7, whose work lists the three checks |
+| `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
+| The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 8, which weighs it |
+
+### Waiting for the owner's word
+
+No phase is waiting for these. Each is small, and the owner can settle any of them at any time.
+
+| What | Left by | The choice |
+|---|---|---|
+| Downloads' first note says "tot ce îi trebuie jocului e în arhivă" in Romanian, and the AppImage and the terminal's files are not archives. It is the mock-up's sentence; the English one says "in the download" | Phase 3 | Keep it, or the owner gives another sentence |
+| In the viewer, on a phone held on its side, Close scrolls away with the picture. A tap on the dark ground still closes it | Phase 4 | Leave it, or keep Close in view while the viewer scrolls |
+| A clip's pause button is 46 px whole, and the viewer's round buttons are 48 and 52 px whole | Phase 4 | Leave it, or make them alike |
+
+### Not tested, or not traced
+
+| What | Left by | What it would take |
+|---|---|---|
+| On Downloads, the panel of a system whose file is missing has no test of its markup: the real releases have every file, and the unit tests don't draw components | Phase 3 | A build from a recorded answer with a file missing, and a browser test on it |
+| On Downloads with macOS picked, the Desktop warning's first line breaks one word later than in the mock-up's picture, in a box of the same width. Phase 2 found the browser that drew the mock-up's pictures behind a difference of this kind | Phase 3 | Drawing the mock-up in the tests' browser, as `sections.spec` does for the pages |
+| Two fixes of the viewer and the clips have no test: the rule that hides a closed viewer in a browser without `<dialog>`, and a clip acting on its newest crossing of the screen | Phase 4 | Nothing practical: Chromium can't show the first, and the second can't be forced |
+
+### Waiting for something outside this repository
+
+| What | Left by | When |
+|---|---|---|
+| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads and Screenshots | Phase 4 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it |
+| TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
+
+The things that wait for a reason of their own, such as the Android app, a news page and the
+macOS requirement, are under [Later, when there is a reason](#later-when-there-is-a-reason).
