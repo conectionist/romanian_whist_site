@@ -179,7 +179,92 @@ export const en = {
       terminalFinalResults: "The final results, printed when the game ends.",
     },
   },
-  about: { title: "About the game" },
+  about: {
+    title: "About the game",
+    subtitle: "Say how many tricks you will take. Then take exactly that many.",
+    tocLabel: "On this page",
+    game: {
+      title: "The game",
+      paragraphs: [
+        "Romanian Whist is a trick-taking card game for 2 to 6 players. Every round, each player bids how many tricks they will take, and the whole point is to be exactly right.",
+        "A game runs 1-8-1, one card up to eight and back down, or 8-1-8, the other way round. In a forehead round you see everyone's card but your own. In a hidden round nobody sees anything before bidding.",
+        "The rules are enforced for you: cards you may not play are greyed out, and the one bid the last bidder may not make is unavailable.",
+      ],
+      alt: "A forehead round in the desktop client: everyone's card is shown but your own",
+      caption: "A forehead round: you see everyone's card but your own.",
+    },
+    rules: {
+      title: "Rules and scoring",
+      steps: {
+        deal: { title: "The deal", text: "Every player is dealt the same number of cards, and the next card off the deck is turned up as trump. Rounds of eight cards have no trump." },
+        bidding: {
+          title: "The bidding",
+          text: "Everyone bids how many tricks they will take. The last bidder may not make the bids add up to the number of tricks, so somebody is always going to be wrong.",
+        },
+        play: {
+          title: "The play",
+          text: "Follow the suit that was led if you can. If you can't, you must play a trump if you have one. The highest trump wins the trick, or the highest card of the suit led if no trump was played.",
+        },
+      },
+      score: {
+        caption: "At the end of a round",
+        rows: {
+          exact: { label: "You took exactly what you bid", value: "5 + your bid" },
+          missed: { label: "You missed", value: "minus the difference" },
+          exactStreak: { label: "5th exact bid in a row", value: "+10 bonus" },
+          missStreak: { label: "5th miss in a row", value: "−10" },
+        },
+        note: "One-card rounds don't count towards streaks. The highest total at the end of the game wins.",
+      },
+      detail: { before: "Every detail, including the round schedules, is in the engine's ", link: "rules document", after: "." },
+    },
+    players: {
+      toc: "Computer players",
+      title: "Nine computer players",
+      subtitle: "Each seat can play a different one. Pick a gentle table, or one that counts every card.",
+      columns: { name: "Computer player", how: "How it plays" },
+      rows: {
+        random: { name: "Random", how: "Bids a random legal number and plays a random legal card." },
+        firstCard: { name: "First card", how: "Bids 0 (or 1 when 0 is barred) and plays the first legal card in its hand." },
+        lowRisk: { name: "Low risk", how: "Bids the tricks its hand will take anyway, then wins them cheaply." },
+        ducking: { name: "Ducking", how: "Bids 0 no matter what, and gets rid of its high cards whenever they can't win." },
+        cyborg: { name: "Cyborg", how: "Works out exact odds for every card, bids the count with the best expected score, and re-plans every trick." },
+        reckonerAlpha: { name: "Reckoner Alpha", how: "Imagines no deals and plays by rule, but sometimes plays a random card." },
+        reckonerOthers: {
+          name: "Reckoner Beta, Gamma, Delta",
+          how: "Imagine possible deals before each card and play what does best across them. Beta sometimes plays at random; Gamma and Delta never do.",
+        },
+      },
+    },
+    source: {
+      title: "Open source",
+      subtitle: "One C++20 engine holds every rule and every computer player. Each version of the game is a client of it, so they all play exactly the same game.",
+      repos: {
+        engine: { name: "Engine", text: "The rules, the scoring and the computer players. No user interface." },
+        desktop: { name: "Desktop", text: "The desktop app for Windows, Linux and macOS." },
+        terminal: { name: "Terminal", text: "The game in a terminal, played from the keyboard." },
+        server: { name: "Server", text: "Runs the online tables and solo games for the browser client." },
+        browser: { name: "Browser", text: "The page you play online in, in the desktop app's look." },
+      },
+    },
+    credits: {
+      title: "Credits",
+      cards: { label: "Card art", link: "Vector Playing Cards", after: " by Byron Knoll, released into the public domain." },
+      fonts: {
+        label: "Fonts",
+        before: "Playfair Display, Cormorant Garamond and Alegreya Sans, under the ",
+        link: "SIL Open Font License",
+        after: ".",
+      },
+      portraits: { label: "Portraits", text: "The players' portraits in the screenshots were generated with AI image tools (ChatGPT, Meta AI, Lumo and Claude)." },
+      android: {
+        label: "Android robot",
+        before: "The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the ",
+        link: "Creative Commons 3.0 Attribution License",
+        after: ".",
+      },
+    },
+  },
   notFound: {
     title: "This card isn't in the deck.",
     line: "The page you asked for doesn't exist, or it has moved.",

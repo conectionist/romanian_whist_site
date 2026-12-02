@@ -16,4 +16,12 @@ export const links = {
     terminal: `${github}/romanian_whist_terminal/releases`,
   },
   issues: `${github}/romanian_whist_desktop/issues`,
+  // The rules the About page summarises, in English only.
+  rules: `${github}/romanian_whist_engine/blob/master/docs/RULES.md`,
+  // What About's credits link to: the card art, the fonts' licence and the Android robot's.
+  credits: {
+    cards: "https://opengameart.org/content/playing-cards-vector-png",
+    fonts: "https://openfontlicense.org/",
+    android: "https://creativecommons.org/licenses/by/3.0/",
+  },
 } as const;
