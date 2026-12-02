@@ -309,6 +309,39 @@ for (const lang of langs) {
     });
   }
 
+  // The picture is drawn up to 919 px wide, and a sharp screen asks for more pixels than that: the file the browser picks is the
+  // smallest that is as wide as the drawn width times the density, or the widest there is.
+  test.describe(`${url}, the forehead picture on screens of every density`, () => {
+    for (const [width, density] of [
+      [1440, 1],
+      [768, 2],
+      [1024, 2],
+      [390, 3],
+    ] as const) {
+      test(`loads a file as wide as the picture is drawn times ${density}, at ${width} px`, async ({ browser }) => {
+        const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: density });
+        await keepLanguage(context);
+        const page = await context.newPage();
+        await page.goto(url);
+        const image = page.locator("#game figure img");
+        await expect.poll(() => image.evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth)).toBeGreaterThan(0);
+        const drawn = await image.evaluate((picture: HTMLImageElement) => ({ width: picture.getBoundingClientRect().width, file: new URL(picture.currentSrc).pathname }));
+        // The picture's naturalWidth is in CSS pixels, so the width of the file the browser chose is read from the file.
+        const file = await (await page.request.get(drawn.file)).body();
+        const fileWidth = (await sharp(file).metadata()).width as number;
+        const offered = ((await page.locator("#game figure source").first().getAttribute("srcset")) ?? "").split(",").map((candidate) => Number(candidate.trim().split(/\s+/)[1].replace("w", "")));
+        const asked = drawn.width * density;
+        console.log(`${url} at ${width} px, ${density}x: drawn ${drawn.width} px, asked ${Math.round(asked)}, file ${fileWidth} px, ${file.length} bytes`);
+        expect(Math.max(...offered), "the widest file is the source's own width").toBe(1920);
+        expect(fileWidth, drawn.file).toBeGreaterThanOrEqual(Math.min(asked, 1920));
+        expect(offered, drawn.file).toContain(fileWidth);
+        // And no wider than it has to be: the smallest file that is wide enough.
+        expect(fileWidth, drawn.file).toBe(Math.min(...offered.filter((candidate) => candidate >= asked), 1920));
+        await context.close();
+      });
+    }
+  });
+
   test.describe(`${url}, the footer's and Home's Rules links and the language menu`, () => {
     test("the footer's Rules link lands on #rules, with its heading in view", async ({ page }) => {
       await page.goto(address(lang, "/downloads/"));

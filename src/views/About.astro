@@ -29,7 +29,8 @@ const chips = [
 // The picture is as wide as the frame's inside: about half the row where the text sits beside it,
 // and the whole row, less the frame's padding and border, where it doesn't.
 const sizes = "(max-width: 600px) calc(100vw - 50px), (max-width: 1033px) calc(100vw - 114px), (max-width: 1179px) calc(50vw - 37px), 553px";
-const widths = [480, 720, 1106];
+// The picture is drawn up to 919 px wide, which a screen of three times the density asks 2757 px of: the widths go up to the source's own 1920 px, no further.
+const widths = [480, 720, 1106, 1440, 1920];
 const [avif, webp] = await Promise.all([
   getImage({ src: foreheadRound, widths, sizes, format: "avif" }),
   getImage({ src: foreheadRound, widths, sizes, format: "webp" }),
