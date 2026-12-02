@@ -1,3 +1,4 @@
+import { en } from "../../src/i18n/en";
 import { PHONE } from "./support/mockup";
 import { PICK_KEY, address, expect, langs, pages, test } from "./support/site";
 
@@ -138,7 +139,8 @@ test.describe("at 390 px", () => {
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "true");
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole("link")).toHaveText(["Play Online", "Downloads", "Screenshots", "About"]);
+    // The game's link opens a new tab, which it says after its text.
+    await expect(panel.getByRole("link")).toHaveText([`Play Online ${en.newTab}`, "Downloads", "Screenshots", "About"]);
     await expect(panel.locator('[aria-current="page"]')).toHaveText("Screenshots");
     for (const link of await panel.getByRole("link").all()) {
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(52);

@@ -1,6 +1,8 @@
 ---
 import Icon from "./Icon.astro";
+import NewTab from "./NewTab.astro";
 import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
 import { pagePaths } from "../data/pages";
 import { localizedPath, t, type Lang } from "../i18n";
 
@@ -22,7 +24,7 @@ const downloads = localizedPath(lang, pagePaths.downloads);
   <div class="chips">
     <a class="chip" href={downloads}><Icon name="monitor" size={20} />{text.bandDesktop}</a>
     <a class="chip" href={downloads}><Icon name="terminal" size={20} />{text.bandTerminal}</a>
-    <a class="chip" href={links.game}><Icon name="globe" size={20} />{text.bandBrowser}</a>
+    <a class="chip" href={links.game} {...newTab}><Icon name="globe" size={20} />{text.bandBrowser}<NewTab lang={lang} /></a>
     <span class="chip soon"><Icon name="android" size={20} />{text.bandAndroid}</span>
   </div>
 </section>

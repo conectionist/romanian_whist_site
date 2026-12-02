@@ -138,7 +138,11 @@ async function draw(page: Page, boxSelectors: string[] = []): Promise<{ sections
         }
         const range = document.createRange();
         range.selectNodeContents(element);
+        // A phrase hidden from sight has a box of its own that is not drawn, so the text is measured as if it were not there.
+        const phrases = element.querySelectorAll<HTMLElement>(".visually-hidden");
+        phrases.forEach((phrase) => (phrase.style.display = "none"));
         const box = pageBox(range.getBoundingClientRect());
+        phrases.forEach((phrase) => (phrase.style.display = ""));
         blocks.push({
           tag: element.tagName.toLowerCase(),
           text: spoken.map((node) => (node.textContent ?? "").trim()).join(" ").replace(/\s+/g, " "),

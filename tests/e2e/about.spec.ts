@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import { computerPlayers } from "../../src/data/computer-players";
 import { links } from "../../src/data/links";
@@ -15,6 +15,14 @@ const GOOGLE = "The Android robot is reproduced or modified from work created an
 // The colours of --good and --bad, as the browser writes them.
 const GOOD = "rgb(159, 220, 179)";
 const BAD = "rgb(242, 165, 142)";
+
+/** What a sentence says to the eye: its text without the phrase that a screen reader adds to its links that open a new tab. */
+const drawnText = (sentence: Locator) =>
+  sentence.evaluate((element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll(".visually-hidden").forEach((hidden) => hidden.remove());
+    return copy.textContent;
+  });
 
 /** Waits until the page is at exactly this path and hash: a link into the other language's page, whose path ends the same way, does not pass. */
 const expectAt = (page: Page, path: string, hash: string) => expect(page).toHaveURL((at) => at.pathname + at.hash === `${path}#${hash}`);
@@ -201,7 +209,7 @@ for (const lang of langs) {
       const { detail } = about.rules;
       const sentence = page.locator("#rules .detail");
       // Exactly, so that a space between the words and the link can't go missing.
-      expect(await sentence.textContent()).toBe(detail.before + detail.link + detail.after);
+      expect(await drawnText(sentence)).toBe(detail.before + detail.link + detail.after);
       const link = sentence.getByRole("link", { name: detail.link });
       await expect(link).toHaveAttribute("href", links.rules);
       await expect(link).toHaveAttribute("hreflang", "en");
@@ -250,26 +258,27 @@ for (const lang of langs) {
       await expect(page.locator("#credits dt")).toHaveText([credits.cards.label, credits.fonts.label, credits.portraits.label, credits.android.label]);
       const sentence = (index: number) => rows.nth(index).locator("dd");
       // Exactly, so that a space between the words and a link can't go missing.
-      expect(await sentence(0).textContent()).toBe(credits.cards.link + credits.cards.after);
-      expect(await sentence(1).textContent()).toBe(credits.fonts.before + credits.fonts.link + credits.fonts.after);
-      expect(await sentence(2).textContent()).toBe(credits.portraits.text);
-      expect(await sentence(3).textContent()).toBe(GOOGLE);
+      expect(await drawnText(sentence(0))).toBe(credits.cards.link + credits.cards.after);
+      expect(await drawnText(sentence(1))).toBe(credits.fonts.before + credits.fonts.link + credits.fonts.after);
+      expect(await drawnText(sentence(2))).toBe(credits.portraits.text);
+      expect(await drawnText(sentence(3))).toBe(GOOGLE);
       expect(credits.android.before + credits.android.link + credits.android.after).toBe(GOOGLE);
 
       const found = page.locator("#credits a");
-      await expect(found).toHaveText([credits.cards.link, credits.fonts.link, credits.android.link]);
+      // Each link's text, and after it the phrase of its opening a new tab.
+      await expect(found).toHaveText([credits.cards.link, credits.fonts.link, credits.android.link].map((link) => `${link} ${text.newTab}`));
       expect(await found.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")))).toEqual([links.credits.cards, links.credits.fonts, links.credits.android]);
       expect(await found.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("hreflang")))).toEqual(["en", "en", "en"]);
 
       // The English words are marked on the Romanian page, and the English page marks nothing of its own.
       if (lang === "ro") {
-        await expect(page.locator("#credits [lang]")).toHaveCount(3);
+        await expect(page.locator("#credits [lang]:not(.visually-hidden)")).toHaveCount(3);
         await expect(sentence(3)).toHaveAttribute("lang", "en");
         await expect(found.nth(0)).toHaveAttribute("lang", "en");
         await expect(found.nth(1)).toHaveAttribute("lang", "en");
         expect(await sentence(2).evaluate((element) => element.closest("[lang]")?.getAttribute("lang"))).toBe("ro");
       } else {
-        await expect(page.locator("#credits [lang]")).toHaveCount(0);
+        await expect(page.locator("#credits [lang]:not(.visually-hidden)")).toHaveCount(0);
       }
       expect(await found.nth(2).evaluate((element) => element.closest("[lang]")?.getAttribute("lang"))).toBe("en");
     });

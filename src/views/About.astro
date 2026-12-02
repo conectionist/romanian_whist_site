@@ -2,11 +2,13 @@
 import { getImage } from "astro:assets";
 import foreheadRound from "../assets/screenshots/desktop-forehead-round.png";
 import Credits from "../components/Credits.astro";
+import NewTab from "../components/NewTab.astro";
 import PlayerTable from "../components/PlayerTable.astro";
 import RepoList from "../components/RepoList.astro";
 import RulesSteps from "../components/RulesSteps.astro";
 import ScoreTable from "../components/ScoreTable.astro";
 import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
 import { pagePaths } from "../data/pages";
 import Base from "../layouts/Base.astro";
 import { localizedPath, t, type Lang } from "../i18n";
@@ -68,7 +70,7 @@ const fallback = webp.srcSet.values[webp.srcSet.values.length - 1].url;
       <RulesSteps lang={lang} />
       <ScoreTable lang={lang} />
     </div>
-    <p class="detail">{page.rules.detail.before}<a class="link-inline" href={links.rules} hreflang="en">{page.rules.detail.link}</a>{page.rules.detail.after}</p>
+    <p class="detail">{page.rules.detail.before}<a class="link-inline" href={links.rules} hreflang="en" {...newTab}>{page.rules.detail.link}<NewTab lang={lang} /></a>{page.rules.detail.after}</p>
   </section>
 
   {/* The table's box is the region this heading names, and two regions with one name fail axe, so the section has no name of its own. */}

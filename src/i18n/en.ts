@@ -2,6 +2,8 @@
 export const en = {
   brand: "Romanian Whist",
   skipToContent: "Skip to content",
+  // Said after the text of every link that opens another site in a new tab.
+  newTab: "(opens in a new tab)",
   languages: { en: "English", ro: "Română" },
   languageCodes: { en: "EN", ro: "RO" },
   clients: { desktop: "Desktop", terminal: "Terminal", browser: "Browser", server: "Server" },

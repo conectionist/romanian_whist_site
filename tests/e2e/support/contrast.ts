@@ -170,6 +170,11 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
     const style = getComputedStyle(element);
     const range = document.createRange();
     range.selectNodeContents(element);
+    // A phrase hidden from sight has a box of its own that is not drawn, so the text is measured as if it were not there.
+    const phrases = element.querySelectorAll<HTMLElement>(".visually-hidden");
+    phrases.forEach((phrase) => (phrase.style.display = "none"));
+    const drawn = range.getBoundingClientRect();
+    phrases.forEach((phrase) => (phrase.style.display = ""));
     const size = parseFloat(style.fontSize);
     const weight = Number(style.fontWeight) || 400;
     const scroller = element.closest<HTMLElement>("[data-scroll-x]");
@@ -185,7 +190,7 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
 
     return {
       selector,
-      box: pageBox(range.getBoundingClientRect()),
+      box: pageBox(drawn),
       view,
       color: style.color,
       large: size >= 24 || (size >= 18.66 && weight >= 700),

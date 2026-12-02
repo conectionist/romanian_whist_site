@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
-// nothing is inline that the content-security-policy would block, and the language script is a
-// classic script. --pages checks the build made for GitHub Pages.
+// nothing is inline that the content-security-policy would block, the language script is a
+// classic script, and a link opens a new tab if and only if it leaves the site and downloads
+// no file. --pages checks the build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { en } from "../src/i18n/en.ts";
+import { ro } from "../src/i18n/ro.ts";
 import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -15,9 +18,22 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 // Links to sections that the pages don't have yet. Each is printed, and a link that isn't here fails.
 export const KNOWN_MISSING_ANCHORS = [];
 
+// What a link that opens a new tab says to a screen reader, in the language of the page.
+const NEW_TAB = { en: en.newTab, ro: ro.newTab };
+// An <a> with what is inside it, and a <span> with its text, for the hidden phrase.
+const ANCHOR = /<a\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/a>/g;
+const SPAN = /<span\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([^<]*)<\/span>/g;
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTRIBUTE = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 const ADDRESS_ATTRIBUTES = new Set(["href", "src", "poster", "action", "data"]);
+
+function attributesOf(source) {
+  const attributes = new Map();
+  for (const [, key, double, single, bare] of source.matchAll(ATTRIBUTE)) {
+    attributes.set(key.toLowerCase(), decode(double ?? single ?? bare ?? ""));
+  }
+  return attributes;
+}
 
 function decode(value) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -66,6 +82,60 @@ function walk(dir) {
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
+}
+
+/**
+ * What is wrong with the links of a page that opens a new tab or ought to. A link opens one when it leaves the site,
+ * which its address says, and downloads no file, which its data-file says: it has target="_blank", rel="noopener" and
+ * the hidden phrase, in the page's language. Every other link has none of the three.
+ */
+export function newTabProblems(html, lang, origin) {
+  const problems = [];
+  const phrase = NEW_TAB[lang];
+  // A page in no language the site has is reported for that, and has no phrase to look for.
+  if (phrase === undefined) {
+    return problems;
+  }
+  for (const [, rest, inner] of html.matchAll(ANCHOR)) {
+    const attributes = attributesOf(rest);
+    const href = attributes.get("href");
+    if (href === undefined) {
+      continue;
+    }
+    const words = decode(inner.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 40);
+    const named = `the link ${href} "${words}"`;
+    const absolute = /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href);
+    const leaves = absolute && !(origin !== null && new URL(href, origin).origin === origin);
+    const download = attributes.has("data-file");
+    if (download && decodeURIComponent(new URL(href, origin ?? "http://site.invalid").pathname.split("/").pop() ?? "") !== attributes.get("data-file")) {
+      problems.push(`${named} has data-file ${attributes.get("data-file")}, which its address does not name`);
+    }
+    const says = [...inner.matchAll(SPAN)].some(([, own, text]) => {
+      const span = attributesOf(own);
+      return (span.get("class") ?? "").split(/\s+/).includes("visually-hidden") && span.get("lang") === lang && decode(text).trim() === phrase;
+    });
+    const opens = attributes.has("target");
+    if (leaves && !download) {
+      if (attributes.get("target") !== "_blank") {
+        problems.push(`${named} leaves the site and has no target="_blank"`);
+      }
+      if (!(attributes.get("rel") ?? "").split(/\s+/).includes("noopener")) {
+        problems.push(`${named} opens a new tab and has no rel="noopener"`);
+      }
+      if (!says) {
+        problems.push(`${named} opens a new tab and does not say so: the hidden phrase "${phrase}" in a visually-hidden span with lang="${lang}" is missing`);
+      }
+    } else {
+      const kind = download ? "downloads a file" : "stays in the site";
+      if (opens) {
+        problems.push(`${named} ${kind} and has a target`);
+      }
+      if (says) {
+        problems.push(`${named} ${kind} and says it opens a new tab`);
+      }
+    }
+  }
+  return problems;
 }
 
 /** The problems of the site built in `dir` and served under `base`, and the known ones it has. */
@@ -194,6 +264,10 @@ export function checkSite(dir, base) {
         fail(`${script.attributes.get("src")} has an import or an export, so it is not a classic script`);
       }
     }
+
+    // The page's own address, from its canonical link: a 404 page has none, and every absolute address there leaves the site.
+    const canonical = page.tags.find((tag) => tag.name === "link" && tag.attributes.get("rel") === "canonical")?.attributes.get("href");
+    newTabProblems(page.html, lang, canonical ? new URL(canonical).origin : null).forEach(fail);
   }
 
   for (const file of files.filter((path) => path.endsWith(".css"))) {

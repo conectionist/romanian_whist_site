@@ -68,6 +68,11 @@ describe("the dictionaries", () => {
     expect(text.desktop.starts.tarball).toContain("bin/romanian_whist_desktop");
   });
 
+  it("has the phrase that a link which opens a new tab says to a screen reader, in each language", () => {
+    expect(en.newTab).toBe("(opens in a new tab)");
+    expect(ro.newTab).toBe("(se deschide într-o filă nouă)");
+  });
+
   it("t() gives each language its own dictionary", () => {
     expect(t("ro")).toBe(ro);
     expect(t("en")).toBe(en);

@@ -1,6 +1,8 @@
 ---
 import Icon from "./Icon.astro";
+import NewTab from "./NewTab.astro";
 import { links } from "../data/links";
+import { leavesSite, newTab } from "../data/new-tab";
 import { pagePaths } from "../data/pages";
 import { localizedPath, t, type Lang } from "../i18n";
 
@@ -68,7 +70,10 @@ const commitLine = commit === "unknown" ? text.commitUnknown : text.commit.repla
           <ul>
             {column.items.map((item) => (
               <li>
-                <a href={item.href}>{item.label}</a>
+                <a href={item.href} {...(leavesSite(item.href) ? newTab : {})}>
+                  {item.label}
+                  {leavesSite(item.href) && <NewTab lang={lang} />}
+                </a>
               </li>
             ))}
           </ul>

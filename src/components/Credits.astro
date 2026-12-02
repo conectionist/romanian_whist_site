@@ -1,5 +1,7 @@
 ---
+import NewTab from "./NewTab.astro";
 import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
 import { t, type Lang } from "../i18n";
 
 interface Props {
@@ -15,11 +17,11 @@ const foreign = lang === "ro" ? "en" : undefined;
 <dl class="credits">
   <div class="row">
     <dt>{credits.cards.label}</dt>
-    <dd><a class="link-inline" href={links.credits.cards} hreflang="en" lang={foreign}>{credits.cards.link}</a>{credits.cards.after}</dd>
+    <dd><a class="link-inline" href={links.credits.cards} hreflang="en" lang={foreign} {...newTab}>{credits.cards.link}<NewTab lang={lang} /></a>{credits.cards.after}</dd>
   </div>
   <div class="row">
     <dt>{credits.fonts.label}</dt>
-    <dd>{credits.fonts.before}<a class="link-inline" href={links.credits.fonts} hreflang="en" lang={foreign}>{credits.fonts.link}</a>{credits.fonts.after}</dd>
+    <dd>{credits.fonts.before}<a class="link-inline" href={links.credits.fonts} hreflang="en" lang={foreign} {...newTab}>{credits.fonts.link}<NewTab lang={lang} /></a>{credits.fonts.after}</dd>
   </div>
   <div class="row">
     <dt>{credits.portraits.label}</dt>
@@ -27,7 +29,7 @@ const foreign = lang === "ro" ? "en" : undefined;
   </div>
   <div class="row">
     <dt>{credits.android.label}</dt>
-    <dd lang={foreign}>{credits.android.before}<a class="link-inline" href={links.credits.android} hreflang="en">{credits.android.link}</a>{credits.android.after}</dd>
+    <dd lang={foreign}>{credits.android.before}<a class="link-inline" href={links.credits.android} hreflang="en" {...newTab}>{credits.android.link}<NewTab lang={lang} /></a>{credits.android.after}</dd>
   </div>
 </dl>
 
