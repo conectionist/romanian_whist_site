@@ -9,8 +9,8 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
 **Status:** being built. The base is in place: the project, the look, the header and footer, both
-languages and the choice between them, the tests, Docker and CI. Home and Downloads are built;
-Screenshots and About have their titles, and their content comes next.
+languages and the choice between them, the tests, Docker and CI. The four pages are built: Home,
+Downloads, Screenshots and About. What is left is the finishing and the release.
 
 - [`docs/site-plan.md`](docs/site-plan.md) is the plan: the technology, every page, and the phases
   that build it.

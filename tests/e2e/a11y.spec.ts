@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { groundOf, luminance, measure, textFacts, type ContrastResult } from "./support/contrast";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "./support/mockup";
 import { stubPlatform } from "./support/platform";
+import { enlargePlayersText } from "./support/text-scale";
 import { everyPage, keepLanguage } from "./support/site";
 
 type AxeResults = Awaited<ReturnType<AxeBuilder["analyze"]>>;
@@ -66,7 +67,8 @@ async function expectAccessible(page: Page, results: AxeResults, within = "body"
     facts.push(await textFacts(page, selector));
   }
   const ground = await groundOf(page);
-  const measured = facts.flatMap((fact) => measure(fact, ground));
+  // A text that a scrolling box has cut off entirely is not drawn, and there is nothing to read.
+  const measured = facts.filter((fact) => !fact.cutOff).flatMap((fact) => measure(fact, ground));
   expect(measured.filter((result) => !result.passes).map(summary)).toEqual([]);
   return measured;
 }
@@ -192,6 +194,36 @@ for (const { name, viewport } of sizes) {
       await page.context().close();
     });
   }
+}
+
+// Nothing of the table of computer players is cut off on a phone, as it fits. A visitor who enlarges the text makes its box scroll,
+// and what the box hides is measured where it is shown: with the text at three times its size, the browser's largest, and the
+// box scrolled to its end. The test says first that something is cut off, so that it can't pass for nothing.
+for (const { lang, url } of everyPage.filter((candidate) => candidate.id === "about")) {
+  test(`${url} with the text enlarged and the players' table scrolled to its end is accessible, phone`, async ({ browser }) => {
+    const page = await open(browser, PHONE, url);
+    await enlargePlayersText(page, 3);
+    await setPageHeight(page, mockupHeights[lang].about.phone);
+    const box = page.locator("[data-scroll-x]");
+    await box.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await expect.poll(() => box.evaluate((element) => element.scrollLeft + element.clientWidth >= element.scrollWidth - 1)).toBe(true);
+    expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth), "the box scrolls").toBeGreaterThan(100);
+    const name = "#opponents tbody th";
+    const shown = await textFacts(page, name);
+    const whole = await page.locator(name).first().evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().width;
+    });
+    expect(shown.box.width, "part of the first column's first name is cut off").toBeLessThan(whole - 1);
+
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+    await expectAccessible(page, results);
+    await page.context().close();
+  });
 }
 
 // An open menu covers the page under it, so only the header is checked.

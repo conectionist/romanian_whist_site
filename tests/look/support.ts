@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Browser, Page } from "@playwright/test";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "../e2e/support/mockup";
-import type { Box } from "../e2e/support/contrast";
+import { clipToView, type Box, type View } from "../e2e/support/contrast";
 import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-4";
+export const PHASE = "phase-5";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -24,6 +24,15 @@ export type Size = (typeof sizes)[number];
 /** A width between the two, where a page's columns change; the mock-up has no picture of it. */
 export const tablet = { name: "tablet", suffix: "-tablet", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 } as const;
 
+/** A phone held on its side, wider than the mock-up's phone and still under the width where About's columns have room. */
+export const sidewaysPhone = { name: "667", suffix: "-667", viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 } as const;
+
+/** The widths of a phone smaller than the mock-up's, where About's table has the least room. */
+export const narrowPhones = [
+  { name: "360", suffix: "-360", viewport: { width: 360, height: 740 }, deviceScaleFactor: 2 },
+  { name: "320", suffix: "-320", viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 },
+] as const;
+
 export const pathOf = (id: PageId) => pages.find((page) => page.id === id)?.path ?? "/";
 
 export interface OpenOptions {
@@ -34,7 +43,7 @@ export interface OpenOptions {
 }
 
 /** A page of the site, at the mock-up's height when it is one of the four the mock-up has. */
-export async function openPage(browser: Browser, size: Size | typeof tablet, lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
+export async function openPage(browser: Browser, size: Size | typeof tablet | typeof sidewaysPhone | (typeof narrowPhones)[number], lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: size.viewport, deviceScaleFactor: size.deviceScaleFactor, bypassCSP: true });
   await keepLanguage(context);
   await stubPlatform(context, platform);
@@ -43,7 +52,7 @@ export async function openPage(browser: Browser, size: Size | typeof tablet, lan
   }
   const page = await context.newPage();
   await page.goto(id === "notFound" ? (lang === "en" ? "/en/404/" : "/no-such-page/") : address(lang, pathOf(id)));
-  if (id !== "notFound" && size.name !== "tablet") {
+  if (id !== "notFound" && (size.name === "wide" || size.name === "phone")) {
     await setPageHeight(page, mockupHeights[lang][id][size.name]);
   }
   await page.evaluate(() => document.fonts.ready);
@@ -94,6 +103,8 @@ export async function openMockup(browser: Browser, size: Size, lang: Lang, file:
 }
 
 export interface TextOnFelt {
+  /** The element's place among the `main *` of the page, so that the same text can be found again in another state of the page. */
+  id: number;
   color: string;
   box: Box;
   large: boolean;
@@ -105,10 +116,10 @@ export interface TextOnFelt {
  * `.felt` in the mock-up), or, with `on: "wash"`, every other: the texts on a wash or a card.
  */
 export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" = "felt"): Promise<{ texts: TextOnFelt[]; height: number }> {
-  return page.evaluate(([stopSelector, wanted]) => {
-    const texts: TextOnFelt[] = [];
+  const found = await page.evaluate(([stopSelector, wanted]) => {
+    const texts: (TextOnFelt & { view: View | null })[] = [];
     const felt = document.querySelector(stopSelector);
-    for (const element of document.querySelectorAll<HTMLElement>("main *")) {
+    for (const [id, element] of [...document.querySelectorAll<HTMLElement>("main *")].entries()) {
       const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
       // Text that is there for screen readers only is not read against anything.
       if (own.length === 0 || element.getClientRects().length === 0 || element.closest(".visually-hidden")) {
@@ -129,14 +140,23 @@ export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" 
       const range = document.createRange();
       range.selectNodeContents(element);
       const rect = range.getBoundingClientRect();
+      const scroller = element.closest<HTMLElement>("[data-scroll-x]");
+      const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft + scrollX;
       const fontSize = parseFloat(style.fontSize);
       texts.push({
+        id,
         color: style.color,
         box: { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height },
+        view: scroller && { left: inside as number, right: (inside as number) + scroller.clientWidth },
         large: fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700),
         text: (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
       });
     }
     return { texts, height: document.documentElement.scrollHeight };
   }, [stop, on] as const);
+  const shown = found.texts.flatMap(({ view, box, ...text }) => {
+    const clipped = clipToView(box, view);
+    return clipped.cutOff ? [] : [{ ...text, box: clipped.box }];
+  });
+  return { texts: shown, height: found.height };
 }

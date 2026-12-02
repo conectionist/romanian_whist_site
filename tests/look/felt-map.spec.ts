@@ -1,9 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "@playwright/test";
-import { contrast, groundOf, luminance, parseColor, toHex, type Rgb } from "../e2e/support/contrast";
+import { contrast, groundOf, luminance, parseColor, toHex, type Pixels, type Rgb } from "../e2e/support/contrast";
 import { langs, pages } from "../e2e/support/site";
-import { openMockup, openPage, outDir, sizes, tablet, textsOnFelt, tokensByHex } from "./support";
+import { openMockup, openPage, outDir, sizes, tablet, textsOnFelt, tokensByHex, type TextOnFelt } from "./support";
 
 // The felt of each page at the mock-up's height: its lightest pixel in every 100 px band, and the
 // contrast of each text colour on it: where the mock-up puts text of that colour straight on the
@@ -41,6 +41,8 @@ interface Use {
   needed: number;
   ratio: number;
   against: string;
+  /** Set for a text that a box which scrolls cuts off at first, and that is read with the box scrolled to its end. */
+  scrolled?: true;
 }
 
 /** The mock-up's own texts on its felt, and the site's. */
@@ -68,6 +70,26 @@ for (const size of [...sizes, tablet]) {
         const own = await textsOnFelt(page, "body");
         const washed = await textsOnFelt(page, "body", "wash");
         const ground = await groundOf(page);
+
+        // A box that scrolls shows only part of a table, so the page is read again with the box scrolled to its end, against the ground drawn then.
+        // A text in view both times is read once, where more of it shows.
+        const reads = new Map<number, { text: TextOnFelt; ground: Pixels; scrolled: boolean }>(washed.texts.map((text) => [text.id, { text, ground, scrolled: false }]));
+        const narrow = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-scroll-x]")].some((box) => box.scrollWidth > box.clientWidth));
+        if (narrow) {
+          await page.evaluate(() => {
+            for (const box of document.querySelectorAll<HTMLElement>("[data-scroll-x]")) {
+              box.scrollLeft = box.scrollWidth;
+            }
+          });
+          await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>("[data-scroll-x]")].every((box) => box.scrollLeft + box.clientWidth >= box.scrollWidth - 1));
+          const atEnd = await groundOf(page);
+          for (const text of (await textsOnFelt(page, "body", "wash")).texts) {
+            const before = reads.get(text.id);
+            if (before === undefined || text.box.width > before.text.box.width) {
+              reads.set(text.id, { text, ground: atEnd, scrolled: true });
+            }
+          }
+        }
         await page.context().close();
 
         const rows = [];
@@ -86,11 +108,21 @@ for (const size of [...sizes, tablet]) {
         }
 
         // What a wash or a card is made of is part of the ground the text is read on.
-        for (const text of washed.texts) {
+        for (const { text, ground: seenOn, scrolled } of [...reads.values()].sort((a, b) => a.text.id - b.text.id)) {
           const { rgb, alpha } = parseColor(text.color);
           const token = `${(siteByHex.get(toHex(rgb)) ?? []).join(" / ") || `(no token) ${toHex(rgb)}`}${alpha < 1 ? ` at ${Math.round(alpha * 100)}%` : ""}`;
-          const { ratio, against } = ground.lowestContrast(rgb, text.box, alpha);
-          washUses.push({ page: name, token, color: toHex(rgb), text: text.text, y: Math.round(text.box.y), needed: text.large ? 3 : 4.5, ratio, against: toHex(against) });
+          const { ratio, against } = seenOn.lowestContrast(rgb, text.box, alpha);
+          washUses.push({
+            page: name,
+            token,
+            color: toHex(rgb),
+            text: text.text,
+            y: Math.round(text.box.y),
+            needed: text.large ? 3 : 4.5,
+            ratio,
+            against: toHex(against),
+            ...(scrolled ? { scrolled: true as const } : {}),
+          });
         }
 
         // The mock-up has no picture at this width.
@@ -177,6 +209,22 @@ test.afterAll(() => {
     "a card's panel or the gold button, measured against the pixels of that background.",
     "",
     ...report(washUses),
+    "",
+    "## The texts that a box which scrolls cuts off at first",
+    "",
+    "A page with a box that scrolls sideways is read again with the box scrolled to its end, against the ground drawn then, and each",
+    "text that was not whole in view at first is counted once, above and here.",
+    washUses.some((use) => use.scrolled)
+      ? "The texts below were cut off at first."
+      : "No text was cut off at first: About's table of computer players fits a phone (M22), and the list says none.",
+    "",
+    "| Page | Token | Text | y | Contrast | Needed | On |",
+    "|---|---|---|---|---|---|---|",
+    ...(washUses.some((use) => use.scrolled)
+      ? washUses
+          .filter((use) => use.scrolled)
+          .map((use) => `| ${use.page} | \`${use.token}\` ${use.color} | ${use.text} | ${use.y} | ${use.ratio.toFixed(2)} | ${use.needed} | ${use.against} |`)
+      : ["| none | | | | | | |"]),
     "",
     "## The mock-up's texts on the felt, in the site's colours",
     "",

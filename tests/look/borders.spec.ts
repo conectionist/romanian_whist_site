@@ -8,6 +8,8 @@ import { openMockup, openPage, outDir, sizes } from "./support";
 // the viewer's buttons and picture are held to the canvas's numbers; the Windows files of Downloads are all it shows.
 
 interface Element {
+  /** Set where the site differs from the mock-up on a phone on purpose, with the departure's number and what it is. */
+  phoneNote?: string;
   name: string;
   /** What the mock-up sets for the box. */
   note: string;
@@ -62,6 +64,39 @@ const SCREENSHOTS: Element[] = [
   { name: "The terminal clip's picture", note: "the frame's width, its own height", site: `${MOCKUP_CLIPS}:nth-of-type(2) video`, mockup: `${MOCKUP_CLIPS}:nth-of-type(2) > img` },
 ];
 
+const ABOUT: Element[] = [
+  { name: "A contents chip", note: "44 px high inside a 1 px border", site: "main > section:nth-of-type(1) > nav > a:nth-of-type(1)", mockup: "main > section:nth-of-type(1) > nav > a:nth-of-type(1)" },
+  {
+    name: "A step's number",
+    note: "40 x 40 inside a 1 px border",
+    site: "main > section:nth-of-type(3) li:nth-of-type(1) > .number",
+    mockup: "main > section:nth-of-type(3) > div > div:nth-of-type(1) > div:nth-of-type(1) > span",
+  },
+  { name: "The picture's frame", note: "480 px inside its padding and border", site: "main > section:nth-of-type(2) > figure", mockup: "main > section:nth-of-type(2) > figure" },
+  { name: "The picture", note: "the frame's width, its own height", site: "main > section:nth-of-type(2) > figure img", mockup: "main > section:nth-of-type(2) > figure img" },
+  {
+    name: "The score panel",
+    note: "340 px inside its padding and border",
+    site: "main > section:nth-of-type(3) > .columns > .score",
+    mockup: "main > section:nth-of-type(3) > div > div:nth-of-type(2)",
+  },
+  {
+    name: "The players' table box",
+    note: "no set size",
+    site: "main > section:nth-of-type(4) > [data-scroll-x]",
+    mockup: "main > section:nth-of-type(4) > div:nth-of-type(2)",
+    phoneNote: "M22: the table fits the phone, so its rows are taller",
+  },
+  {
+    name: "The table's first column",
+    note: "240 px inside 22 px of padding",
+    site: "main > section:nth-of-type(4) thead th:nth-of-type(1)",
+    mockup: "main > section:nth-of-type(4) thead th:nth-of-type(1)",
+    phoneNote: "M22: on a phone the column is as wide as its longest name, with 16 px of padding",
+  },
+  { name: "A repository card", note: "no set size", site: "main > section:nth-of-type(5) ul > li:nth-of-type(1) > a", mockup: "main > section:nth-of-type(5) ul > li:nth-of-type(1) > a" },
+];
+
 // The canvas sets these as a border box (a button is one), so the 1 px border is inside the size.
 const VIEWER: ViewerElement[] = [
   { name: "The viewer's Close", note: "48 x 48 inside a 1 px border", site: "#screenshot-viewer .close", expected: { width: 48, height: 48 } },
@@ -75,6 +110,7 @@ const VIEWER: ViewerElement[] = [
 const PAGES = [
   { id: "downloads", elements: DOWNLOADS },
   { id: "screenshots", elements: SCREENSHOTS },
+  { id: "about", elements: ABOUT },
 ] as const;
 
 interface Box {
@@ -156,9 +192,12 @@ test.afterAll(() => {
     "(an ornament's diamond by its own size, since it is turned). The last column is the site's minus the mock-up's.",
     "Downloads: the badge's text and the widths that follow a card's text differ, since the site shows the real release.",
     "",
-    "| Page | Element | The mock-up sets | Width x height | Mock-up | Site | Site minus mock-up |",
-    "|---|---|---|---|---|---|---|",
-    ...rows.map((row) => `| ${row.page} | ${row.element.name} | ${row.element.note} | ${row.size} | ${dims(row.mockup)} | ${dims(row.site)} | ${delta(row.site, row.mockup)} |`),
+    "| Page | Element | The mock-up sets | Width x height | Mock-up | Site | Site minus mock-up | Note |",
+    "|---|---|---|---|---|---|---|---|",
+    ...rows.map(
+      (row) =>
+        `| ${row.page} | ${row.element.name} | ${row.element.note} | ${row.size} | ${dims(row.mockup)} | ${dims(row.site)} | ${delta(row.site, row.mockup)} | ${row.size === "phone" ? (row.element.phoneNote ?? "") : ""} |`,
+    ),
     "",
     "## The viewer's buttons and picture, which the static mock-up cannot show",
     "",

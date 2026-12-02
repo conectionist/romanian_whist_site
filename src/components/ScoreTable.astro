@@ -1,0 +1,97 @@
+---
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const score = t(lang).about.rules.score;
+// What a row does to the score: a gain is green, a loss is red.
+const rows = [
+  { ...score.rows.exact, tone: "good" },
+  { ...score.rows.missed, tone: "bad" },
+  { ...score.rows.exactStreak, tone: "good" },
+  { ...score.rows.missStreak, tone: "bad" },
+];
+---
+
+<div class="score">
+  <table>
+    <caption>{score.caption}</caption>
+    <tbody>
+      {
+        rows.map((row) => (
+          <tr>
+            <th scope="row">{row.label}</th>
+            <td class={row.tone}>{row.value}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <p class="note">{score.note}</p>
+</div>
+
+<style>
+  /* The design's padding is outside the width it gives the panel. */
+  .score {
+    box-sizing: content-box;
+    flex: 1 1 340px;
+    min-width: 0;
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+
+  caption {
+    padding-bottom: 10px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  tr:not(:last-child) {
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 20%, transparent);
+  }
+
+  th,
+  td {
+    padding: 10px 0;
+  }
+
+  th {
+    text-align: left;
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  td {
+    text-align: right;
+    font-weight: 700;
+  }
+
+  .good {
+    color: var(--good);
+  }
+
+  .bad {
+    color: var(--bad);
+  }
+
+  .note {
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--ink-faint);
+  }
+</style>

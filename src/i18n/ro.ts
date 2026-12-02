@@ -181,7 +181,93 @@ export const ro: Dictionary = {
       terminalFinalResults: "Rezultatele finale, afișate la sfârșitul jocului.",
     },
   },
-  about: { title: "Despre joc" },
+  about: {
+    title: "Despre joc",
+    subtitle: "Spune câte mâini faci. Apoi fă exact atâtea.",
+    tocLabel: "Pe această pagină",
+    game: {
+      title: "Jocul",
+      paragraphs: [
+        "Whist e un joc de cărți pentru 2 până la 6 jucători. În fiecare rundă, fiecare jucător licitează câte mâini va face, iar totul e să nimerească exact.",
+        "Un joc merge 1-8-1, de la o carte până la opt și înapoi, sau 8-1-8, invers. La Fruntea vezi cartea fiecăruia, în afară de a ta. La Neveul nimeni nu vede nimic înainte de licitație.",
+        "Regulile sunt aplicate pentru tine: cărțile pe care nu le poți juca sunt estompate, iar licitația pe care ultimul nu o poate face nu e disponibilă.",
+      ],
+      alt: "Fruntea în aplicația desktop: se vede cartea fiecăruia, în afară de a ta",
+      caption: "Fruntea: vezi cartea fiecăruia, în afară de a ta.",
+    },
+    rules: {
+      title: "Reguli și punctaj",
+      steps: {
+        deal: { title: "Împărțirea", text: "Fiecare jucător primește același număr de cărți, iar următoarea carte din pachet se întoarce ca atu. Rundele de 8 cărți nu au atu." },
+        bidding: {
+          title: "Licitația",
+          text: "Fiecare licitează câte mâini va face. Ultimul nu poate licita astfel încât totalul să fie egal cu numărul de mâini, așa că cineva va greși sigur.",
+        },
+        play: {
+          title: "Jocul",
+          text: "Pui din culoarea de jos dacă poți. Dacă nu poți, trebuie să pui atu, dacă ai. Cel mai mare atu câștigă mâna, sau cea mai mare carte din culoarea de jos, dacă nu s-a pus atu.",
+        },
+      },
+      score: {
+        caption: "La sfârșitul unei runde",
+        rows: {
+          exact: { label: "Ai făcut exact cât ai licitat", value: "5 + licitația" },
+          missed: { label: "Ai greșit", value: "minus diferența" },
+          exactStreak: { label: "A 5-a licitație exactă la rând", value: "+10 bonus" },
+          missStreak: { label: "A 5-a greșeală la rând", value: "−10" },
+        },
+        note: "Rundele de o carte nu se numără la serii. Câștigă cel cu cel mai mare total la sfârșitul jocului.",
+      },
+      detail: { before: "Toate detaliile, inclusiv ordinea rundelor, sunt în ", link: "regulamentul motorului de joc", after: " (în engleză)." },
+    },
+    players: {
+      toc: "Roboții",
+      title: "Nouă roboți",
+      subtitle: "Fiecare loc poate avea alt robot. Alege o masă blândă sau una care numără fiecare carte.",
+      columns: { name: "Robot", how: "Cum joacă" },
+      rows: {
+        random: { name: "Aleatoriu", how: "Licitează la întâmplare un număr permis și joacă la întâmplare o carte permisă." },
+        firstCard: { name: "Prima carte", how: "Licitează 0, sau 1 când 0 e interzis, și joacă prima carte permisă pe care o are." },
+        lowRisk: { name: "Risc mic", how: "Licitează mâinile pe care cărțile lui le fac oricum, apoi le câștigă ieftin." },
+        ducking: { name: "Eschivă", how: "Licitează 0 orice ar fi și scapă de cărțile mari ori de câte ori nu pot câștiga." },
+        cyborg: { name: "Cyborg", how: "Calculează șansele exacte ale fiecărei cărți, licitează numărul cu cel mai bun scor așteptat și își reface planul la fiecare mână." },
+        reckonerAlpha: { name: "Socotitor Alfa", how: "Nu își imaginează împărțiri și joacă după reguli, dar uneori joacă o carte la întâmplare." },
+        reckonerOthers: {
+          name: "Socotitor Beta, Gama, Delta",
+          how: "Își imaginează împărțiri posibile înaintea fiecărei cărți și joacă ce iese cel mai bine în ele. Beta joacă uneori la întâmplare; Gama și Delta niciodată.",
+        },
+      },
+    },
+    source: {
+      title: "Cod sursă deschis",
+      subtitle: "Un singur motor de joc în C++20 conține toate regulile și toți roboții. Fiecare versiune a jocului se bazează pe el, așa că toate joacă exact același joc.",
+      repos: {
+        engine: { name: "Motorul de joc", text: "Regulile, punctajul și roboții. Fără interfață." },
+        desktop: { name: "Desktop", text: "Aplicația desktop pentru Windows, Linux și macOS." },
+        terminal: { name: "Terminal", text: "Jocul în terminal, jucat de la tastatură." },
+        server: { name: "Server", text: "Găzduiește mesele online și jocurile solo pentru pagina web." },
+        browser: { name: "Browser", text: "Pagina în care joci online, în stilul aplicației desktop." },
+      },
+    },
+    credits: {
+      title: "Mulțumiri",
+      cards: { label: "Grafica cărților", link: "Vector Playing Cards", after: " de Byron Knoll, în domeniul public." },
+      fonts: {
+        label: "Fonturi",
+        before: "Playfair Display, Cormorant Garamond și Alegreya Sans, sub licența ",
+        link: "SIL Open Font License",
+        after: ".",
+      },
+      portraits: { label: "Portrete", text: "Portretele jucătorilor din imagini au fost generate cu instrumente de inteligență artificială (ChatGPT, Meta AI, Lumo și Claude)." },
+      // Google's own wording, kept in English on both pages.
+      android: {
+        label: "Robotul Android",
+        before: "The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the ",
+        link: "Creative Commons 3.0 Attribution License",
+        after: ".",
+      },
+    },
+  },
   notFound: {
     title: "Cartea asta nu e în pachet.",
     line: "Pagina pe care ai cerut-o nu există sau a fost mutată.",

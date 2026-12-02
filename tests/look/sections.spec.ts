@@ -16,16 +16,23 @@ const SLUGS: Partial<Record<PageId, string[]>> = {
   home: ["hero", "features", "look", "how", "platforms"],
   downloads: ["top", "versions", "notes", "motto"],
   screenshots: ["top", "grid", "motion"],
+  about: ["top", "game", "rules", "players", "source", "credits"],
 };
 /**
  * The boxes of a page that pair_shots.py cuts out one by one, and what each is called, in order: the
- * cards of Downloads, and the tiles and clips of Screenshots. The site and the mock-up draw them in the same places.
+ * cards of Downloads, the tiles and clips of Screenshots, and About's frame, score panel, table's box and cards.
+ * The site and the mock-up draw them in the same places; where their markup differs, the mock-up has selectors of its own.
  */
-const BOXES: Partial<Record<PageId, { selectors: string[]; names: string[] }>> = {
+const BOXES: Partial<Record<PageId, { selectors: string[]; mockupSelectors?: string[]; names: string[] }>> = {
   downloads: { selectors: ["main > section:nth-of-type(2) > ul > li"], names: ["desktop", "terminal", "browser", "android"] },
   screenshots: {
     selectors: ["main > section:nth-of-type(2) > ul > li", "main > section:nth-of-type(3) > div:last-child > figure"],
     names: [...Array.from({ length: 8 }, (_, index) => `desktop-${index + 1}`), ...Array.from({ length: 4 }, (_, index) => `browser-${index + 1}`), ...Array.from({ length: 6 }, (_, index) => `terminal-${index + 1}`), "clip-desktop", "clip-terminal"],
+  },
+  about: {
+    selectors: ["main > section:nth-of-type(2) > figure", "main > section:nth-of-type(3) > .columns > .score", "main > section:nth-of-type(4) > [data-scroll-x]", "main > section:nth-of-type(5) > ul > li"],
+    mockupSelectors: ["main > section:nth-of-type(2) > figure", "main > section:nth-of-type(3) > div > div:nth-of-type(2)", "main > section:nth-of-type(4) > div:nth-of-type(2)", "main > section:nth-of-type(5) > ul > li"],
+    names: ["frame", "score", "table-box", "engine", "desktop", "terminal", "server", "browser"],
   },
 };
 const TOLERANCE = 0.5;
@@ -46,10 +53,34 @@ interface Drawn {
   blocks: Block[];
 }
 
+/**
+ * Where the site differs from the mock-up on purpose, and says so in the report: the departure's number and what it is.
+ * `blocks` are the tags of the texts it explains, so that a heading or a sentence of the same section is not taken for it.
+ */
+const DEPARTURES = [
+  {
+    number: "M22",
+    page: /^(en|ro)-about-phone$/,
+    section: "players",
+    card: "table-box",
+    blocks: ["th", "td"],
+    what: "the table fits the phone, where the mock-up's scrolls sideways, so its columns, lines and height differ",
+  },
+] as const;
+
+interface Departure {
+  number: string;
+  what: string;
+  blocks: string[];
+}
+const noteOf = (departure: Departure) => `${departure.number}: ${departure.what}`;
+
 interface Compared {
   /** The section's place among the page's, from 1; 0 for the header and the footer. */
   n: number;
   slug: string;
+  /** Set where the site differs from the mock-up on purpose. */
+  departure?: Departure;
   site: Box | null;
   mockup: Box | null;
   blocks: { text: string; site: Block | null; mockup: Block | null }[];
@@ -62,7 +93,7 @@ interface PageRecord {
   mockupHeight: number;
   sections: Compared[];
   /** The box of each card, tile or clip, on a page that has them. */
-  cards?: { name: string; site: Box; mockup: Box }[];
+  cards?: { name: string; site: Box; mockup: Box; departure?: Departure }[];
 }
 
 /** The header, the sections of `main` and the footer of a page, with the texts in each, and the boxes of its cards. */
@@ -79,12 +110,13 @@ async function draw(page: Page, boxSelectors: string[] = []): Promise<{ sections
           continue;
         }
         const isHeading = /^H[1-6]$/.test(element.tagName);
-        // A heading is one block, whatever it is made of inside.
-        if (!isHeading && element.closest("h1, h2, h3, h4, h5, h6")) {
+        // A heading, or the header of a table's row, is one block, whatever it is made of inside.
+        const whole = isHeading || element.tagName === "TH";
+        if (!whole && element.closest("h1, h2, h3, h4, h5, h6, th")) {
           continue;
         }
         const textNodes: Text[] = [];
-        if (isHeading) {
+        if (whole) {
           const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             textNodes.push(node as Text);
@@ -127,7 +159,7 @@ async function draw(page: Page, boxSelectors: string[] = []): Promise<{ sections
 /** What makes two texts the same one: its letters and digits, whatever the spacing and the punctuation. */
 const keyOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-function compare(id: PageId, site: Drawn[], mockup: Drawn[]): Compared[] {
+function compare(id: PageId, site: Drawn[], mockup: Drawn[], name: string): Compared[] {
   const isChrome = (drawn: Drawn) => drawn.tag === "header" || drawn.tag === "footer";
   const siteMain = site.filter((drawn) => !isChrome(drawn));
   const mockupMain = mockup.filter((drawn) => !isChrome(drawn));
@@ -153,7 +185,8 @@ function compare(id: PageId, site: Drawn[], mockup: Drawn[]): Compared[] {
         blocks.push({ text: block.text, site: null, mockup: block });
       }
     });
-    return { n, slug, site: s?.box ?? null, mockup: m?.box ?? null, blocks };
+    const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.section === slug);
+    return { n, slug, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}), site: s?.box ?? null, mockup: m?.box ?? null, blocks };
   });
 }
 
@@ -169,7 +202,7 @@ for (const size of sizes) {
         const site = await draw(sitePage, boxes?.selectors);
         await sitePage.context().close();
         const mockupPage = await openMockup(browser, size, lang, FILES[id]);
-        const mockup = await draw(mockupPage, boxes?.selectors);
+        const mockup = await draw(mockupPage, boxes?.mockupSelectors ?? boxes?.selectors);
         await mockupPage.context().close();
         const cards = site.cards.length === mockup.cards.length ? site.cards.map((box, index) => ({ name: boxes?.names[index] ?? String(index + 1), site: box, mockup: mockup.cards[index] })) : [];
         records.push({
@@ -177,8 +210,15 @@ for (const size of sizes) {
           scale: size.deviceScaleFactor,
           siteHeight: site.height,
           mockupHeight: mockup.height,
-          sections: compare(id, site.sections, mockup.sections),
-          ...(cards.length > 0 ? { cards } : {}),
+          sections: compare(id, site.sections, mockup.sections, name),
+          ...(cards.length > 0
+            ? {
+                cards: cards.map((card) => {
+                  const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.card === card.name);
+                  return { ...card, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}) };
+                }),
+              }
+            : {}),
         });
       });
     }
@@ -207,20 +247,28 @@ test.afterAll(() => {
       "",
       `The site is ${record.siteHeight} px high, the mock-up ${record.mockupHeight} px. ${both.length} texts are in both, and ${off.length} of them differ.`,
       "",
-      "| Section | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
-      "|---|---|---|---|",
+      ...(record.sections.some((section) => section.departure)
+        ? [
+            `On purpose, in the site plan: ${record.sections.flatMap((section) => (section.departure ? [noteOf(section.departure)] : [])).join("; ")}. The texts it explains are marked with its number below.`,
+            "",
+          ]
+        : []),
+      "| Section | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's | Note |",
+      "|---|---|---|---|---|",
       ...record.sections.map((section) => {
         const box = (b: Box | null) => (b ? `${Math.round(b.y)}, ${fixed(b.height)}` : "none");
         const delta = section.site && section.mockup ? fixed(section.site.height - section.mockup.height) : "";
-        return `| ${section.n === 0 ? "" : `${section.n} `}${section.slug} | ${box(section.site)} | ${box(section.mockup)} | ${delta} |`;
+        return `| ${section.n === 0 ? "" : `${section.n} `}${section.slug} | ${box(section.site)} | ${box(section.mockup)} | ${delta} | ${section.departure ? noteOf(section.departure) : ""} |`;
       }),
       "",
     );
     if (record.cards) {
       lines.push(
-        "| Card, tile or clip | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
-        "|---|---|---|---|",
-        ...record.cards.map((card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} |`),
+        "| Card, tile or clip | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's | Note |",
+        "|---|---|---|---|---|",
+        ...record.cards.map(
+          (card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} | ${card.departure ? noteOf(card.departure) : ""} |`,
+        ),
         "",
       );
     }
@@ -234,7 +282,15 @@ test.afterAll(() => {
       "",
     );
     if (off.length > 0) {
-      lines.push("| Section | Text | Site | Mock-up |", "|---|---|---|---|", ...off.map((block) => `| ${block.section.slug} | ${block.text.slice(0, 50)} | ${where(block.site)} | ${where(block.mockup)} |`), "");
+      lines.push(
+        "| Section | Text | Site | Mock-up |",
+        "|---|---|---|---|",
+        ...off.map((block) => {
+          const explained = block.section.departure?.blocks.includes((block.site as Block).tag);
+          return `| ${block.section.slug}${explained ? ` (${block.section.departure?.number})` : ""} | ${block.text.slice(0, 50)} | ${where(block.site)} | ${where(block.mockup)} |`;
+        }),
+        "",
+      );
     }
     const alone = blocks.filter((block) => !block.site || !block.mockup);
     if (alone.length > 0) {

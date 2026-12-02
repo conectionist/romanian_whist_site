@@ -131,8 +131,10 @@ export async function groundOf(page: Page): Promise<Pixels> {
 
 export interface TextFacts {
   selector: string;
-  /** The box of the text itself, in page coordinates, without the element's padding and border. */
+  /** The box of the text itself, in page coordinates, without the element's padding and border; inside a box that scrolls, only the part in view. */
   box: Box;
+  /** True when a box that scrolls has cut all of the text off, so that none of it is drawn. */
+  cutOff: boolean;
   color: string;
   /** Whether the text counts as large: 24 px, or 18.66 px bold. */
   large: boolean;
@@ -142,15 +144,37 @@ export interface TextFacts {
   text: string;
 }
 
+/** The sideways span of what a box that scrolls shows, inside its border, in page coordinates. */
+export interface View {
+  left: number;
+  right: number;
+}
+
+/**
+ * What a box that scrolls cuts off is not drawn, so it has no ground to be read against: only the part of a text
+ * in view counts, and a text the box has cut off entirely is not drawn at all. `view` is null for a text in no such box.
+ */
+export function clipToView(box: Box, view: View | null): { box: Box; cutOff: boolean } {
+  if (view === null) {
+    return { box, cutOff: false };
+  }
+  const left = Math.max(box.x, view.left);
+  const right = Math.min(box.x + box.width, view.right);
+  return { box: { ...box, x: left, width: Math.max(0, right - left) }, cutOff: right <= left };
+}
+
 /** What the contrast checks need to know of an element's text. */
 export async function textFacts(page: Page, selector: string): Promise<TextFacts> {
-  return page.locator(selector).first().evaluate((element, selector) => {
+  const found = await page.locator(selector).first().evaluate((element, selector) => {
     const pageBox = (rect: DOMRect) => ({ x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height });
     const style = getComputedStyle(element);
     const range = document.createRange();
     range.selectNodeContents(element);
     const size = parseFloat(style.fontSize);
     const weight = Number(style.fontWeight) || 400;
+    const scroller = element.closest<HTMLElement>("[data-scroll-x]");
+    const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft + scrollX;
+    const view = scroller && { left: inside as number, right: (inside as number) + scroller.clientWidth };
 
     let clipped: Element | null = element;
     while (clipped && getComputedStyle(clipped).backgroundClip !== "text") {
@@ -162,6 +186,7 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
     return {
       selector,
       box: pageBox(range.getBoundingClientRect()),
+      view,
       color: style.color,
       large: size >= 24 || (size >= 18.66 && weight >= 700),
       gold: gradient ? (gradient.match(/rgba?\([^)]+\)/g) ?? []) : null,
@@ -169,6 +194,8 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
       text: (element.textContent ?? "").trim().slice(0, 60),
     };
   }, selector);
+  const { view, box, ...facts } = found;
+  return { ...facts, ...clipToView(box, view) };
 }
 
 export interface ContrastResult {

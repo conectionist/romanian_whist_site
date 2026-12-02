@@ -1,12 +1,12 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 4 of 8 are built, 2026-12-02.** Phase 0, the
+> **Status: phases 1 to 5 of 8 are built, 2026-12-02.** Phase 0, the
 > mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
 > is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
 > look, the header and footer, both languages and the language choice, the tests, Docker and CI.
 > Phase 2, Home, is complete (2026-12-01, PR #4). Phase 3, Downloads and the release data, is
-> complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). About has
-> its title and an empty body; phase 5 builds it
+> complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). Phase 5,
+> About, is complete (2026-12-02, PR #9). All four pages are built; phase 6 finishes them
 > ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 >
@@ -144,6 +144,7 @@ components and data files.
 | M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
 | M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 23 s). The caption is the mock-up's | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
 | M21 | The filters' count is drawn at 75% of its filter's colour | It is drawn at 80% | At 75% the inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px on the felt behind the filters, under 4.5:1; at 80% it is 4.81:1 at its lowest ([§5.1](#51-colours)) |
+| M22 | The computer players' table is 620 px wide at least, with a 240 px first column, and scrolls sideways in its box on a phone; its two columns have no line between them | Where the box is narrower than 620 px, the first column is as wide as its longest text, the grouped row's name is on two lines, and the table fits without scrolling; a thin line parts the two columns at every width; the box still scrolls when the text is enlarged | Decided by the owner, 2026-12-02, after trying the page on a phone: a phone should not need a sideways scroll ([§6.5](#65-about), [§10.2](#102-phones-and-narrow-windows)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -179,18 +180,18 @@ decides, since it also settles the exceptions below. Versions are pinned exactly
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
 theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-12-01:
+The latest on 2026-12-02:
 
 | What | Version |
 |---|---|
-| `astro` | 7.4.13 |
+| `astro` | 7.4.14 |
 | `@astrojs/check` | 0.9.12 |
-| `@astrojs/sitemap` | 3.7.6 |
-| `@playwright/test` | 1.65.1 |
+| `@astrojs/sitemap` | 3.7.7 |
+| `@playwright/test` | 1.65.2 |
 | `@axe-core/playwright` | 4.14.1 |
 | `vitest` | 5.1.2 |
 | `sharp` | 0.35.6 |
-| `vite` | 8.4.0. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
+| `vite` | 8.4.1. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
@@ -448,7 +449,7 @@ on `body`, in `global.css`.
 
 | Part | In the mock-up | Component |
 |---|---|---|
-| The spade logo and the ornament (line, diamond, spade, diamond, line) | The logo on every page. The ornament on Home, Downloads and the 404 pages: Screenshots has none, and About's is phase 5's | `Icon`, `Ornament` |
+| The spade logo and the ornament (line, diamond, spade, diamond, line) | The logo on every page. The ornament on Home, Downloads and the 404 pages: Screenshots and About have none | `Icon`, `Ornament` |
 | The gold button and the outline button, 52 to 54 px high | Home, Downloads | `Button` with `variant` |
 | The panel: gradient, gold border, radius, shadow | Everywhere | `Panel` |
 | The segmented control | Downloads' OS switches | `OsSwitch` |
@@ -659,19 +660,31 @@ and `ro.ts`.
    the scoring table (exact bid: 5 + bid; a miss: minus the difference; 5th exact bid in a row:
    +10; 5th miss in a row: −10) and its note; then the link to the engine's `docs/RULES.md` ("(in
    English)" on the Romanian page).
-4. **Nine computer players** (`#opponents`, the mock-up's id; "Nouă roboți" in Romanian): a table,
-   in a box that scrolls sideways on a phone.
+4. **Nine computer players** (`#opponents`, the mock-up's id; "Nouă roboți" in Romanian): a table
+   in a box, with a thin line between its two columns. The table asks for 620 px. Where its box is
+   narrower, as a phone's is, it fits the box instead of scrolling (M22): the first column is as wide
+   as its longest name, the grouped row's name is on two lines, and the descriptions wrap. The box
+   scrolls sideways only when a visitor has enlarged the text. It is a region named by the section's
+   heading and can take the keyboard's focus at every width, so the arrow keys scroll it then; it
+   needs no script.
 5. **Open source** (`#source`): five cards, one per repository (engine, desktop, terminal, server,
    browser), each with its licence. Android has none: its repository is private, with no app yet, so
    it is not on the page and nothing links to it.
-6. **Credits** (`#credits`), new (M7, D14): the card art (Byron Knoll, public domain), the fonts
-   (SIL Open Font License), the portraits seen in the screenshots (made with AI image tools, as the
-   desktop README says), and the Android robot: "The Android robot is reproduced or modified from
-   work created and shared by Google and used according to terms described in the Creative Commons
-   3.0 Attribution License." The credit is Google's wording, kept in English on both pages (in an
-   element with `lang="en"`); whether to translate it is the owner's to decide in phase 5. If phase
-   8 uses DB-IP's country database ([§7.3](#73-picking-the-language-by-location)), its credit goes
-   here too.
+6. **Credits** (`#credits`; "Mulțumiri" in Romanian), new (M7, D14), as the owner decided on
+   2026-12-02: four rows in a quiet box, each with its label, and three links.
+   - **Card art:** "Vector Playing Cards" by Byron Knoll, in the public domain, linked to its page
+     on OpenGameArt.
+   - **Fonts:** Playfair Display, Cormorant Garamond and Alegreya Sans, under the "SIL Open Font
+     License", linked to the licence.
+   - **Portraits:** the players' portraits in the screenshots were generated with AI image tools,
+     named as the desktop README names them (ChatGPT, Meta AI, Lumo and Claude).
+   - **Android robot:** "The Android robot is reproduced or modified from work created and shared
+     by Google and used according to terms described in the Creative Commons 3.0 Attribution
+     License." It is Google's wording, kept in English on both pages (in an element with
+     `lang="en"` on the Romanian one), with the licence linked.
+
+   If phase 8 uses DB-IP's country database ([§7.3](#73-picking-the-language-by-location)), its
+   credit goes here too.
 
 The section ids are the same in both languages, so `#rules` works from either.
 
@@ -1047,8 +1060,8 @@ Between the two, and up from 600 px, the grids reflow by themselves (`auto-fit` 
 column width), as the mock-up's do.
 
 Each page phase checks its page at 360, 390, 768 and 1440 px, and shows the owner its 390 px
-pictures beside the mock-up's. The computer players' table scrolls sideways in its own box; nothing else
-makes the page scroll sideways (a browser test checks it at 360 px). Every target is 44 px at least,
+pictures beside the mock-up's. The computer players' table fits a phone (M22) and scrolls sideways in its own
+box only when the text is enlarged; nothing makes the page scroll sideways (a browser test checks it at 360 px). Every target is 44 px at least,
 on a phone too.
 
 ### 10.3 Without JavaScript
@@ -1158,6 +1171,9 @@ play by themselves.
 
 - **the dictionaries:** `ro` has every key of `en`, no value is empty, no Romanian value has a
   cedilla ş or ţ, and the screenshot captions exist for every entry of `screenshots.ts`;
+- **About's text:** every string of `about` outside the Credits equals the string of the same key
+  and language in `canvas/About.dc.html`, and none of the canvas's is left out; the computer
+  players' rows add up to nine, and each of the five repositories has its text and its address;
 - **release data:** the recorded API answers map to the six files with their sizes and digests; a
   missing asset falls back; a failed fetch uses the fallback file;
 - **OS detection:** user-agent strings and `userAgentData` values of Windows, macOS, Linux, Android
@@ -1205,6 +1221,13 @@ play by themselves.
   with JavaScript off, a tile opens the picture and the clips have their own controls; a clip plays
   on screen, stops off screen, stays paused when the visitor paused it, plays nothing by itself under
   reduced motion, and decodes no audio;
+- About: the chips land on their sections; the steps, the score table, the seven rows, the five
+  cards and the credits are there, with their `lang` and `hreflang`; the footer's and Home's Rules
+  links and the language menu land on `#rules`; the players' table fits its box at 390, 360 and
+  320 px, and on both sides of the width where its layout changes; with its text enlarged it
+  scrolls in its box, by the keyboard and by a real finger's drag, and the page does not; with
+  JavaScript off, the chips and the box still work; the forehead picture is sharp at two and
+  three times the density; the credits' label goes above its sentence where the box is narrow;
 - **the size of the pictures a page loads before a scroll** (`budget.spec.ts`,
   [§11](#11-search-engines-sharing-and-speed));
 - **accessibility:** axe finds nothing on any page, in either language, at 390 and 1440 px, with
@@ -1222,7 +1245,8 @@ play by themselves.
 - **no inline code:** no inline script (JSON-LD aside), `<style>`, `style=` or `on…=` attribute and
   no `data:` address in any built page or stylesheet, which is also what confirms that
   `vite.build.assetsInlineLimit: 0` does its work ([§12](#12-security-and-privacy));
-- **no sideways scroll** at 360 px, on any page.
+- **no sideways scroll** at 360 px, on any page. What is inside About's one marked box, which
+  can scroll and takes the focus, is let through; every other page has no such box.
 
 ### 13.3 After the build
 
@@ -2076,7 +2100,7 @@ Dependabot file by PR #2, merged into `master`):
     screen reader hears the caption twice;
   - the Rules links, `/about/#rules`, until phase 5.
 
-### Phase 5: About — S
+### Phase 5: About — S ✅ COMPLETE
 
 - **Work:** [§6.5](#65-about): the game, the rules and scoring, the computer players, the five
   repositories, the credits (the Android robot's included); the facts checked against their sources
@@ -2085,6 +2109,212 @@ Dependabot file by PR #2, merged into `master`):
   the Romanian page or kept in English ([§6.5](#65-about)).
 - **Done when:** `compare-en-about`, `compare-ro-about` and their `-phone` are linked; every fact
   has its source named in the outcome; the owner approves.
+
+**Outcome** (branch `site/phase-5-about`, PR #9, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - the page: `RulesSteps`, `ScoreTable`, `PlayerTable`, `RepoList` and `Credits`, with
+    `src/data/computer-players.ts`, `src/data/repos.ts`, and the rules' and credits' addresses in
+    `links.ts`. Its six sections have the same ids in both languages: `game`, `rules`,
+    `opponents`, `source`, `credits`;
+  - the forehead picture as AVIF and WebP at five widths, up to the source's own 1920 px, loaded
+    at once, since it shows before any scroll;
+  - no script of About's own: the page loads the language script and the header's two modules;
+  - the version is 0.5.0;
+  - the image is about 71 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)):
+  - `astro` went from 7.4.13 to 7.4.14, `@astrojs/sitemap` from 3.7.6 to 3.7.7,
+    `@playwright/test` from 1.65.1 to 1.65.2 and `vite` from 8.4.0 to 8.4.1; everything else was
+    already the latest;
+  - TypeScript stays at 6.0.3, because `@astrojs/check` 0.9.12 accepts only `^5.0.0 || ^6.0.0`;
+  - Dependabot had opened no pull request.
+- **The facts and their sources,** checked on 2026-12-02 with every sibling checkout level with
+  GitHub. Nothing the mock-up's About says was new, changed or gone.
+
+  | Fact | Source |
+  |---|---|
+  | 2 to 6 players; 1-8-1 and 8-1-8; forehead and hidden rounds | `romanian_whist_engine` `docs/RULES.md` §1, §3 and §9 |
+  | The deal, the trump card, no trump at eight cards | `RULES.md` §4 |
+  | The bid the last bidder may not make | `RULES.md` §5 |
+  | Follow suit, else trump; what wins a trick | `RULES.md` §6 and §7 |
+  | The four scoring rows; one-card rounds and streaks; the highest total wins | `RULES.md` §8, and the desktop README's table, word for word |
+  | "The rules are enforced for you" | the desktop README's Features |
+  | Seven rows for nine computer players | the desktop README's "The computer players"; the engine README's six strategies, with Reckoner's four presets |
+  | The five repositories and their licences; Android's is private | GitHub: the engine, the server and the browser client AGPL-3.0, the desktop and terminal clients GPL-3.0 |
+  | "One C++20 engine" | the engine's `CMakeLists.txt` (`cxx_std_20`) |
+  | The Romanian words | the desktop client's `i18n/romanian_whist_desktop_ro_RO.ts`; "robot" from the browser client's `src/i18n/ro.page.json` |
+  | Credits: the card art and the portraits | the desktop README's Credits |
+  | Credits: the fonts | the `LICENSE` of the three `@fontsource` packages (OFL-1.1) |
+  | Credits: the Android robot | Google's Android brand guidelines; CC BY 3.0, section 4(b) |
+
+  Three differences are older than the mock-up, and the page keeps them as the mock-up has them:
+  - "Reckoner Alpha" and "Socotitor Alfa", where the client and its README write "Reckoner
+    (Alpha)" and "Socotitor (Alfa)";
+  - the row of Beta, Gamma and Delta without the README's "counting part of every point an
+    opponent scores against its own";
+  - "AGPL-3.0", as the footer has it, where three READMEs say "AGPL-3.0-or-later".
+- **The owner's decisions:**
+  - **The Android robot's credit is Google's English sentence on both pages,** with `lang="en"`
+    on the Romanian one. Google's guidelines ask for its attribution line and name no language.
+    CC BY 3.0 lets the credit be given "in any reasonable manner". Google translates the line on
+    its own French, German and other pages, and has no Romanian one, so a Romanian sentence
+    would have been the site's own wording.
+  - **The Credits text, with three links:** the card art's page, the fonts' licence and the
+    Creative Commons licence. Its Romanian heading is "Mulțumiri".
+  - **About has no ornament,** as in the mock-up.
+  - **M22: the computer players' table fits a phone,** with a thin line between its columns at
+    every width, decided after the owner tried the page on a phone (below). The scrolling box
+    stays, for a visitor who has enlarged the text.
+  - **The defaults of the phase's plan, approved with it:**
+    - Credits is not a fifth contents chip;
+    - the players' table's box can take the keyboard's focus at every width, with no script.
+      Both reviews named it, and the owner kept it both times;
+    - About's sections have the 1.55 line height of its canvas, and the header and footer stay
+      as on every page;
+    - the portraits' sentence names the four tools, as the desktop README does;
+    - the forehead picture is the English screenshot on both pages, and is not a link.
+  - **Every Romanian sentence of the page, read by the owner:** 48 rows in one table on the
+    private page, the 5 of the Credits marked as new. They stand as they are.
+  - **Eleven of the two reviews' thirteen findings fixed.** The two left are one finding made
+    twice: the table's box as a keyboard stop. The owner chose no third review, as recommended:
+    the second one's fixes were small, and tests hold the page where it was at 1440 and 390 px.
+  - **A paragraph in `CLAUDE.md`:** the lock file is written with the image's npm (below).
+  - **The comparison pictures on a private page,** linked from the PR.
+  - For this phase, the reviewer ran on Fable 5.2 at high effort.
+    [§15.2](#152-how-each-phase-runs) is unchanged.
+- **What earlier phases left open, settled:**
+  - **The Rules links have their target.** `/about/#rules`, in the footer and on Home, lands on
+    "Rules and scoring" in both languages, and the language menu keeps the `#section`.
+    `KNOWN_MISSING_ANCHORS` is empty.
+  - **About has no ornament.** [§5.5](#55-the-parts-every-page-uses) names the pages that have
+    one.
+- **Where the build departed from this plan:**
+  - the `#opponents` section has no name of its own: its table's box is the region that the
+    heading names, and axe refuses two regions with one name;
+  - the chips (46 px high), the steps' numbers (42 px), the picture's frame, the score panel and
+    the table's first column are sized inside their border and padding, as the mock-up sizes them;
+  - the table's layout follows the width of its own box (a container query), not the window's:
+    under 620 px of box, which is a window under 718 px, it fits; from there up it is the
+    mock-up's. A browser without container queries keeps the mock-up's table and scrolls it;
+  - the line between the columns is drawn inside the second column's cells and takes no room,
+    so on a wide window every text and box is where the mock-up has it;
+  - the grouped row is marked in `computer-players.ts`, and its name is split after its first
+    word in the markup; the dictionaries keep the name whole;
+  - the credits' label goes above its sentence where their box is under 620 px, a window under
+    762 px, so a sentence beside its label is never narrower than 358 px;
+  - the steps' `<ol>` has `role="list"`: Safari drops the role of a list with no markers;
+  - the score panel and the table's box are not `Panel`: they have a 16 px radius and no shadow;
+  - a link inside a sentence gets its 44 px target from one shared class, `.link-inline`, with
+    padding in `em`, which Downloads' notes use too. `.link-target` stays for a link as high as
+    its line;
+  - Open source keeps 48 px of padding at its foot and Credits has the 88 px, so Open source is
+    40 px shorter than the mock-up's;
+  - the contrast check reads only the part of a text that a box which scrolls shows. The
+    accessibility test enlarges the table's text three times, scrolls the box to its end and
+    reads the page again; the felt-map report reads a page again whenever a box cuts text off;
+  - the README's status says the four pages are built.
+- **Contrast** ([§5.1](#51-colours)): About's text was measured at 390, 768 and 1440 px in both
+  languages, and again after the table's change, which made the phone page taller. Nothing
+  fails, and no colour changed.
+
+  | Text | Lowest contrast | Needed | Where |
+  |---|---|---|---|
+  | The title's foot stop | 3.17:1 | 3:1 | 390 px, both languages |
+  | The paragraphs on the felt (`--ink-soft`) | 5.26:1 | 4.5:1 | 390 px, Romanian |
+  | The tagline | 5.59:1 | 3:1 | 390 px, English |
+  | The line under the rules (`--ink-faint`) | 5.60:1 | 4.5:1 | 390 px, Romanian |
+  | The chips | 5.83:1 | 4.5:1 | 390 px, Romanian |
+  | The players' table's gold headers | 6.98:1 | 4.5:1 | 390 px, Romanian |
+  | The score panel's losses (`--bad`) | 7.26:1 | 4.5:1 | 1440 px, English |
+  | The licence on a repository card (`--ink-faint`) | 7.90:1 | 4.5:1 | 390 px, Romanian |
+  | The players' table's sentences | 8.27:1 | 4.5:1 | 390 px, Romanian |
+  | The credits | 8.66:1 | 4.5:1 | 390 px, Romanian |
+  | The score panel's gains (`--good`) | 8.97:1 | 4.5:1 | 1440 px, Romanian |
+
+- **The budgets:** About loads 2 pictures, 31.6 KB, before any scroll at 1440 px, of 400 KB: the
+  felt and the forehead picture. Its HTML, CSS and JavaScript are about 12 KB gzipped, of 100 KB.
+- **Borders:** a chip, a step's number, the picture's frame, the picture, the score panel, the
+  table's box, its first column and a repository card measure the same as the mock-up's on a
+  wide window. On a phone all do but the table's box and its first column, which are M22: at
+  390 px the box is 896 px high in Romanian and 941 px in English, where the mock-up's is
+  648 px, and the first column is 148 and 161 px wide, where the mock-up's is 284 px.
+- **What the image's build found:** the version update wrote `package-lock.json` with the npm of
+  the owner's machine, 11.6.2. Node 26's npm, 11.21.3, which the image and CI run, refused it:
+  two `@emnapi` entries were missing.
+  - The machine's own `npm ci`, the type check, the unit tests and the browser suite all passed
+    on that lock. Only the image's build showed it, before the PR was opened.
+  - After the failed build, `docker compose up --no-build` started phase 4's image, and 50 tests
+    failed against a site with no About.
+  - The lock is written again with npm 11.21.3, and `CLAUDE.md` says how dependencies are
+    changed, that the image is built after every update, and to stop when it doesn't build.
+- **Two cold reviews,** each by a fresh agent, read-only, of the whole PR. Every finding held
+  up against the code, and none was above severity 2:
+  - the first found 5. Four were fixed, all in the tests:
+    - the test of About's text only checked that each string was somewhere in the canvas file,
+      which holds both languages. It now compares key by key and language by language, both
+      ways. The page's text was already the mock-up's;
+    - the Romanian tests of the Rules links matched the English address too. All five checks
+      now compare the path and the `#section` whole;
+    - the felt-map report left out the cells that the table's box cut off on a phone;
+    - the code that clips a text to its box was written twice, with its comment;
+  - the second, after the table's change, found 8. Seven were fixed:
+    - the forehead picture's largest file was 1106 px, so it was soft on a high-density screen
+      between 601 and 1033 px, such as a tablet's. It now goes up to 1920 px;
+    - the credits' sentences had as little as 197 px beside their label between 601 and about
+      715 px, where a phone on its side is;
+    - Safari with VoiceOver would not have announced the steps as a list;
+    - the comparison report marked every differing text of the players' section as M22, and
+      the felt-map report said nothing was cut off whatever its own list held;
+    - the code that splits the grouped name would have drawn a one-word name twice;
+    - three comments told history;
+  - both named the table's box as a keyboard stop at every width, and the owner kept it.
+  - the two things a visitor would have seen, the soft picture and the squeezed credits, were
+    in the first build and at neither of the mock-up's two widths, so no picture showed them.
+- **What the tests proved about themselves:** each new and changed browser test was repeated 20
+  times after every round of changes, 6,880 runs in all, with no failure. For the two tests
+  that had been blind, the thing they guard was broken on purpose: the old test passed and the
+  new one failed.
+- **What the owner's phone found, before the merge** (Android, in Brave, with the built site
+  served on the home network):
+  - the players' table scrolled sideways, as the mock-up's does, and the owner did not want a
+    phone to need that. Three layouts were drawn over the built page, and the owner chose the
+    one that fits: M22. The owner tried the built change on the phone, and it works;
+  - the rules link opened GitHub's error page once. Its address was right: GitHub was refusing
+    some requests from the owner's network just then ("abuse detection"), most likely because
+    about ten test runs that day had each asked github.com whether every download file
+    answers. The link opened a little later;
+  - the owner reported nothing else from the list of things to try.
+- **What GitHub's outage meant:** GitHub's Actions was out for almost three hours on
+  2026-12-02, from the push of the table's change onwards, and neither that push nor the next
+  one, of the second review's fixes, ever got a CI run. Meanwhile everything CI does was run on
+  the owner's machine on the head commit: the type check, the unit tests, both builds, the
+  browser tests against the preview, the image, and the browser tests against the container.
+  When Actions came back, CI was started by hand on the head commit, and both its jobs passed.
+- **The pictures** (`build/shots/phase-5/`, and the private page linked from PR #9):
+  - drawn in the same browser with the same fonts, no text of the title, the chips, The game,
+    Rules and scoring or the five cards differs from the mock-up's in position, width or line
+    count, in both languages, at 1440 and 390 px, and at 1440 px none of the players' table's
+    does either. No box differs by more than 0.05 px;
+  - the differences are the players' table on a phone and the line between its columns (M22),
+    the Credits section (M7), Open source's shorter foot, and from earlier phases the footer
+    (M11, M14), the title's foot (M17) and the glow (M18);
+  - in the mock-up's own pictures a line can break a word earlier or later. Another browser
+    drew those pictures.
+- **Left open:**
+  - the table's box is a keyboard stop at every width, and scrolls only when the text is
+    enlarged;
+  - the forehead picture shows the desktop client's menu bar from before v2.3.0, as the other
+    desktop pictures do;
+  - the page was tried on one real phone, Android in Brave. Safari on iOS and Firefox are
+    untried, and no test runs in them;
+  - eleven older lists of the site have no markers and no `role="list"`, so Safari with
+    VoiceOver may not announce them as lists. Only About's steps were given the role;
+  - a full browser run asks github.com whether every download file answers, and after about
+    ten runs in a day GitHub refused requests from the owner's network for a while;
+  - if the engine's rules or the desktop README's table of computer players change, About's
+    text is changed by hand: nothing reads them at build time;
+  - the owner wants every link that leaves the site to open in a new tab, in a pull request of
+    its own after this phase.
 
 ### Phase 6: finish — M
 
@@ -2218,7 +2448,7 @@ The plan assumes each default until the owner decides otherwise.
 | D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
-| D14 | Credits? | A short Credits section at the end of About: the card art, the fonts, the portraits, and the Android robot ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License"); DB-IP's, if phase 8 uses it |
+| D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if phase 8 uses it ([§6.5](#65-about)) |
 | D15 | Versions and releases? | `package.json`'s version, tags on `master` checked against it, the image published per tag, `CHANGELOG.md` from 1.0.0 ([§14.2](#142-versions-tags-and-the-changelog)) |
 | D16 | Where does "Report a problem" go? | The desktop client's issues, as in the mock-up. The alternative is a short page that lists each repository's issues |
 | D17 | macOS? | **Decided by the owner, 2026-11-26:** both clients' macOS builds are labelled experimental, with a warning that also names what they need (Apple Silicon, macOS 26 or later), so that only people who know what they're doing install them ([§6.3](#63-downloads)) |
@@ -2272,7 +2502,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-02, after phase 4.
+outcome. Last brought up to date on 2026-12-02, after phase 5.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2283,11 +2513,11 @@ says it will not be done. "Left by" names the phase whose outcome has the detail
 
 | What | Left by | Where it is dealt with |
 |---|---|---|
-| The Rules links, `/about/#rules`, in the footer and on Home, have no target. `tools/check_links.mjs` lets them pass from a named list, `KNOWN_MISSING_ANCHORS`, which must be empty again | Phases 1 to 4 | Phase 5, which builds About and its `#rules` |
-| Whether About has the ornament. The mock-up's About has none, and [§5.5](#55-the-parts-every-page-uses) names the pages that have one | Phase 2 | Phase 5 |
 | The content-security-policy as a `<meta>` in the build for GitHub Pages, and its tests. Today only Caddy sends it, as a header | Phase 1 | Phase 6 |
 | The structured data on Home (JSON-LD) | Phase 2 | Phase 6 |
-| Screenshots was tried on one real phone, Android in Brave. Safari on iOS and Firefox are untried, and no test runs in them | Phase 4 | Phase 6, in its last look at every page |
+| Every link that leaves the site opens in a new tab. Decided by the owner, 2026-12-02: Play Online too, though it is the site's own game; not the download buttons, which download a file; each such link says so to a screen reader with a hidden phrase, "(opens in a new tab)" and "(se deschide într-o filă nouă)"; no icon beside the link for now. [§6.1](#61-on-every-page) has Play Online in the same tab and [§12](#12-security-and-privacy) says no link opens a new window: both change with it | Phase 5 | A small pull request of its own against the feature branch, right after phase 5 |
+| Screenshots and About were each tried on one real phone, Android in Brave. Safari on iOS and Firefox are untried, and no test runs in them | Phases 4 and 5 | Phase 6, in its last look at every page |
+| Eleven lists of the site have `list-style: none` and no `role="list"`, so Safari with VoiceOver may not announce them as lists. About's steps have the role; the others were left alone | Phase 5 | Phase 6, in its screen reader pass |
 | The viewer's picture has its caption as its alternative text, as in the mock-up, so a screen reader hears the caption twice | Phase 4 | Phase 6, in its screen reader pass |
 | `deploy.yml` has never run: GitHub runs it only from `master`. Its token and its strict mode are untried | Phases 1 and 3 | Phase 7, whose work lists the three checks |
 | `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
@@ -2302,6 +2532,8 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | Downloads' first note says "tot ce îi trebuie jocului e în arhivă" in Romanian, and the AppImage and the terminal's files are not archives. It is the mock-up's sentence; the English one says "in the download" | Phase 3 | Keep it, or the owner gives another sentence |
 | In the viewer, on a phone held on its side, Close scrolls away with the picture. A tap on the dark ground still closes it | Phase 4 | Leave it, or keep Close in view while the viewer scrolls |
 | A clip's pause button is 46 px whole, and the viewer's round buttons are 48 and 52 px whole | Phase 4 | Leave it, or make them alike |
+| On About, the computer players' table's box is a keyboard stop at every width, though it scrolls only when a visitor has enlarged the text (M22). Tab lands on a table with nothing to scroll. Both reviews named it, and the owner kept it as the safety net | Phase 5 | Leave it, or a small script that makes it a stop only while it scrolls, which would be About's first script |
+| A full browser run asks github.com whether every download file answers (`check_downloads.mjs`, the smoke script and the tests). After about ten runs in one day GitHub refused some requests from the owner's network for a while ("abuse detection"), the owner's phone included; the runs are the likely cause | Phase 5 | Leave it, or skip that check in local runs and keep it in CI |
 
 ### Not tested, or not traced
 
@@ -2315,8 +2547,9 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 
 | What | Left by | When |
 |---|---|---|
-| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads and Screenshots | Phase 4 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it |
+| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About | Phases 4 and 5 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
+| About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
 
 The things that wait for a reason of their own, such as the Android app, a news page and the
 macOS requirement, are under [Later, when there is a reason](#later-when-there-is-a-reason).
