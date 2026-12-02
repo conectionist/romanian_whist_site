@@ -67,7 +67,7 @@ async function expectAccessible(page: Page, results: AxeResults, within = "body"
   }
   const ground = await groundOf(page);
   // A text that a scrolling box has cut off entirely is not drawn, and there is nothing to read.
-  const measured = facts.filter((fact) => fact.box.width > 0).flatMap((fact) => measure(fact, ground));
+  const measured = facts.filter((fact) => !fact.cutOff).flatMap((fact) => measure(fact, ground));
   expect(measured.filter((result) => !result.passes).map(summary)).toEqual([]);
   return measured;
 }

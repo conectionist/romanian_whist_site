@@ -131,8 +131,10 @@ export async function groundOf(page: Page): Promise<Pixels> {
 
 export interface TextFacts {
   selector: string;
-  /** The box of the text itself, in page coordinates, without the element's padding and border; as wide as the part in view, which is none when a scrolling box has cut it all off. */
+  /** The box of the text itself, in page coordinates, without the element's padding and border; inside a box that scrolls, only the part in view. */
   box: Box;
+  /** True when a box that scrolls has cut all of the text off, so that none of it is drawn. */
+  cutOff: boolean;
   color: string;
   /** Whether the text counts as large: 24 px, or 18.66 px bold. */
   large: boolean;
@@ -168,6 +170,7 @@ export async function textFacts(page: Page, selector: string): Promise<TextFacts
     return {
       selector,
       box: { x: left + scrollX, y: text.y + scrollY, width: Math.max(0, right - left), height: text.height },
+      cutOff: scroller !== null && right <= left,
       color: style.color,
       large: size >= 24 || (size >= 18.66 && weight >= 700),
       gold: gradient ? (gradient.match(/rgba?\([^)]+\)/g) ?? []) : null,
