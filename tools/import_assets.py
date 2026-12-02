@@ -3,6 +3,7 @@
 
     python3 tools/import_assets.py [--web PATH] [--desktop PATH] [--terminal PATH] [--ref REF]
     python3 tools/import_assets.py --browser-shots [--web PATH] [--ref REF]
+    python3 tools/import_assets.py --clips [--desktop PATH] [--terminal PATH] [--ref REF]
 
 Each path names a checkout; without it, the one beside this repository. Every file is read from
 --ref (origin/master by default) with `git show`, never from the working tree, so a checkout on
@@ -18,6 +19,12 @@ committed. It exports --ref of the client and its server submodule into a tempor
 `git archive`, so the checkout is not touched, builds the client's look page there under nice
 (this needs the network, for npm ci), and tools/browser_shots.mjs takes the pictures at 1920 x
 1080 into src/assets/screenshots/browser-*.png. SOURCES.md then says how and from which commits.
+
+--clips makes the three clips of the Screenshots page instead. It reads each client's gameplay.gif
+from --ref with `git show`, and tools/make_clips.sh turns it into a WebM, an MP4 and a poster in
+src/assets/video/. The images' build has no ffmpeg, so the result is committed too. SOURCES.md
+then names the GIFs, their commits and the sizes. Each of the three modes keeps the other two's
+sections of SOURCES.md.
 """
 
 import argparse
@@ -39,8 +46,18 @@ DESKTOP_RO = ['bidding', 'rules']
 TERMINAL = ['bidding', 'final-results', 'forehead-round', 'menu', 'opponents', 'your-turn']
 BROWSER = ['menu', 'hand-8-cards', 'sheet-online', 'sheet-lobby']
 SERVER_SUBMODULE = 'libs/romanian_whist_server'
-# What the browser pictures' part of SOURCES.md starts with: a run without --browser-shots keeps it.
+# What the parts of SOURCES.md that only their own mode writes start with: the other modes keep them.
 BROWSER_HEADING = '## The browser client\'s screenshots'
+CLIPS_HEADING = '## The clips'
+EXTRA_HEADINGS = [BROWSER_HEADING, CLIPS_HEADING]
+VIDEO = ASSETS / 'video'
+# The clips: name, client, the GIF in its repository, then the rate and the two quality settings that
+# keep the file small and its text sharp. The Romanian page's desktop clip is the client's Romanian one.
+CLIPS = [
+    ('desktop-gameplay', 'desktop', 'docs/readme/gameplay.gif', 12, 34, 28),
+    ('desktop-ro-gameplay', 'desktop', 'docs/readme/ro/gameplay.gif', 12, 34, 28),
+    ('terminal-gameplay', 'terminal', 'docs/readme/gameplay.gif', 10, 30, 24),
+]
 
 
 def files():
@@ -124,28 +141,98 @@ def browser_shots(web, ref):
     ]
 
 
+def probe(path, *entries):
+    """What ffprobe reads of a file: the format's duration, or the entries of its video stream."""
+    result = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', ','.join(entries), '-of', 'csv=p=0', str(path)],
+                            capture_output=True)
+    if result.returncode != 0:
+        sys.exit(f'ffprobe failed on {path}:\n{result.stderr.decode(errors="replace")}')
+    return result.stdout.decode().strip()
+
+
+def clips(repos, commits):
+    """Make the three clips. Returns the lines SOURCES.md gets."""
+    if shutil.which('ffmpeg') is None or shutil.which('ffprobe') is None:
+        sys.exit('ffmpeg and ffprobe are needed for --clips.')
+    version = subprocess.run(['ffmpeg', '-version'], capture_output=True).stdout.decode().split()[2]
+    VIDEO.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with tempfile.TemporaryDirectory(prefix='whist-clips-') as work:
+        for name, client, source, fps, vp9_crf, x264_crf in CLIPS:
+            gif = pathlib.Path(work) / f'{name}.gif'
+            gif.write_bytes(git(repos[client], 'show', f'{commits[client]}:{source}'))
+            run([str(ROOT / 'tools' / 'make_clips.sh'), str(gif), str(VIDEO / name), str(fps), str(vp9_crf), str(x264_crf)], ROOT, os.environ)
+            seconds = float(probe(gif, 'format=duration'))
+            rows.append(f'| `video/{name}` | `romanian_whist_{client}` | `{source}` | {gif.stat().st_size:,} | {seconds:.2f} | {fps} | '
+                        f'{(VIDEO / (name + ".webm")).stat().st_size:,} | {(VIDEO / (name + ".mp4")).stat().st_size:,} | '
+                        f'{(VIDEO / (name + "-poster.webp")).stat().st_size:,} |')
+    used = sorted({client for _, client, *_ in CLIPS})
+    return [
+        CLIPS_HEADING,
+        '',
+        'Made by `python3 tools/import_assets.py --clips`, which reads each client\'s GIF from the commit',
+        'below and has `tools/make_clips.sh` turn it into a WebM (VP9), an MP4 (H.264) and a WebP poster',
+        f'of its first frame, with ffmpeg {version}. None has a sound track. The Romanian page\'s desktop',
+        'clip is the desktop client\'s Romanian one.',
+        '',
+        '| Repository | Commit |',
+        '|---|---|',
+        *[f'| `romanian_whist_{client}` | `{commits[client]}` |' for client in used],
+        '',
+        '| Clip | Repository | GIF there | GIF bytes | Seconds | Frames per second | WebM bytes | MP4 bytes | Poster bytes |',
+        '|---|---|---|---|---|---|---|---|---|',
+        *rows,
+        '',
+    ]
+
+
+def split_sections(text):
+    """What SOURCES.md says before the sections of the single-mode kind, and each of those by its heading."""
+    found = sorted((text.index(heading), heading) for heading in EXTRA_HEADINGS if heading in text)
+    main = text[:found[0][0]] if found else text
+    sections = {}
+    for number, (start, heading) in enumerate(found):
+        end = found[number + 1][0] if number + 1 < len(found) else len(text)
+        sections[heading] = text[start:end].rstrip('\n') + '\n'
+    return main.rstrip('\n') + '\n', sections
+
+
+def join_sections(main, sections):
+    """SOURCES.md from its main part and its extra sections, which keep one order whatever wrote them."""
+    return '\n'.join([main, *[sections[heading] for heading in EXTRA_HEADINGS if heading in sections]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('web', 'desktop', 'terminal'):
         parser.add_argument(f'--{name}', type=pathlib.Path, default=ROOT.parent / f'romanian_whist_{name}')
     parser.add_argument('--ref', default='origin/master')
     parser.add_argument('--browser-shots', action='store_true')
+    parser.add_argument('--clips', action='store_true')
     args = parser.parse_args()
+    if args.browser_shots and args.clips:
+        sys.exit('Pass --browser-shots or --clips, not both.')
 
     sources = ASSETS / 'SOURCES.md'
-    old = kept = ''
-    if sources.is_file():
-        old = sources.read_text(encoding='utf-8')
-        if BROWSER_HEADING in old:
-            kept = old[old.index(BROWSER_HEADING):]
+    main_part, kept = split_sections(sources.read_text(encoding='utf-8')) if sources.is_file() else ('', {})
 
     if args.browser_shots:
         if not args.web.is_dir():
             sys.exit(f'There is no {args.web}: pass --web PATH.')
-        section = '\n'.join(browser_shots(args.web, args.ref))
-        text = old[:old.index(BROWSER_HEADING)] if kept else old.rstrip('\n') + '\n\n'
-        sources.write_text(text + section, encoding='utf-8')
+        kept[BROWSER_HEADING] = '\n'.join(browser_shots(args.web, args.ref))
+        sources.write_text(join_sections(main_part, kept), encoding='utf-8')
         print(f'{len(BROWSER)} pictures written into {ASSETS.relative_to(ROOT)}/screenshots, and SOURCES.md.')
+        return
+
+    if args.clips:
+        repos = {'desktop': args.desktop, 'terminal': args.terminal}
+        for name, repo in repos.items():
+            if not repo.is_dir():
+                sys.exit(f'There is no {repo}: pass --{name} PATH.')
+        commits = {name: git(repo, 'rev-parse', args.ref).decode().strip() for name, repo in repos.items()}
+        kept[CLIPS_HEADING] = '\n'.join(clips(repos, commits))
+        sources.write_text(join_sections(main_part, kept), encoding='utf-8')
+        print(f'{len(CLIPS)} clips written into {VIDEO.relative_to(ROOT)}, and SOURCES.md.')
         return
 
     repos = {'web': args.web, 'desktop': args.desktop, 'terminal': args.terminal}
@@ -181,10 +268,7 @@ def main():
         'are the browser client\'s.',
         '',
     ]
-    text = '\n'.join(lines)
-    if kept:
-        text += '\n' + kept
-    sources.write_text(text, encoding='utf-8')
+    sources.write_text(join_sections('\n'.join(lines), kept), encoding='utf-8')
     print(f'{len(rows)} files written into {ASSETS.relative_to(ROOT)}, and SOURCES.md.')
 
 

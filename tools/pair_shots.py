@@ -20,7 +20,8 @@ and for each section of a page, from the boxes in sections.json,
 
     compare-<name>-<n>-<section>.png    the section of the site beside the mock-up's
 
-and for each card of a page that has them (Downloads'), from the same boxes,
+and for each card of a page that has them (Downloads'), and the clips and the first tile of each
+client of Screenshots, from the same boxes,
 
     compare-<name>-card-<n>-<card>.png  the card of the site beside the mock-up's
 
@@ -48,8 +49,12 @@ TEXT = (241, 230, 204)
 HEADER_HEIGHT = {'wide': 200, 'phone': 150}
 FOOTER_HEIGHT = {'wide': 520, 'phone': 1000}
 # The pictures of an open menu are small already, and have no footer. The two Downloads pictures
-# are the top of the page, 1250 px of it, and stop short of the footer too.
-MOMENTS = {'en-language-menu', 'en-menu-phone', 'en-downloads-linux', 'en-downloads-macos'}
+# are the top of the page, 1250 px of it, and stop short of the footer too. The two of the open
+# viewer are the window and no more.
+MOMENTS = {'en-language-menu', 'en-menu-phone', 'en-downloads-linux', 'en-downloads-macos',
+           'en-screenshot-viewer', 'en-screenshot-viewer-phone'}
+# Screenshots has 18 tiles, and a close-up of each would be a pile of pictures: the first of each client is enough.
+TILE = re.compile(r'^(desktop|browser|terminal)-(\d+)$')
 # The margin around a card in its close-up, in CSS pixels.
 MARGIN = 14
 
@@ -141,6 +146,9 @@ def pair_cards(shots, mockup_dir):
         site = Image.open(site_path).convert('RGB')
         mockup = Image.open(mockup_path).convert('RGB')
         for number, card in enumerate(page['cards'], start=1):
+            tile = TILE.match(card['name'])
+            if tile and tile.group(2) != '1':
+                continue
             crops = []
             for label, picture, box in (('site', site, card['site']), ('mock-up', mockup, card['mockup'])):
                 # A little around the card, for its shadow.

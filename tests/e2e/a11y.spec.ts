@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { groundOf, measure, textFacts, type ContrastResult } from "./support/contrast";
+import { groundOf, luminance, measure, textFacts, type ContrastResult } from "./support/contrast";
 import { PHONE, WIDE, mockupHeights, setPageHeight } from "./support/mockup";
 import { stubPlatform } from "./support/platform";
 import { everyPage, keepLanguage } from "./support/site";
@@ -41,15 +41,23 @@ const summary = (result: ContrastResult) =>
 async function expectAccessible(page: Page, results: AxeResults, within = "body"): Promise<ContrastResult[]> {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
 
-  const unsettled = results.incomplete.filter((result) => result.id !== "color-contrast");
+  // axe asks for captions on every video with no <track>. The clips have no sound track, which
+  // screenshots.spec.ts proves, so that one result is let through for a clip and for nothing else.
+  const unsettled = results.incomplete.filter((result) => result.id !== "color-contrast" && result.id !== "video-caption");
   expect(unsettled.map((result) => `${result.id}: ${result.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+  for (const result of results.incomplete.filter((candidate) => candidate.id === "video-caption")) {
+    for (const node of result.nodes) {
+      const isClip = await page.evaluate((selector) => document.querySelector(selector)?.matches("video[data-clip]") === true, String(node.target[0]));
+      expect(isClip, `${node.target.join(" ")} is not a clip`).toBe(true);
+    }
+  }
 
   const gold = await page.locator(within).evaluate((scope) => {
     const clipped = [...scope.querySelectorAll<HTMLElement>("*")].filter((element) => getComputedStyle(element).backgroundClip === "text");
     clipped.forEach((element, index) => element.setAttribute("data-gold-check", String(index)));
     return clipped.map((element, index) => `${element.tagName.toLowerCase()}[data-gold-check="${index}"]`);
   });
-  const selectors = [...results.incomplete.flatMap((result) => result.nodes.map((node) => String(node.target[0]))), ...gold];
+  const selectors = [...results.incomplete.filter((result) => result.id === "color-contrast").flatMap((result) => result.nodes.map((node) => String(node.target[0]))), ...gold];
   if (selectors.length === 0) {
     return [];
   }
@@ -119,6 +127,65 @@ for (const { name, viewport } of sizes) {
     test(`${url} with JavaScript off is accessible, ${name}`, async ({ browser }) => {
       const page = await open(browser, viewport, url, { scripts: false });
       await expect(page.locator(".download:visible")).toHaveCount(7);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+      await expectAccessible(page, results);
+      await page.context().close();
+    });
+  }
+}
+
+// Screenshots with each filter picked, with the viewer open and with its scripts blocked, all at the
+// finished page's height, since the felt behind the top of a shorter page is darker.
+const screenshotPages = [
+  { lang: "en", url: "/en/screenshots/" },
+  { lang: "ro", url: "/screenshots/" },
+] as const;
+const filtersOf = ["all", "desktop", "terminal", "browser"] as const;
+
+for (const { name, viewport } of sizes) {
+  for (const { lang, url } of screenshotPages) {
+    const heightOf = (page: Page) => (name === "tablet" ? Promise.resolve() : setPageHeight(page, mockupHeights[lang].screenshots[name]));
+
+    for (const filter of filtersOf) {
+      test(`${url} with the ${filter} filter picked is accessible, ${name}`, async ({ browser }) => {
+        const page = await open(browser, viewport, url);
+        await page.locator(`button[data-filter="${filter}"]`).click();
+        await expect(page.locator(`button[data-filter="${filter}"]`)).toHaveAttribute("aria-pressed", "true");
+        await heightOf(page);
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
+        await expectAccessible(page, results);
+        await page.context().close();
+      });
+    }
+
+    // axe knows nothing of the top layer, so it is pointed at the open viewer; the dark ground it is read on is the dialog's own.
+    test(`${url} with the viewer open is accessible, ${name}`, async ({ browser }) => {
+      const page = await open(browser, viewport, url);
+      await heightOf(page);
+      await page.locator("a[data-tile]").first().click();
+      await expect(page.locator("#screenshot-viewer")).toHaveJSProperty("open", true);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      const results = await new AxeBuilder({ page }).include("#screenshot-viewer").analyze();
+      await expectAccessible(page, results, "#screenshot-viewer");
+
+      // The viewer's three lines, whatever axe made of them, against the pixels behind them, which are dark.
+      const ground = await groundOf(page);
+      for (const selector of ["[data-viewer-client]", "[data-viewer-caption]", "[data-viewer-position]"]) {
+        const facts = await textFacts(page, `#screenshot-viewer ${selector}`);
+        const [result] = measure(facts, ground);
+        expect(result.passes, summary(result)).toBe(true);
+        expect(luminance(ground.summary(facts.box).lightest), `the ground behind ${selector} is dark`).toBeLessThan(0.05);
+      }
+      await page.context().close();
+    });
+
+    test(`${url} with JavaScript off is accessible, ${name}`, async ({ browser }) => {
+      const page = await open(browser, viewport, url, { scripts: false });
+      await expect(page.locator("li[data-client]:visible")).toHaveCount(18);
+      await expect(page.locator(".filters")).toBeHidden();
+      await heightOf(page);
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.incomplete.some((result) => result.id === "color-contrast")).toBe(true);
       await expectAccessible(page, results);

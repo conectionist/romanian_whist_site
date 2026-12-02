@@ -12,10 +12,22 @@ import { openMockup, openPage, outDir, sizes } from "./support";
 
 const FILES: Record<PageId, string> = { home: "index", downloads: "downloads", screenshots: "screenshots", about: "about" };
 /** What each page's sections are called, in order; the rest are numbered. */
-const SLUGS: Partial<Record<PageId, string[]>> = { home: ["hero", "features", "look", "how", "platforms"], downloads: ["top", "versions", "notes", "motto"] };
-/** The cards of Downloads' second section, in order, which pair_shots.py cuts out one by one. */
-const CARDS = ["desktop", "terminal", "browser", "android"];
-const CARDS_SELECTOR = "main > section:nth-of-type(2) > ul > li";
+const SLUGS: Partial<Record<PageId, string[]>> = {
+  home: ["hero", "features", "look", "how", "platforms"],
+  downloads: ["top", "versions", "notes", "motto"],
+  screenshots: ["top", "grid", "motion"],
+};
+/**
+ * The boxes of a page that pair_shots.py cuts out one by one, and what each is called, in order: the
+ * cards of Downloads, and the tiles and clips of Screenshots. The site and the mock-up draw them in the same places.
+ */
+const BOXES: Partial<Record<PageId, { selectors: string[]; names: string[] }>> = {
+  downloads: { selectors: ["main > section:nth-of-type(2) > ul > li"], names: ["desktop", "terminal", "browser", "android"] },
+  screenshots: {
+    selectors: ["main > section:nth-of-type(2) > ul > li", "main > section:nth-of-type(3) > div:last-child > figure"],
+    names: [...Array.from({ length: 8 }, (_, index) => `desktop-${index + 1}`), ...Array.from({ length: 4 }, (_, index) => `browser-${index + 1}`), ...Array.from({ length: 6 }, (_, index) => `terminal-${index + 1}`), "clip-desktop", "clip-terminal"],
+  },
+};
 const TOLERANCE = 0.5;
 
 interface Block {
@@ -49,13 +61,13 @@ interface PageRecord {
   siteHeight: number;
   mockupHeight: number;
   sections: Compared[];
-  /** The box of each card, on a page that has cards. */
+  /** The box of each card, tile or clip, on a page that has them. */
   cards?: { name: string; site: Box; mockup: Box }[];
 }
 
 /** The header, the sections of `main` and the footer of a page, with the texts in each, and the boxes of its cards. */
-async function draw(page: Page, withCards = false): Promise<{ sections: Drawn[]; height: number; cards: Box[] }> {
-  return page.evaluate((cardsSelector) => {
+async function draw(page: Page, boxSelectors: string[] = []): Promise<{ sections: Drawn[]; height: number; cards: Box[] }> {
+  return page.evaluate((selectors) => {
     const pageBox = (rect: DOMRect) => ({ x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height });
     const roots = [document.querySelector("header"), ...document.querySelectorAll("main > section"), document.querySelector("footer")].filter(
       (element): element is HTMLElement => element !== null,
@@ -107,9 +119,9 @@ async function draw(page: Page, withCards = false): Promise<{ sections: Drawn[];
       }
       return { tag: root.tagName.toLowerCase(), box: pageBox(root.getBoundingClientRect()), blocks };
     });
-    const cards = cardsSelector === null ? [] : [...document.querySelectorAll(cardsSelector)].map((card) => pageBox(card.getBoundingClientRect()));
+    const cards = selectors.flatMap((selector) => [...document.querySelectorAll(selector)].map((card) => pageBox(card.getBoundingClientRect())));
     return { sections, height: document.documentElement.scrollHeight, cards };
-  }, withCards ? CARDS_SELECTOR : null);
+  }, boxSelectors);
 }
 
 /** What makes two texts the same one: its letters and digits, whatever the spacing and the punctuation. */
@@ -153,12 +165,13 @@ for (const size of sizes) {
       const name = `${lang}-${id}${size.suffix}`;
       test(`sections ${name}`, async ({ browser }) => {
         const sitePage = await openPage(browser, size, lang, id);
-        const site = await draw(sitePage, id === "downloads");
+        const boxes = BOXES[id];
+        const site = await draw(sitePage, boxes?.selectors);
         await sitePage.context().close();
         const mockupPage = await openMockup(browser, size, lang, FILES[id]);
-        const mockup = await draw(mockupPage, id === "downloads");
+        const mockup = await draw(mockupPage, boxes?.selectors);
         await mockupPage.context().close();
-        const cards = site.cards.length === mockup.cards.length ? site.cards.map((box, index) => ({ name: CARDS[index] ?? String(index + 1), site: box, mockup: mockup.cards[index] })) : [];
+        const cards = site.cards.length === mockup.cards.length ? site.cards.map((box, index) => ({ name: boxes?.names[index] ?? String(index + 1), site: box, mockup: mockup.cards[index] })) : [];
         records.push({
           name,
           scale: size.deviceScaleFactor,
@@ -205,7 +218,7 @@ test.afterAll(() => {
     );
     if (record.cards) {
       lines.push(
-        "| Card | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
+        "| Card, tile or clip | Site: y, height | Mock-up: y, height | Height of the site's minus the mock-up's |",
         "|---|---|---|---|",
         ...record.cards.map((card) => `| ${card.name} | ${Math.round(card.site.y)}, ${fixed(card.site.height)} | ${Math.round(card.mockup.y)}, ${fixed(card.mockup.height)} | ${fixed(card.site.height - card.mockup.height)} |`),
         "",

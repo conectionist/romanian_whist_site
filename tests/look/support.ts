@@ -8,7 +8,7 @@ import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-3";
+export const PHASE = "phase-4";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -110,7 +110,8 @@ export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" 
     const felt = document.querySelector(stopSelector);
     for (const element of document.querySelectorAll<HTMLElement>("main *")) {
       const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
-      if (own.length === 0 || element.getClientRects().length === 0) {
+      // Text that is there for screen readers only is not read against anything.
+      if (own.length === 0 || element.getClientRects().length === 0 || element.closest(".visually-hidden")) {
         continue;
       }
       let onFelt = true;

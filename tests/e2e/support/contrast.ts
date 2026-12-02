@@ -17,10 +17,15 @@ export function parseColor(value: string): { rgb: Rgb; alpha: number } {
     return { rgb: [n >> 16, (n >> 8) & 255, n & 255], alpha: 1 };
   }
   const parts = /^rgba?\(([^)]+)\)$/.exec(value.trim())?.[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-  if (!parts || parts.length < 3 || parts.some(Number.isNaN)) {
-    throw new Error(`not a colour the tests can read: ${value}`);
+  if (parts && parts.length >= 3 && !parts.some(Number.isNaN)) {
+    return { rgb: [parts[0], parts[1], parts[2]], alpha: parts[3] ?? 1 };
   }
-  return { rgb: [parts[0], parts[1], parts[2]], alpha: parts[3] ?? 1 };
+  // What the browser gives for a colour made by color-mix(): color(srgb 0.76 0.8 0.74 / 0.8), the channels from 0 to 1.
+  const srgb = /^color\(srgb\s+([^)]+)\)$/.exec(value.trim())?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
+  if (srgb && srgb.length >= 3 && !srgb.some(Number.isNaN)) {
+    return { rgb: [Math.round(srgb[0] * 255), Math.round(srgb[1] * 255), Math.round(srgb[2] * 255)], alpha: srgb[3] ?? 1 };
+  }
+  throw new Error(`not a colour the tests can read: ${value}`);
 }
 
 export function toHex([r, g, b]: Rgb): string {
@@ -80,11 +85,15 @@ export class Pixels {
     return { darkest: all[0].rgb, median: all[Math.floor(all.length / 2)].rgb, lightest: all[all.length - 1].rgb, count: all.length };
   }
 
-  /** The lowest contrast of a colour against any pixel of a box, and the pixel that gives it. */
-  lowestContrast(color: Rgb, box: Box): { ratio: number; against: Rgb } {
+  /**
+   * The lowest contrast of a colour against any pixel of a box, and the pixel that gives it. A colour
+   * with an alpha is laid over each pixel first, as the browser draws it, so it is judged as seen.
+   */
+  lowestContrast(color: Rgb, box: Box, alpha = 1): { ratio: number; against: Rgb } {
     let lowest = { ratio: Infinity, against: color };
     for (const pixel of this.within(box)) {
-      const ratio = contrast(color, pixel);
+      const seen = alpha >= 1 ? color : ([0, 1, 2].map((channel) => color[channel] * alpha + pixel[channel] * (1 - alpha)) as unknown as Rgb);
+      const ratio = contrast(seen, pixel);
       if (ratio < lowest.ratio) {
         lowest = { ratio, against: pixel };
       }
@@ -184,10 +193,11 @@ export function measure(facts: TextFacts, ground: Pixels): ContrastResult[] {
     });
   }
   const { rgb, alpha } = parseColor(facts.color);
-  if (alpha < 1) {
-    throw new Error(`${facts.selector} has a see-through colour, ${facts.color}, which the pixel check cannot judge`);
+  if (alpha <= 0) {
+    throw new Error(`${facts.selector} has an invisible colour, ${facts.color}, which the pixel check cannot judge`);
   }
   const needed = facts.large ? 3 : 4.5;
-  const { ratio, against } = ground.lowestContrast(rgb, facts.box);
-  return [{ selector: facts.selector, text: facts.text, kind: "text", color: toHex(rgb), ratio, against: toHex(against), needed, passes: ratio >= needed }];
+  const { ratio, against } = ground.lowestContrast(rgb, facts.box, alpha);
+  const color = alpha < 1 ? `${toHex(rgb)} at ${Math.round(alpha * 100)}%` : toHex(rgb);
+  return [{ selector: facts.selector, text: facts.text, kind: "text", color, ratio, against: toHex(against), needed, passes: ratio >= needed }];
 }

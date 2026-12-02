@@ -1,6 +1,6 @@
 {
   "name": "romanian_whist_site",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "The website of Romanian Whist",
   "license": "AGPL-3.0-or-later",
@@ -11,8 +11,8 @@
   "scripts": {
     "dev": "node tools/astro.mjs dev",
     "check": "node tools/astro.mjs check",
-    "build": "node tools/astro.mjs build && node tools/check_links.mjs",
-    "build:pages": "node tools/astro.mjs --pages build && node tools/check_links.mjs --pages",
+    "build": "node tools/astro.mjs build && node tools/check_links.mjs && node tools/check_budgets.mjs",
+    "build:pages": "node tools/astro.mjs --pages build && node tools/check_links.mjs --pages && node tools/check_budgets.mjs --pages",
     "preview": "node tools/astro.mjs preview",
     "test": "vitest run",
     "e2e": "npm run build && npm run build:pages && playwright test",
