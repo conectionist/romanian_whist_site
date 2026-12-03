@@ -1,11 +1,24 @@
+import type { Locator, Page } from "@playwright/test";
 import { en } from "../../src/i18n/en";
 import { PHONE } from "./support/mockup";
-import { PICK_KEY, address, expect, langs, pages, test } from "./support/site";
+import { PICK_KEY, address, answerOutsiders, expect, langs, pages, test } from "./support/site";
 
 const words = {
   ro: { nav: "Principal", language: "Limba: română", menu: "Meniu", links: { downloads: "Descărcări", screenshots: "Imagini", about: "Despre" }, play: "Joacă online" },
   en: { nav: "Main", language: "Language: English", menu: "Menu", links: { downloads: "Downloads", screenshots: "Screenshots", about: "About" }, play: "Play Online" },
 };
+
+/** A tap by a real touch, the browser's own input: a made-up click would not tell a finger from a mouse. */
+async function tap(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) {
+    throw new Error("There is nothing in view to tap.");
+  }
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+}
 
 for (const lang of langs) {
   for (const { id, path } of pages) {
@@ -189,6 +202,69 @@ test.describe("at 390 px", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("#site-menu")).toBeHidden();
     await expect(menu).toBeFocused();
+  });
+
+  for (const lang of langs) {
+    const { play, menu: menuName, nav } = words[lang];
+    const game = "https://whist.akdscloud.eu/";
+
+    test(`${address(lang, "/")}: Enter on the menu's Play Online opens a new tab, shuts the menu and gives the button the focus`, async ({ page, context, baseURL }) => {
+      await answerOutsiders(context, baseURL);
+      await page.goto(address(lang, "/"));
+      const menu = page.getByRole("navigation", { name: nav }).getByRole("button", { name: menuName });
+      const panel = page.locator("#site-menu");
+      const before = page.url();
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(panel.getByRole("link", { name: play })).toBeFocused();
+
+      const [popup] = await Promise.all([context.waitForEvent("page"), page.keyboard.press("Enter")]);
+      await expect(popup).toHaveURL(game);
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await expect(panel).toBeHidden();
+      await expect(menu).toBeFocused();
+      // The keyboard led to the button, so it shows where the focus is.
+      expect(await menu.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+      expect(page.url()).toBe(before);
+      await popup.close();
+    });
+
+    test(`${address(lang, "/")}: a link of the menu that stays in the site goes there in the same tab`, async ({ page, context }) => {
+      await page.goto(address(lang, "/"));
+      await page.getByRole("navigation", { name: nav }).getByRole("button", { name: menuName }).click();
+      await page.locator("#site-menu").getByRole("link", { name: words[lang].links.downloads }).click();
+      await expect(page).toHaveURL(new RegExp(`${address(lang, "/downloads/")}$`));
+      expect(context.pages()).toHaveLength(1);
+    });
+  }
+
+  test.describe("with a finger", () => {
+    test.use({ hasTouch: true });
+
+    for (const lang of langs) {
+      const { play, menu: menuName, nav } = words[lang];
+
+      test(`${address(lang, "/")}: a tap on the menu's Play Online opens a new tab and shuts the menu, with no ring on the button`, async ({ page, context, baseURL }) => {
+        await answerOutsiders(context, baseURL);
+        await page.goto(address(lang, "/"));
+        const menu = page.getByRole("navigation", { name: nav }).getByRole("button", { name: menuName });
+        const panel = page.locator("#site-menu");
+        await tap(page, menu);
+        await expect(panel).toBeVisible();
+        const before = page.url();
+
+        const [popup] = await Promise.all([context.waitForEvent("page"), tap(page, panel.getByRole("link", { name: play }))]);
+        await expect(popup).toHaveURL("https://whist.akdscloud.eu/");
+        await expect(menu).toHaveAttribute("aria-expanded", "false");
+        await expect(panel).toBeHidden();
+        expect(page.url()).toBe(before);
+        // The focus is on the button, which a finger's tap left without a ring.
+        await expect(menu).toBeFocused();
+        expect(await menu.evaluate((button) => button.matches(":focus-visible"))).toBe(false);
+        await popup.close();
+      });
+    }
   });
 });
 

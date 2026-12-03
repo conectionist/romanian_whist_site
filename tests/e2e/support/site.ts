@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 
 export type Lang = "ro" | "en";
 export const langs: readonly Lang[] = ["ro", "en"];
@@ -24,6 +24,21 @@ export const everyPage = langs.flatMap((lang) => [
   ...pages.map((page) => ({ lang, id: page.id as PageId | "notFound", url: address(lang, page.path) })),
   { lang, id: "notFound" as const, url: notFound[lang] },
 ]);
+
+/**
+ * Answers every request to a place other than the site, so that no test asks the game or GitHub for anything.
+ * The site is where `baseURL` points, which is not the same place when the tests run against the image.
+ */
+export async function answerOutsiders(context: BrowserContext, baseURL: string | undefined): Promise<void> {
+  if (!baseURL) {
+    throw new Error("The site's address is not set: the configuration has no baseURL.");
+  }
+  const site = new URL(baseURL).origin;
+  await context.route(
+    (url) => url.origin !== site,
+    (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>outside</title>" }),
+  );
+}
 
 export const PICK_KEY = "whist-site-lang";
 export const VISIT_KEY = "whist-site-visit";

@@ -1,7 +1,6 @@
-import type { BrowserContext } from "@playwright/test";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
-import { address, everyPage, expect, langs, test } from "./support/site";
+import { address, answerOutsiders, everyPage, expect, langs, test } from "./support/site";
 
 const dictionaries = { en, ro };
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -10,14 +9,6 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const AWAY = { home: 11, downloads: 12, screenshots: 9, about: 18, notFound: 9 } as const;
 // The download links of the Downloads page: a file's button and each row of its list, for every system.
 const DOWNLOADS = 11;
-
-/** Answers every request to a place outside the site, so that no test asks the game or GitHub for anything. */
-async function answerOutsiders(context: BrowserContext): Promise<void> {
-  await context.route(
-    (url) => url.hostname !== "127.0.0.1",
-    (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>outside</title>" }),
-  );
-}
 
 for (const { lang, id, url } of everyPage) {
   const phrase = dictionaries[lang].newTab;
@@ -57,8 +48,8 @@ for (const lang of langs) {
   const text = dictionaries[lang];
 
   test.describe(address(lang, "/"), () => {
-    test("a real click on Play Online and on the footer's first repository opens a new tab, which has no hold on the page, and the page stays", async ({ page, context }) => {
-      await answerOutsiders(context);
+    test("a real click on Play Online and on the footer's first repository opens a new tab, which has no hold on the page, and the page stays", async ({ page, context, baseURL }) => {
+      await answerOutsiders(context, baseURL);
       await page.goto(address(lang, "/"));
       const before = page.url();
       const header = page.locator(".nav-links").getByRole("link", { name: text.header.play });

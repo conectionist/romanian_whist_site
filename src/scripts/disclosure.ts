@@ -1,5 +1,6 @@
 // Turns each menu of the header from a <details>, which works without this script, into a button
-// that shows and hides its list, so that Escape, a click or focus elsewhere and the other menu close it.
+// that shows and hides its list, so that Escape, a click or focus elsewhere, the other menu and a link
+// that opens a new tab close it.
 // A button whose list is not in a <details>, as the split button's arrow, gets the same behaviour.
 
 interface Disclosure {
@@ -79,13 +80,22 @@ window.addEventListener("pageshow", (event) => {
   }
 });
 
+// A link in an open list that opens a new tab leaves this page as it is, so only this closes the list.
+// The focus goes to the button, as Escape does, because the list is no longer there to hold it.
 document.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Node)) {
     return;
   }
+  const link = target instanceof Element ? target.closest('a[target="_blank"]') : null;
   for (const disclosure of disclosures) {
-    if (isOpen(disclosure) && !disclosure.button.contains(target) && !disclosure.panel.contains(target)) {
+    if (!isOpen(disclosure)) {
+      continue;
+    }
+    if (link && disclosure.panel.contains(link)) {
+      setOpen(disclosure, false);
+      disclosure.button.focus();
+    } else if (!disclosure.button.contains(target) && !disclosure.panel.contains(target)) {
       setOpen(disclosure, false);
     }
   }
