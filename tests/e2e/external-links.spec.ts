@@ -48,7 +48,7 @@ for (const lang of langs) {
   const text = dictionaries[lang];
 
   test.describe(address(lang, "/"), () => {
-    test("a real click on Play Online and on the footer's first repository opens a new tab, which has no hold on the page, and the page stays", async ({ page, context, baseURL }) => {
+    test("a real click on Play Online and on the footer's first repository opens a new tab with no opener, and the page stays", async ({ page, context, baseURL }) => {
       await answerOutsiders(context, baseURL);
       await page.goto(address(lang, "/"));
       const before = page.url();
@@ -60,7 +60,8 @@ for (const lang of langs) {
       ] as const) {
         const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);
         await expect(popup).toHaveURL(opened);
-        // A page opened with noopener has no opener to reach the page with.
+        // Chromium gives a target="_blank" tab no opener with or without rel="noopener": this is what the browser does,
+        // not a check of the attribute.
         expect(await popup.evaluate(() => window.opener === null)).toBe(true);
         expect(page.url()).toBe(before);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
