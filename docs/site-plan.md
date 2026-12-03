@@ -495,7 +495,9 @@ the header, `<main>`, the footer. The 404 pages have no `hreflang` links and are
   the header, 52 px a row; on a phone the button is its icon alone, with its label for screen
   readers. It is a disclosure (`aria-expanded`, `aria-controls`), a `<details>` without JavaScript
   (M9, D13, [§10.2](#102-phones-and-narrow-windows)). The language menu stays beside it. Opening
-  one closes the other.
+  one closes the other. A tap or Enter on a link of an open list that opens a new tab (Play
+  Online) closes the list and gives the button the focus, since the page stays; the `<details>`
+  without JavaScript has no script to close it, and stays open.
 
 **The footer** (`canvas/Footer.dc.html`): the logo, the motto ("One game. Everywhere."), one line
 on the project; three columns of links: Play (Play online, Downloads, Screenshots, Rules), Source
@@ -1164,8 +1166,9 @@ play by themselves.
 - **External links** go to known places only (`links.ts`). Every one that is not a download opens
   in a new tab, with `target="_blank"` and `rel="noopener"`, and says so to a screen reader (M23,
   [§10.1](#101-accessible-as-built)); a link inside the site, and a link that downloads a file,
-  opens no tab. The site sends no referrer, so `noreferrer` is not added. The build checks all of
-  it ([§13.3](#133-after-the-build)).
+  opens no tab. Behind Caddy the site sends no referrer, and on GitHub Pages it will not once the
+  build carries the referrer policy `<meta>` above, so `noreferrer` is not added to the links. The
+  build checks all of it ([§13.3](#133-after-the-build)).
 - **The release data** is read at build time only; the visitor's browser never calls GitHub's API.
 - **Dependencies** are pinned, updated by Dependabot ([§14.6](#146-ci-and-automation)), and `npm
   audit` runs in CI.
@@ -1257,9 +1260,11 @@ play by themselves.
 - **links that leave the site:** on every page, in both languages, each link that leaves the site
   and downloads no file has `target="_blank"`, `rel="noopener"` and an accessible name that ends
   with the phrase of the page's language, no other link has a target, each page has the number of
-  such links it should, a real click opens a new tab that has no hold on the page and leaves the
-  page where it is, and the phrase has the page's language inside the English words of About. Every
-  request to another site is answered by the test, so none asks the game or GitHub;
+  such links it should, a real click opens a new tab and leaves the page where it is, and the
+  phrase has the page's language inside the English words of About. On a phone, a real touch tap
+  and Enter on the menu's Play Online each open a new tab, shut the menu and give the button the
+  focus, with no focus ring after a tap. Every request to another site is answered by the test,
+  whatever address the site is served at, so none asks the game or GitHub;
 - **no sideways scroll** at 360 px, on any page. What is inside About's one marked box, which
   can scroll and takes the focus, is let through; every other page has no such box.
 
@@ -1270,9 +1275,14 @@ play by themselves.
   code or a `data:` address ([§12](#12-security-and-privacy)). A link opens a new tab if and only if
   it leaves the site and downloads no file: it then has `target="_blank"`, `rel="noopener"` and the
   hidden phrase in the page's language, and any other link has no target and no phrase. An address
-  leaves the site when it is absolute and its origin is not the page's own, which the page's
-  canonical link says (a 404 page has none, so every absolute address there leaves it); a download
-  is a link with `data-file`, which must name the file its address ends in.
+  leaves the site when it is an `http(s)` address, protocol-relative ones included, on another
+  origin than the page's own, which the page's canonical link says (a 404 page has none, so every
+  `http(s)` address there leaves it); a path, `mailto:` and `tel:` do not. The header and the footer
+  decide with the same function (`src/data/new-tab.ts`), so the pages and the check cannot
+  disagree. A download is a link with `data-file`, which must name the file its address ends in.
+  A malformed address is reported with the page and the link, not left to crash the check: an `href`
+  that cannot be read, a file name or an address of the site with a `%` that is not an escape, and
+  a canonical link that is not an absolute `http(s)` address.
 - `tools/check_downloads.mjs` (`npm run check:downloads`) reads the built Downloads pages, or a
   running site's, asks GitHub for the latest release of each client, and checks every download
   link: its file's name, address, size and digest, and that the file answers. It needs the
@@ -2522,7 +2532,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-02, after the links that open in a new tab.
+outcome. Last brought up to date on 2026-12-03, after the links that open in a new tab.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2533,7 +2543,7 @@ says it will not be done. "Left by" names the phase whose outcome has the detail
 
 | What | Left by | Where it is dealt with |
 |---|---|---|
-| The content-security-policy as a `<meta>` in the build for GitHub Pages, and its tests. Today only Caddy sends it, as a header | Phase 1 | Phase 6 |
+| The content-security-policy `<meta>` and the referrer policy `<meta name="referrer" content="no-referrer">` in the build for GitHub Pages, and their tests. Today only Caddy sends them, as headers | Phase 1 | Phase 6 |
 | The structured data on Home (JSON-LD) | Phase 2 | Phase 6 |
 | Screenshots and About were each tried on one real phone, Android in Brave. Safari on iOS and Firefox are untried, and no test runs in them | Phases 4 and 5 | Phase 6, in its last look at every page |
 | Eleven lists of the site have `list-style: none` and no `role="list"`, so Safari with VoiceOver may not announce them as lists. About's steps have the role; the others were left alone | Phase 5 | Phase 6, in its screen reader pass |
