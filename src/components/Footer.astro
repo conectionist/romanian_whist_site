@@ -11,6 +11,7 @@ interface Props {
 }
 
 const { lang } = Astro.props;
+const site = Astro.site?.origin ?? null;
 const dictionary = t(lang);
 const text = dictionary.footer;
 const to = (path: string) => localizedPath(lang, path);
@@ -70,9 +71,9 @@ const commitLine = commit === "unknown" ? text.commitUnknown : text.commit.repla
           <ul>
             {column.items.map((item) => (
               <li>
-                <a href={item.href} {...(leavesSite(item.href) ? newTab : {})}>
+                <a href={item.href} {...(leavesSite(item.href, site) ? newTab : {})}>
                   {item.label}
-                  {leavesSite(item.href) && <NewTab lang={lang} />}
+                  {leavesSite(item.href, site) && <NewTab lang={lang} />}
                 </a>
               </li>
             ))}

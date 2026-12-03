@@ -14,6 +14,7 @@ interface Props {
 }
 
 const { lang, current } = Astro.props;
+const site = Astro.site?.origin ?? null;
 const text = t(lang).header;
 const items = [
   { label: text.play, href: links.game, current: false },
@@ -35,9 +36,9 @@ const items = [
       {
         items.map((item) => (
           <li>
-            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href) ? newTab : {})}>
+            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
               {item.label}
-              {leavesSite(item.href) && <NewTab lang={lang} />}
+              {leavesSite(item.href, site) && <NewTab lang={lang} />}
             </a>
           </li>
         ))
@@ -61,9 +62,9 @@ const items = [
             {
               items.map((item) => (
                 <li>
-                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href) ? newTab : {})}>
+                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
                     {item.label}
-                    {leavesSite(item.href) && <NewTab lang={lang} />}
+                    {leavesSite(item.href, site) && <NewTab lang={lang} />}
                   </a>
                 </li>
               ))

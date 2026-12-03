@@ -130,14 +130,92 @@ describe("check_links, the links that open a new tab", () => {
     ["a link whose phrase is in the other language", `<a href="https://example.org/" target="_blank" rel="noopener">z${hidden("en")}</a>`, "does not say so"],
     ["a link whose phrase has no language", `<a href="https://example.org/" target="_blank" rel="noopener">z<span class="visually-hidden"> ${ro.newTab}</span></a>`, "does not say so"],
     ["a link whose phrase is something else", '<a href="https://example.org/" target="_blank" rel="noopener">z<span class="visually-hidden" lang="ro"> (a new tab)</span></a>', "does not say so"],
-    ["a link inside the site with a target", '<a href="/en/" target="_blank" rel="noopener">z</a>', "stays in the site and has a target"],
-    ["a link inside the site that says it opens a new tab", `<a href="/en/">z${hidden("ro")}</a>`, "stays in the site and says it opens a new tab"],
-    ["a link to a place on the page with a target", '<a href="#top" target="_blank">z</a>', "stays in the site and has a target"],
+    ["a link inside the site with a target", '<a href="/en/" target="_blank" rel="noopener">z</a>', "does not leave the site and has a target"],
+    ["a link inside the site that says it opens a new tab", `<a href="/en/">z${hidden("ro")}</a>`, "does not leave the site and says it opens a new tab"],
+    ["a link to a place on the page with a target", '<a href="#top" target="_blank">z</a>', "does not leave the site and has a target"],
     ["a download with a target", `<a ${download} target="_blank" rel="noopener">get</a>`, "downloads a file and has a target"],
     ["a download that says it opens a new tab", `<a ${download}>get${hidden("ro")}</a>`, "downloads a file and says it opens a new tab"],
     ["a download that names another file", '<a href="https://github.com/o/r/releases/download/v1/game-1.0.zip" data-file="other.zip">get</a>', "which its address does not name"],
   ])("fails %s", (_name, body, message) => {
     expect(newTabProblems(body, "ro", null).join("\n")).toContain(message);
+  });
+
+  it("passes the addresses that do not leave the site, with no target and no phrase", () => {
+    for (const href of ["mailto:hello@example.org", "tel:+40123456789", "ftp://example.org/file"]) {
+      expect(newTabProblems(`<a href="${href}">z</a>`, "ro", null), href).toEqual([]);
+      expect(newTabProblems(`<a href="${href}">z</a>`, "en", "https://x.github.io"), href).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["a mailto: link with a target", '<a href="mailto:hello@example.org" target="_blank" rel="noopener">z</a>', "does not leave the site and has a target"],
+    ["a mailto: link that says it opens a new tab", `<a href="mailto:hello@example.org">z${hidden("ro")}</a>`, "does not leave the site and says it opens a new tab"],
+    ["a tel: link with a target", '<a href="tel:+40123456789" target="_blank">z</a>', "does not leave the site and has a target"],
+    ["a tel: link that says it opens a new tab", `<a href="tel:+40123456789">z${hidden("ro")}</a>`, "does not leave the site and says it opens a new tab"],
+  ])("fails %s", (_name, body, message) => {
+    expect(newTabProblems(body, "ro", null).join("\n")).toContain(message);
+  });
+
+  it("takes a protocol-relative address as one that leaves the site, and checks it as such", () => {
+    expect(newTabProblems(away("//example.org/x"), "ro", "https://x.github.io")).toEqual([]);
+    expect(newTabProblems('<a href="//example.org/x">z</a>', "ro", "https://x.github.io").join("\n")).toContain('has no target="_blank"');
+    expect(newTabProblems('<a href="//x.github.io/base/">z</a>', "ro", "https://x.github.io")).toEqual([]);
+  });
+
+  describe("on an address that is malformed", () => {
+    it("reports a link whose address cannot be read, and names the link", () => {
+      for (const href of ["https://", "http://", "//"]) {
+        const problems = newTabProblems(`<a href="${href}">Broken</a>`, "ro", null);
+        expect(problems, href).toHaveLength(1);
+        expect(problems[0]).toContain(`the link ${href} "Broken"`);
+        expect(problems[0]).toContain("an address that cannot be read");
+      }
+    });
+
+    it("reports a download whose file name has a % that is not an escape, and names the link", () => {
+      const problems = newTabProblems('<a href="https://github.com/o/r/releases/download/v1/game%.zip" data-file="game%.zip">Get</a>', "ro", null);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('the link https://github.com/o/r/releases/download/v1/game%.zip "Get"');
+      expect(problems[0]).toContain("file name that cannot be read");
+    });
+
+    it("reports them from a site's pages, with the page's name, and goes on to check the rest", () => {
+      const body = '<a href="https://">Broken</a><a href="https://github.com/o/r/releases/download/v1/game%.zip" data-file="game%.zip">Get</a><a href="https://example.org/x">Elsewhere</a>';
+      const problems = problemsOf(body);
+      expect(problems.filter((line) => line.startsWith("index.html: the link https:// \"Broken\""))).toHaveLength(1);
+      expect(problems.filter((line) => line.includes("game%.zip") && line.includes("cannot be read"))).toHaveLength(1);
+      expect(problems.join("\n")).toContain('the link https://example.org/x "Elsewhere" leaves the site and has no target');
+    });
+
+    it("reports an address of the site with a % that is not an escape", () => {
+      const problems = problemsOf('<a href="/downloads/game%.zip">Get</a><img src="/a%zz.png">');
+      expect(problems).toEqual(["index.html: /downloads/game%.zip has a % that is not an escape", "index.html: /a%zz.png has a % that is not an escape"]);
+    });
+  });
+
+  describe("on a canonical link that is not an absolute address", () => {
+    const withCanonical = (href: string | null) => {
+      const link = href === null ? '<link rel="canonical">' : `<link rel="canonical" href="${href}">`;
+      const dir = site({
+        "index.html": page("ro", "/", "/en/", `${link}${away("https://example.org/")}`),
+        "en/index.html": page("en", "/en/", "/", ""),
+      });
+      return checkSite(dir, "/").problems.filter((line) => line.startsWith("index.html"));
+    };
+
+    it.each([["a path", "/en/"], ["a word", "not-an-address"], ["an address with no host", "https://"], ["an address that is not http(s)", "mailto:hello@example.org"]])("reports %s, with the page's name", (_name, href) => {
+      const problems = withCanonical(href);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toBe(`index.html: its canonical link ${JSON.stringify(href)} is not an absolute http(s) address`);
+    });
+
+    it("reports a canonical link with no address", () => {
+      expect(withCanonical(null)).toEqual(['index.html: its canonical link "" is not an absolute http(s) address']);
+    });
+
+    it("passes an absolute address and takes its origin as the site's", () => {
+      expect(withCanonical("https://x.github.io/base/")).toEqual([]);
+    });
   });
 
   it("names the page and the link", () => {
@@ -149,7 +227,7 @@ describe("check_links, the links that open a new tab", () => {
 
   it("takes an address of the site's own origin for a link inside the site, and any other origin for a link away", () => {
     expect(newTabProblems('<a href="https://x.github.io/base/en/">z</a>', "ro", "https://x.github.io")).toEqual([]);
-    expect(newTabProblems('<a href="https://x.github.io/base/en/" target="_blank">z</a>', "ro", "https://x.github.io").join("\n")).toContain("stays in the site and has a target");
+    expect(newTabProblems('<a href="https://x.github.io/base/en/" target="_blank">z</a>', "ro", "https://x.github.io").join("\n")).toContain("does not leave the site and has a target");
     expect(newTabProblems('<a href="https://x.github.io.example.org/">z</a>', "ro", "https://x.github.io").join("\n")).toContain('has no target="_blank"');
   });
 
