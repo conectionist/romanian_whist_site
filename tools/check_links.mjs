@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
-// nothing is inline that the content-security-policy would block, and the language script is a
-// classic script. --pages checks the build made for GitHub Pages.
+// nothing is inline that the content-security-policy would block, the language script is a
+// classic script, and a link opens a new tab if and only if it leaves the site and downloads
+// no file. --pages checks the build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { en } from "../src/i18n/en.ts";
+import { ro } from "../src/i18n/ro.ts";
+import { leavesSite } from "../src/data/new-tab.ts";
 import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -15,9 +19,22 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 // Links to sections that the pages don't have yet. Each is printed, and a link that isn't here fails.
 export const KNOWN_MISSING_ANCHORS = [];
 
+// What a link that opens a new tab says to a screen reader, in the language of the page.
+const NEW_TAB = { en: en.newTab, ro: ro.newTab };
+// An <a> with what is inside it, and a <span> with its text, for the hidden phrase.
+const ANCHOR = /<a\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/a>/g;
+const SPAN = /<span\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([^<]*)<\/span>/g;
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTRIBUTE = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 const ADDRESS_ATTRIBUTES = new Set(["href", "src", "poster", "action", "data"]);
+
+function attributesOf(source) {
+  const attributes = new Map();
+  for (const [, key, double, single, bare] of source.matchAll(ATTRIBUTE)) {
+    attributes.set(key.toLowerCase(), decode(double ?? single ?? bare ?? ""));
+  }
+  return attributes;
+}
 
 function decode(value) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -68,6 +85,80 @@ function walk(dir) {
   });
 }
 
+/** The file name an address ends in, or null when it has a % that is not an escape. */
+function fileNameOf(url) {
+  try {
+    return decodeURIComponent(url.pathname.split("/").pop() ?? "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What is wrong with the links of a page that opens a new tab or ought to. A link opens one when it leaves the site,
+ * which its address says as leavesSite decides, and downloads no file, which its data-file says: it has
+ * target="_blank", rel="noopener" and the hidden phrase, in the page's language. Every other link has none of the three.
+ */
+export function newTabProblems(html, lang, origin) {
+  const problems = [];
+  const phrase = NEW_TAB[lang];
+  // A page in no language the site has is reported for that, and has no phrase to look for.
+  if (phrase === undefined) {
+    return problems;
+  }
+  for (const [, rest, inner] of html.matchAll(ANCHOR)) {
+    const attributes = attributesOf(rest);
+    const href = attributes.get("href");
+    if (href === undefined) {
+      continue;
+    }
+    const words = decode(inner.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 40);
+    const named = `the link ${href} "${words}"`;
+    let url;
+    try {
+      url = new URL(href, origin ?? "http://site.invalid");
+    } catch {
+      problems.push(`${named} has an address that cannot be read`);
+      continue;
+    }
+    const leaves = leavesSite(href, origin);
+    const download = attributes.has("data-file");
+    if (download) {
+      const file = fileNameOf(url);
+      if (file === null) {
+        problems.push(`${named} has data-file ${attributes.get("data-file")}, and its address ends in a file name that cannot be read: a % is not an escape`);
+      } else if (file !== attributes.get("data-file")) {
+        problems.push(`${named} has data-file ${attributes.get("data-file")}, which its address does not name`);
+      }
+    }
+    const says = [...inner.matchAll(SPAN)].some(([, own, text]) => {
+      const span = attributesOf(own);
+      return (span.get("class") ?? "").split(/\s+/).includes("visually-hidden") && span.get("lang") === lang && decode(text).trim() === phrase;
+    });
+    const opens = attributes.has("target");
+    if (leaves && !download) {
+      if (attributes.get("target") !== "_blank") {
+        problems.push(`${named} leaves the site and has no target="_blank"`);
+      }
+      if (!(attributes.get("rel") ?? "").split(/\s+/).includes("noopener")) {
+        problems.push(`${named} opens a new tab and has no rel="noopener"`);
+      }
+      if (!says) {
+        problems.push(`${named} opens a new tab and does not say so: the hidden phrase "${phrase}" in a visually-hidden span with lang="${lang}" is missing`);
+      }
+    } else {
+      const kind = download ? "downloads a file" : "does not leave the site";
+      if (opens) {
+        problems.push(`${named} ${kind} and has a target`);
+      }
+      if (says) {
+        problems.push(`${named} ${kind} and says it opens a new tab`);
+      }
+    }
+  }
+  return problems;
+}
+
 /** The problems of the site built in `dir` and served under `base`, and the known ones it has. */
 export function checkSite(dir, base) {
   const problems = [];
@@ -80,13 +171,21 @@ export function checkSite(dir, base) {
     pages.set(file, { html, tags: all, ids: new Set(all.map((tag) => tag.attributes.get("id")).filter(Boolean)) });
   }
 
-  // The file an address of the site names, or null for an address outside it.
+  const decoded = (path) => {
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return null;
+    }
+  };
+
+  // The file an address of the site names, or null for an address outside it or one that cannot be read.
   const fileOf = (address) => {
     if (!address.startsWith(base)) {
       return null;
     }
-    const path = decodeURIComponent(address.slice(base.length));
-    return join(dir, path === "" || path.endsWith("/") ? `${path}index.html` : path);
+    const path = decoded(address.slice(base.length));
+    return path === null ? null : join(dir, path === "" || path.endsWith("/") ? `${path}index.html` : path);
   };
 
   for (const [file, page] of pages) {
@@ -126,6 +225,10 @@ export function checkSite(dir, base) {
         // A 404 page is served at any depth, where a relative address would point somewhere else.
         if (!path.startsWith("/")) {
           fail(`${address} is relative: every address starts at the root`);
+          continue;
+        }
+        if (decoded(path.split("?")[0]) === null) {
+          fail(`${address} has a % that is not an escape`);
           continue;
         }
         const target = fileOf(path.split("?")[0]);
@@ -194,6 +297,23 @@ export function checkSite(dir, base) {
         fail(`${script.attributes.get("src")} has an import or an export, so it is not a classic script`);
       }
     }
+
+    // The page's own address, from its canonical link: a 404 page has none, and every absolute address there leaves the site.
+    const canonicalTag = page.tags.find((tag) => tag.name === "link" && tag.attributes.get("rel") === "canonical");
+    let origin = null;
+    if (canonicalTag) {
+      const canonical = canonicalTag.attributes.get("href") ?? "";
+      try {
+        const url = new URL(canonical);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new TypeError("not an http(s) address");
+        }
+        origin = url.origin;
+      } catch {
+        fail(`its canonical link ${JSON.stringify(canonical)} is not an absolute http(s) address`);
+      }
+    }
+    newTabProblems(page.html, lang, origin).forEach(fail);
   }
 
   for (const file of files.filter((path) => path.endsWith(".css"))) {

@@ -10,10 +10,12 @@ import Button from "../components/Button.astro";
 import DownloadCard from "../components/DownloadCard.astro";
 import Icon from "../components/Icon.astro";
 import MottoBand from "../components/MottoBand.astro";
+import NewTab from "../components/NewTab.astro";
 import Ornament from "../components/Ornament.astro";
 import OsSwitch from "../components/OsSwitch.astro";
 import ReleaseFacts from "../components/ReleaseFacts.astro";
 import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
 import { systems } from "../data/release-files";
 import { getReleases, type ClientRelease, type ReleaseFile, type System } from "../data/releases";
 import Base from "../layouts/Base.astro";
@@ -105,9 +107,10 @@ const cards = [
         </Fragment>
         <p class="more">{page.browser.more}</p>
         <div class="foot">
-          <Button href={links.game} variant="outline" block>
+          <Button href={links.game} variant="outline" block {...newTab}>
             {page.browser.play}
             <Icon name="arrow-up-right" size={18} />
+            <NewTab lang={lang} />
           </Button>
         </div>
       </DownloadCard>
@@ -130,7 +133,7 @@ const cards = [
     <div class="note">
       <Icon name="code" size={24} />
       <p>
-        {page.notes.olderBefore}<a class="link-inline" href={links.releases.desktop}>{page.notes.olderDesktop}</a>{page.notes.olderAnd}<a class="link-inline" href={links.releases.terminal}>{page.notes.olderTerminal}</a>{page.notes.olderEnd}
+        {page.notes.olderBefore}<a class="link-inline" href={links.releases.desktop} {...newTab}>{page.notes.olderDesktop}<NewTab lang={lang} /></a>{page.notes.olderAnd}<a class="link-inline" href={links.releases.terminal} {...newTab}>{page.notes.olderTerminal}<NewTab lang={lang} /></a>{page.notes.olderEnd}
       </p>
     </div>
   </section>

@@ -1,7 +1,9 @@
 ---
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
+import NewTab from "./NewTab.astro";
 import SplitButton from "./SplitButton.astro";
+import { newTab } from "../data/new-tab";
 import { formatSize } from "../i18n/format";
 import { t, type Lang } from "../i18n";
 import type { Client, ReleaseFile, System } from "../data/releases";
@@ -49,9 +51,10 @@ const facts = file ? { "data-file": file.name, "data-size": file.size, "data-sha
   }
   {
     file === null ? (
-      <Button block href={releasesUrl}>
+      <Button block href={releasesUrl} {...newTab}>
         <Icon name="download" size={20} slot="icon" />
         {text.fromGitHub}
+        <NewTab lang={lang} />
       </Button>
     ) : several ? (
       <SplitButton lang={lang} id={`more-${client}-${panel}`} system={osName} file={file} rows={siblings}>

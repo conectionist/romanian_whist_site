@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 export const ro: Dictionary = {
   brand: "Whist",
   skipToContent: "Sari la conținut",
+  newTab: "(se deschide într-o filă nouă)",
   languages: { en: "English", ro: "Română" },
   languageCodes: { en: "EN", ro: "RO" },
   clients: { desktop: "Desktop", terminal: "Terminal", browser: "Browser", server: "Server" },

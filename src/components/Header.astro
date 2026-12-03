@@ -1,7 +1,9 @@
 ---
 import Icon from "./Icon.astro";
 import LanguageMenu from "./LanguageMenu.astro";
+import NewTab from "./NewTab.astro";
 import { links } from "../data/links";
+import { leavesSite, newTab } from "../data/new-tab";
 import { pagePaths, type PageId } from "../data/pages";
 import { localizedPath, t, type Lang } from "../i18n";
 
@@ -12,6 +14,7 @@ interface Props {
 }
 
 const { lang, current } = Astro.props;
+const site = Astro.site?.origin ?? null;
 const text = t(lang).header;
 const items = [
   { label: text.play, href: links.game, current: false },
@@ -33,8 +36,9 @@ const items = [
       {
         items.map((item) => (
           <li>
-            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined}>
+            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
               {item.label}
+              {leavesSite(item.href, site) && <NewTab lang={lang} />}
             </a>
           </li>
         ))
@@ -58,8 +62,9 @@ const items = [
             {
               items.map((item) => (
                 <li>
-                  <a href={item.href} aria-current={item.current ? "page" : undefined}>
+                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
                     {item.label}
+                    {leavesSite(item.href, site) && <NewTab lang={lang} />}
                   </a>
                 </li>
               ))

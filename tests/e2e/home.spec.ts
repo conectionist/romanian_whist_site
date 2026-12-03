@@ -39,7 +39,8 @@ for (const lang of langs) {
       await expect(hero.getByRole("heading", { level: 1 })).toHaveText(home.titleLines.join(" "));
       await expect(hero.getByText(home.tagline, { exact: true })).toBeVisible();
       await expect(hero.getByText(home.intro, { exact: true })).toBeVisible();
-      await expect(hero.getByRole("link", { name: home.playOnline, exact: true })).toHaveAttribute("href", GAME);
+      // The game opens in a new tab, and the link says so after its text.
+      await expect(hero.getByRole("link", { name: `${home.playOnline} ${dictionaries[lang].newTab}`, exact: true })).toHaveAttribute("href", GAME);
       await expect(hero.getByRole("link", { name: home.download, exact: true })).toHaveAttribute("href", address(lang, "/downloads/"));
     });
 

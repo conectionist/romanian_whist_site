@@ -1,4 +1,6 @@
 ---
+import NewTab from "./NewTab.astro";
+import { newTab } from "../data/new-tab";
 import { repos } from "../data/repos";
 import { t, type Lang } from "../i18n";
 
@@ -16,13 +18,14 @@ const identifierLang = lang === "ro" ? "en" : undefined;
   {
     repos.map((repo) => (
       <li>
-        <a class="repo" href={repo.url} hreflang="en">
+        <a class="repo" href={repo.url} hreflang="en" {...newTab}>
           <span class="head">
             <strong>{cards[repo.id].name}</strong>
             <span class="licence">{repo.licence}</span>
           </span>
           <span class="text">{cards[repo.id].text}</span>
           <span class="name" lang={identifierLang}>{repo.name}</span>
+          <NewTab lang={lang} />
         </a>
       </li>
     ))

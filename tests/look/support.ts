@@ -139,7 +139,11 @@ export async function textsOnFelt(page: Page, stop: string, on: "felt" | "wash" 
       }
       const range = document.createRange();
       range.selectNodeContents(element);
+      // A phrase hidden from sight has a box of its own that is not drawn, so the text is measured as if it were not there.
+      const phrases = element.querySelectorAll<HTMLElement>(".visually-hidden");
+      phrases.forEach((phrase) => (phrase.style.display = "none"));
       const rect = range.getBoundingClientRect();
+      phrases.forEach((phrase) => (phrase.style.display = ""));
       const scroller = element.closest<HTMLElement>("[data-scroll-x]");
       const inside = scroller && scroller.getBoundingClientRect().left + scroller.clientLeft + scrollX;
       const fontSize = parseFloat(style.fontSize);

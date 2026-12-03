@@ -1,0 +1,12 @@
+---
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+// It is hidden from sight and said after the link's text, in the page's language even inside a link or a sentence of another.
+---
+
+<span class="visually-hidden" lang={lang}>{` ${t(lang).newTab}`}</span>

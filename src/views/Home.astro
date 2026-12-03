@@ -7,9 +7,11 @@ import CardFan from "../components/CardFan.astro";
 import FeatureList from "../components/FeatureList.astro";
 import HowToPlay from "../components/HowToPlay.astro";
 import Icon from "../components/Icon.astro";
+import NewTab from "../components/NewTab.astro";
 import Ornament from "../components/Ornament.astro";
 import PlatformBand from "../components/PlatformBand.astro";
 import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
 import { pagePaths } from "../data/pages";
 import Base from "../layouts/Base.astro";
 import { localizedPath, t, type Lang } from "../i18n";
@@ -47,7 +49,7 @@ const screenshot = lang === "en" ? desktopYourTurn : desktopRoBidding;
       <p class="tagline">{home.tagline}</p>
       <p class="lead">{home.intro}</p>
       <div class="actions">
-        <Button href={links.game}><Icon name="play" size={18} slot="icon" />{home.playOnline}</Button>
+        <Button href={links.game} {...newTab}><Icon name="play" size={18} slot="icon" />{home.playOnline}<NewTab lang={lang} /></Button>
         <Button href={localizedPath(lang, pagePaths.downloads)} variant="outline"><Icon name="download" size={20} slot="icon" />{home.download}</Button>
       </div>
       <ul class="clients" aria-label={home.availableAs}>
