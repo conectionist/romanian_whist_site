@@ -17,6 +17,8 @@ for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip
     continue;
   }
   video.removeAttribute("controls");
+  // Firefox keeps a video focusable without its controls, which would be a stop that does nothing, before the button.
+  video.tabIndex = -1;
   button.hidden = false;
 
   // What the visitor chose, which outlasts the clip going off screen and coming back.

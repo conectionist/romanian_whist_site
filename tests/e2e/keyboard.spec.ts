@@ -77,6 +77,20 @@ for (const { name, viewport } of viewports) {
   }
 }
 
+// Firefox keeps a video focusable when its controls are taken away, which would be a stop that does nothing, before the button.
+for (const url of ["/screenshots/", "/en/screenshots/"]) {
+  test(`${url}: a clip that the script gives a button to is not a stop of its own`, async ({ page }) => {
+    await page.goto(url);
+    const clips = page.locator("video[data-clip]");
+    await expect(clips).toHaveCount(2);
+    for (let index = 0; index < 2; index += 1) {
+      await expect(clips.nth(index)).not.toHaveAttribute("controls", /.*/);
+      await expect(clips.nth(index)).toHaveAttribute("tabindex", "-1");
+      await expect(page.locator("[data-clip-button]").nth(index)).toBeVisible();
+    }
+  });
+}
+
 // Without its scripts a page has other stops: the language menu is a <details>, Downloads lists every file and the
 // clips have the browser's own controls.
 test.describe("with no script", () => {
