@@ -2,7 +2,7 @@ import { inlineCode, tags } from "../../tools/check_links.mjs";
 import { PHONE, WIDE } from "./support/mockup";
 import { everyPage, expect, test } from "./support/site";
 
-for (const { url } of everyPage) {
+for (const { id, url } of everyPage) {
   test(`${url} is served with no inline code`, async ({ request }) => {
     const html = await (await request.get(url)).text();
     const pageTags = tags(html);
@@ -20,7 +20,9 @@ for (const { url } of everyPage) {
     }
 
     const scripts = pageTags.filter((tag) => tag.name === "script").map((tag) => ({ src: tag.attributes.get("src") ?? "", type: tag.attributes.get("type") }));
-    const classic = scripts.filter((script) => script.type !== "module");
+    // The language script has a src and is no module. The structured data is a script that is data, once on each Home and nowhere else.
+    expect(scripts.filter((script) => script.type === "application/ld+json")).toHaveLength(id === "home" ? 1 : 0);
+    const classic = scripts.filter((script) => script.src !== "" && script.type !== "module");
     expect(classic).toHaveLength(1);
     const code = await (await request.get(classic[0].src)).text();
     expect(code.startsWith("(function(){")).toBe(true);

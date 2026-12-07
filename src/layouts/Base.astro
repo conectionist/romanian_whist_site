@@ -9,6 +9,7 @@ import Header from "../components/Header.astro";
 import SkipLink from "../components/SkipLink.astro";
 import { META_CSP } from "../data/csp";
 import { pagePaths, type PageId } from "../data/pages";
+import { jsonForScript, videoGame } from "../data/structured-data";
 import { assetPath, languages, localizedPath, ogLocales, otherLang, t, type Lang } from "../i18n";
 import "../styles/fonts.css";
 import "../styles/tokens.css";
@@ -94,6 +95,16 @@ const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix"
     <link rel="icon" href={assetPath("/favicon.svg")} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={assetPath("/apple-touch-icon.png")} />
     {preloads.map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    {
+      // Data, not a script: the content-security-policy leaves it alone.
+      page === "home" && (
+        <script
+          type="application/ld+json"
+          is:inline
+          set:html={jsonForScript(videoGame(lang, { home: absolute(lang, pagePaths.home), downloads: absolute(lang, pagePaths.downloads), image: sharingImage }))}
+        />
+      )
+    }
   </head>
   <body class:list={{ "glow-home": page === "home" }}>
     <SkipLink lang={lang} />

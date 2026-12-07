@@ -48,7 +48,8 @@ const metaContents = (html, attribute, value) =>
   [...html.matchAll(/<meta\b([^>]*)>/gi)]
     .filter(([, attributes]) => new RegExp(`\\s${attribute}="${value}"`, "i").test(attributes))
     .map(([, attributes]) => /\scontent="([^"]*)"/i.exec(attributes)?.[1]);
-const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => !/type="module"/.test(attributes));
+// The language script has a src and is not a module; the structured data is a script too, with no src.
+const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => /\ssrc="/.test(attributes) && !/type="module"/.test(attributes));
 
 // Runs every check, so that one run shows all that is wrong. A check throws to fail.
 export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log = console.log } = {}) {

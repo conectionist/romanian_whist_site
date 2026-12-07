@@ -3,7 +3,7 @@
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
 // nothing is inline that the content-security-policy would block, the policy and the referrer
 // policy are the first things in each head, each page says what it needs to be shared (a 404 page
-// says nothing), robots.txt names the sitemap, the language script is a classic script, and a link
+// says nothing), the structured data is JSON, robots.txt names the sitemap, the language script is a classic script, and a link
 // opens a new tab if and only if it leaves the site and downloads no file. --pages checks the
 // build made for GitHub Pages.
 
@@ -27,6 +27,7 @@ const NEW_TAB = { en: en.newTab, ro: ro.newTab };
 // An <a> with what is inside it, and a <span> with its text, for the hidden phrase.
 const ANCHOR = /<a\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/a>/g;
 const SPAN = /<span\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([^<]*)<\/span>/g;
+const SCRIPT = /<script\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/script>/g;
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTRIBUTE = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 const ADDRESS_ATTRIBUTES = new Set(["href", "src", "poster", "action", "data"]);
@@ -79,6 +80,22 @@ export function inlineCode(pageTags) {
     }
   }
   return found;
+}
+
+/** What is wrong with a page's structured data: a block that is not JSON, which a search engine would skip. */
+export function structuredDataProblems(html) {
+  const problems = [];
+  for (const [, attributes, text] of html.matchAll(SCRIPT)) {
+    if (attributesOf(attributes).get("type") !== "application/ld+json") {
+      continue;
+    }
+    try {
+      JSON.parse(text);
+    } catch (error) {
+      problems.push(`a JSON-LD block that is not JSON: ${error.message}`);
+    }
+  }
+  return problems;
 }
 
 /** The <meta> tags of a page that have an attribute with a value, as the tags of the page. */
@@ -352,6 +369,7 @@ export function checkSite(dir, base) {
 
     inlineCode(page.tags).forEach(fail);
     headProblems(page.tags, { is404, lang, base, exists }).forEach(fail);
+    structuredDataProblems(page.html).forEach(fail);
 
     for (const tag of page.tags) {
       const addresses = [...tag.attributes].filter(([key]) => ADDRESS_ATTRIBUTES.has(key)).map(([, value]) => value);

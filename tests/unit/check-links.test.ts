@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { META_CSP } from "../../src/data/csp";
-import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, tags } from "../../tools/check_links.mjs";
+import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, structuredDataProblems, tags } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -113,6 +113,20 @@ describe("check_links", () => {
 
   it("allows a JSON-LD block, which is data", () => {
     expect(problemsOf('<script type="application/ld+json">{"a":1}</script>')).toEqual([]);
+  });
+
+  it("fails a JSON-LD block that is not JSON, and one that is cut short, and names the page", () => {
+    for (const text of ["not json", '{"a":1', "{'a':1}"]) {
+      expect(problemsOf(`<script type="application/ld+json">${text}</script>`).join("\n"), text).toContain("index.html: a JSON-LD block that is not JSON");
+    }
+  });
+
+  it("reads a JSON-LD block whose < is escaped as one that is JSON", () => {
+    expect(structuredDataProblems('<script type="application/ld+json">{"a":"\\u003c/script>"}</script>')).toEqual([]);
+  });
+
+  it("checks every JSON-LD block of a page, and no other script", () => {
+    expect(structuredDataProblems('<script type="application/ld+json">{}</script><script>not json</script><script type="application/ld+json">no</script>')).toHaveLength(1);
   });
 
   it("fails a page with no twin", () => {

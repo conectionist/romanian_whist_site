@@ -10,7 +10,7 @@ export interface Repo {
   id: RepoId;
   /** The repository's name on GitHub. */
   name: string;
-  licence: string;
+  licence: keyof typeof links.licences;
   url: string;
 }
 
