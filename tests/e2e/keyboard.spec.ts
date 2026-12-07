@@ -28,14 +28,14 @@ async function walk(page: Page): Promise<{ names: string[] }> {
   for (let to = 0; to < names.length; to += 1) {
     await pressTo(page, "Tab", to, names, to > 0 && videos[to - 1] ? to - 1 : null);
   }
+  if (videos.at(-1)) {
+    // The last stop's own buttons are what keeps the focus there, so the press below may still be inside it.
+    throw new Error("The walk does not know how to leave a video that is the last stop.");
+  }
   await page.keyboard.press("Tab");
   const after = await placeInStops(page);
   test.info().annotations.push({ type: "after the last stop", description: after === -1 ? "the page itself" : "the first stop" });
   expect([-1, 0], "one more Tab leaves the page's stops, to the page itself or round to the first").toContain(after);
-  if (videos.at(-1)) {
-    // The last stop's own buttons are what keeps the focus there, so the press above may still be inside it.
-    throw new Error("The walk does not know how to leave a video that is the last stop.");
-  }
 
   // Back from the last stop to the first.
   await page.evaluate(() => window.__stops.at(-1)?.focus());
