@@ -37,6 +37,6 @@ for (const lang of langs) {
     const tree = await steps.ariaSnapshot();
     expect(tree).toContain(`heading "${how.steps.bid.title}"`);
     expect(tree).not.toMatch(/^\s*- text: "?[123]"?\s*$/m);
-    expect(tree).not.toContain("1 Bid");
+    expect(tree).not.toContain(`1 ${how.steps.bid.title}`);
   });
 }
