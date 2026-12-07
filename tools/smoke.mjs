@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
 // Against the image: every page, the files of the Downloads pages, the clips of the Screenshots
-// pages, each language's 404 page, the headers and the caching. --dev is the short form for a dev
-// server: every route, the Downloads pages, the clips and the language script.
+// pages, each language's 404 page, the headers, the policy and referrer <meta> tags and the caching.
+// --dev is the short form for a dev server: every route, the sharing pictures' two pages, the
+// Downloads pages, the clips and the language script.
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -179,8 +180,22 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
   });
 
   if (dev) {
+    // The pages the sharing pictures are taken from exist only here.
+    for (const lang of ["ro", "en"]) {
+      await check(`GET /og-card-${lang}/ is the ${lang} card`, async () => {
+        const page = await get(baseUrl, `/og-card-${lang}/`);
+        equal(`/og-card-${lang}/ status`, page.status, 200);
+        equal(`/og-card-${lang}/ <html lang>`, langOf(page.text), lang);
+      });
+    }
     return failures;
   }
+
+  await check("the pages the sharing pictures are taken from are not in the image", async () => {
+    for (const path of ["/og-card-ro/", "/og-card-en/"]) {
+      equal(`${path} status`, (await get(baseUrl, path)).status, 404);
+    }
+  });
 
   for (const [path, lang, title] of [
     ["/nope", "ro", "Cartea asta nu e în pachet."],
@@ -226,6 +241,8 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       ["/favicon.ico", /icon/],
       ["/favicon.svg", /svg/],
       ["/sitemap-index.xml", /xml/],
+      ["/og/ro.jpg", /^image\/jpeg$/],
+      ["/og/en.jpg", /^image\/jpeg$/],
       ["/licenses/playfair-display-OFL.txt", /text\/plain/],
     ]) {
       const answer = await get(baseUrl, file);

@@ -1,0 +1,92 @@
+---
+import CardFan from "../components/CardFan.astro";
+import Ornament from "../components/Ornament.astro";
+import { t, type Lang } from "../i18n";
+import "../styles/fonts.css";
+import "../styles/tokens.css";
+import "../styles/global.css";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const { titleLines, tagline } = t(lang).home;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{titleLines.join(" ")}</title>
+  </head>
+  <body class="glow-home">
+    <div class="card">
+      <div class="intro">
+        <h1 class="gold-title">
+          {titleLines.map((line) => <span>{line}</span>)}
+        </h1>
+        <Ornament size="large" />
+        <p class="tagline">{tagline}</p>
+      </div>
+      <div class="hand">
+        <CardFan />
+      </div>
+    </div>
+  </body>
+</html>
+
+<style>
+  /* The picture is the whole page, at the size of the sharing picture. */
+  body {
+    width: 1200px;
+    height: 630px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .card {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 0 72px;
+    gap: 8px;
+  }
+
+  /* The fan's outer cards reach past its box on both sides; it is smaller and higher than on Home, where the text is not beside it. */
+  .hand {
+    flex: 0 0 520px;
+    transform: translate(24px, -60px) scale(0.92);
+  }
+
+  .intro {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 26px;
+  }
+
+  .gold-title {
+    font-size: 108px;
+    line-height: 0.98;
+    letter-spacing: -0.5px;
+    --gold-middle: 52%;
+  }
+
+  .gold-title span {
+    display: block;
+  }
+
+  .tagline {
+    font-family: var(--font-script);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 40px;
+    line-height: 1.15;
+    color: var(--ink-tagline);
+  }
+</style>
