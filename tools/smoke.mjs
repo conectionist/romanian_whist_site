@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 // Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
-// Against the image: every page, the files of the Downloads pages, the clips of the Screenshots
-// pages, each language's 404 page, the headers and the caching. --dev is the short form for a dev
-// server: every route, the Downloads pages, the clips and the language script.
+// --dev is the short form for a dev server, which is not asked for the image's headers, caching and 404 pages,
+// and is asked for the two pages the sharing pictures are taken from.
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { META_CSP, SITE_CSP } from "../src/data/csp.ts";
 import { wanted } from "../src/data/release-files.ts";
 import { pageFacts } from "./check_downloads.mjs";
-
-// The site's content-security-policy. Every place that sends it carries this exact string.
-export const SITE_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const ROUTES = ["/", "/downloads/", "/screenshots/", "/about/"];
 const PAGES = [...ROUTES.map((path) => ({ path, lang: "ro" })), ...ROUTES.map((path) => ({ path: `/en${path}`, lang: "en" }))];
@@ -45,7 +41,13 @@ async function waitFor(baseUrl, timeoutMs) {
 }
 
 const langOf = (html) => /<html[^>]*\slang="([^"]*)"/.exec(html)?.[1];
-const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => !/type="module"/.test(attributes));
+// The content of each <meta> that has the attribute: the policy's has http-equiv, the referrer's a name.
+const metaContents = (html, attribute, value) =>
+  [...html.matchAll(/<meta\b([^>]*)>/gi)]
+    .filter(([, attributes]) => new RegExp(`\\s${attribute}="${value}"`, "i").test(attributes))
+    .map(([, attributes]) => /\scontent="([^"]*)"/i.exec(attributes)?.[1]);
+// The language script has a src and is not a module; the structured data is a script too, with no src.
+const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => /\ssrc="/.test(attributes) && !/type="module"/.test(attributes));
 
 // Runs every check, so that one run shows all that is wrong. A check throws to fail.
 export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log = console.log } = {}) {
@@ -70,6 +72,11 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
     equal(`${path} Referrer-Policy`, headers.get("referrer-policy"), "no-referrer");
     equal(`${path} Server`, headers.get("server"), null);
   };
+  // The page says the same in its own <meta>, which is all a host with no headers can send.
+  const securityMeta = (path, html) => {
+    equal(`${path} policy <meta>`, metaContents(html, "http-equiv", "Content-Security-Policy").join("|"), META_CSP);
+    equal(`${path} referrer <meta>`, metaContents(html, "name", "referrer").join("|"), "no-referrer");
+  };
 
   await waitFor(baseUrl, timeoutMs);
 
@@ -83,6 +90,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       equal(`${path} <html lang>`, langOf(page.text), lang);
       if (!dev) {
         securityHeaders(path, page.headers);
+        securityMeta(path, page.text);
         equal(`${path} Cache-Control`, page.headers.get("cache-control"), "no-cache");
       }
       if (path === "/") {
@@ -171,8 +179,22 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
   });
 
   if (dev) {
+    // The pages the sharing pictures are taken from exist only here.
+    for (const lang of ["ro", "en"]) {
+      await check(`GET /og-card-${lang}/ is the ${lang} card`, async () => {
+        const page = await get(baseUrl, `/og-card-${lang}/`);
+        equal(`/og-card-${lang}/ status`, page.status, 200);
+        equal(`/og-card-${lang}/ <html lang>`, langOf(page.text), lang);
+      });
+    }
     return failures;
   }
+
+  await check("the pages the sharing pictures are taken from are not in the image", async () => {
+    for (const path of ["/og-card-ro/", "/og-card-en/"]) {
+      equal(`${path} status`, (await get(baseUrl, path)).status, 404);
+    }
+  });
 
   for (const [path, lang, title] of [
     ["/nope", "ro", "Cartea asta nu e în pachet."],
@@ -191,6 +213,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
         throw new Error(`${path} is not noindex`);
       }
       securityHeaders(path, page.headers);
+      securityMeta(path, page.text);
       const cache = page.headers.get("cache-control") ?? "";
       if (KEPT.test(cache)) {
         throw new Error(`${path} would be kept by a cache: ${cache}`);
@@ -217,6 +240,9 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       ["/favicon.ico", /icon/],
       ["/favicon.svg", /svg/],
       ["/sitemap-index.xml", /xml/],
+      ["/robots.txt", /text\/plain/],
+      ["/og/ro.jpg", /^image\/jpeg$/],
+      ["/og/en.jpg", /^image\/jpeg$/],
       ["/licenses/playfair-display-OFL.txt", /text\/plain/],
     ]) {
       const answer = await get(baseUrl, file);

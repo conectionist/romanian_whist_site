@@ -15,6 +15,11 @@ export const links = {
     desktop: `${github}/romanian_whist_desktop/releases`,
     terminal: `${github}/romanian_whist_terminal/releases`,
   },
+  // The text of each licence the repositories are under, for the structured data: no page links to them.
+  licences: {
+    "GPL-3.0": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
+  },
   issues: `${github}/romanian_whist_desktop/issues`,
   // The rules the About page summarises, in English only.
   rules: `${github}/romanian_whist_engine/blob/master/docs/RULES.md`,

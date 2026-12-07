@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
-// Every internal link, file and #anchor resolves, every page has its twin in the other language,
-// nothing is inline that the content-security-policy would block, the language script is a
-// classic script, and a link opens a new tab if and only if it leaves the site and downloads
-// no file. --pages checks the build made for GitHub Pages.
+// --pages checks the build made for GitHub Pages. Each check is something a visitor, a search engine or
+// a sharing service must find in the pages, so a failure fails the build.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -11,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { en } from "../src/i18n/en.ts";
 import { ro } from "../src/i18n/ro.ts";
+import { META_CSP } from "../src/data/csp.ts";
 import { leavesSite } from "../src/data/new-tab.ts";
 import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
@@ -24,6 +23,7 @@ const NEW_TAB = { en: en.newTab, ro: ro.newTab };
 // An <a> with what is inside it, and a <span> with its text, for the hidden phrase.
 const ANCHOR = /<a\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/a>/g;
 const SPAN = /<span\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([^<]*)<\/span>/g;
+const SCRIPT = /<script\b((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>([\s\S]*?)<\/script>/g;
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTRIBUTE = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 const ADDRESS_ATTRIBUTES = new Set(["href", "src", "poster", "action", "data"]);
@@ -76,6 +76,184 @@ export function inlineCode(pageTags) {
     }
   }
   return found;
+}
+
+/** What is wrong with a page's structured data: a block that is not JSON, which a search engine would skip. */
+export function structuredDataProblems(html) {
+  const problems = [];
+  for (const [, attributes, text] of html.matchAll(SCRIPT)) {
+    if (attributesOf(attributes).get("type") !== "application/ld+json") {
+      continue;
+    }
+    try {
+      JSON.parse(text);
+    } catch (error) {
+      problems.push(`a JSON-LD block that is not JSON: ${error.message}`);
+    }
+  }
+  return problems;
+}
+
+/** The <meta> tags of a page that have an attribute with a value, as the tags of the page. */
+function metas(pageTags, attribute, value) {
+  return pageTags.filter((tag) => tag.name === "meta" && (tag.attributes.get(attribute) ?? "").toLowerCase() === value);
+}
+
+/** The first tag before `tag` that loads something, which a policy `<meta>` after it would not cover. */
+function loadBefore(pageTags, tag) {
+  return pageTags.slice(0, pageTags.indexOf(tag)).find((candidate) => ["script", "link", "style"].includes(candidate.name));
+}
+
+// The tags a page that has a canonical address says of itself to a service it is shared on, each once:
+// Open Graph's by `property` and Twitter's by `name`.
+const SHARING_TAGS = [
+  ["property", "og:type"],
+  ["property", "og:site_name"],
+  ["property", "og:title"],
+  ["property", "og:description"],
+  ["property", "og:url"],
+  ["property", "og:image"],
+  ["property", "og:image:width"],
+  ["property", "og:image:height"],
+  ["property", "og:image:alt"],
+  ["property", "og:locale"],
+  ["property", "og:locale:alternate"],
+  ["name", "twitter:card"],
+  ["name", "twitter:image:alt"],
+];
+// Open Graph's name for each language's locale, written out so that the pages are checked against it and not against their own source.
+const OG_LOCALES = { ro: "ro_RO", en: "en_GB" };
+
+/**
+ * What is wrong with the head of a page. A policy <meta> covers only what comes after it, so it and the referrer
+ * <meta> come first; a 404 page has no address of its own to share, so it has no sharing tags.
+ * `exists` says whether an address of the site names a file of the build.
+ */
+export function headProblems(pageTags, { is404, lang, base, exists }) {
+  const problems = [];
+  const policies = metas(pageTags, "http-equiv", "content-security-policy");
+  if (policies.length !== 1) {
+    problems.push(`${policies.length} content-security-policy <meta> tags, where the site has one`);
+  }
+  for (const policy of policies) {
+    if (policy.attributes.get("content") !== META_CSP) {
+      problems.push(`its content-security-policy <meta> says ${JSON.stringify(policy.attributes.get("content") ?? "")}, not the site's policy`);
+    }
+  }
+  if (policies.length > 0) {
+    const before = loadBefore(pageTags, policies[0]);
+    if (before !== undefined) {
+      problems.push(`its content-security-policy <meta> comes after a <${before.name}>, which it then does not cover`);
+    }
+  }
+  const referrers = metas(pageTags, "name", "referrer");
+  if (referrers.length !== 1) {
+    problems.push(`${referrers.length} referrer <meta> tags, where the site has one`);
+  }
+  for (const referrer of referrers) {
+    if (referrer.attributes.get("content") !== "no-referrer") {
+      problems.push(`its referrer <meta> says ${JSON.stringify(referrer.attributes.get("content") ?? "")}, not "no-referrer"`);
+    }
+  }
+  if (referrers.length > 0) {
+    const before = loadBefore(pageTags, referrers[0]);
+    if (before !== undefined) {
+      problems.push(`its referrer <meta> comes after a <${before.name}>, whose request it then does not cover`);
+    }
+  }
+
+  if (is404) {
+    const own = pageTags.filter((tag) => tag.name === "meta" && ((tag.attributes.get("property") ?? "").startsWith("og:") || (tag.attributes.get("name") ?? "").startsWith("twitter:")));
+    for (const tag of own) {
+      problems.push(`a 404 page has the sharing tag ${tag.attributes.get("property") ?? tag.attributes.get("name")}`);
+    }
+    return problems;
+  }
+
+  const content = new Map();
+  for (const [attribute, name] of SHARING_TAGS) {
+    const found = metas(pageTags, attribute, name);
+    if (found.length !== 1) {
+      problems.push(`${found.length} ${name} <meta> tags, where a page has one`);
+    } else if ((found[0].attributes.get("content") ?? "") === "") {
+      problems.push(`its ${name} <meta> is empty`);
+    } else {
+      content.set(name, found[0].attributes.get("content"));
+    }
+  }
+  if (OG_LOCALES[lang] !== undefined) {
+    const other = lang === "ro" ? "en" : "ro";
+    if (content.has("og:locale") && content.get("og:locale") !== OG_LOCALES[lang]) {
+      problems.push(`its og:locale is ${JSON.stringify(content.get("og:locale"))}, where its language ${lang} has ${OG_LOCALES[lang]}`);
+    }
+    if (content.has("og:locale:alternate") && content.get("og:locale:alternate") !== OG_LOCALES[other]) {
+      problems.push(`its og:locale:alternate is ${JSON.stringify(content.get("og:locale:alternate"))}, where the other language has ${OG_LOCALES[other]}`);
+    }
+  }
+  // Parsed on its own, so that a bad og:url is not reported as a bad og:image.
+  let pageOrigin = null;
+  if (content.has("og:url")) {
+    const address = content.get("og:url");
+    try {
+      const url = new URL(address);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        problems.push(`its og:url ${address} is not an http(s) address`);
+      } else {
+        pageOrigin = url.origin;
+      }
+    } catch {
+      problems.push(`its og:url ${JSON.stringify(address)} is not an absolute address`);
+    }
+  }
+  if (content.has("og:image")) {
+    const image = content.get("og:image");
+    try {
+      const url = new URL(image);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        problems.push(`its og:image ${image} is not an http(s) address`);
+      } else if (pageOrigin !== null && url.origin !== pageOrigin) {
+        problems.push(`its og:image ${image} is not on the origin of its og:url`);
+      } else if (!url.pathname.startsWith(base)) {
+        problems.push(`its og:image ${image} is outside the base path ${base}`);
+      } else if (!exists(url.pathname)) {
+        problems.push(`its og:image ${image} names no file of the build`);
+      }
+    } catch {
+      problems.push(`its og:image ${JSON.stringify(image)} is not an absolute address`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * What is wrong with robots.txt: it lets every crawler in, and has one Sitemap line, with the absolute address of
+ * the sitemap index under the base path, a file of the build. `exists` says whether an address of the site names one.
+ */
+export function robotsProblems(text, base, exists) {
+  const problems = [];
+  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  for (const line of lines.filter((line) => /^disallow:\s*\S/i.test(line))) {
+    problems.push(`robots.txt has "${line}", where every crawler is let in`);
+  }
+  const sitemaps = lines.filter((line) => /^sitemap:/i.test(line));
+  if (sitemaps.length !== 1) {
+    problems.push(`robots.txt has ${sitemaps.length} Sitemap lines, where it has one`);
+    return problems;
+  }
+  const address = sitemaps[0].replace(/^sitemap:\s*/i, "");
+  try {
+    const url = new URL(address);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      problems.push(`robots.txt names the sitemap by ${address}, which is not an http(s) address`);
+    } else if (url.pathname !== `${base}sitemap-index.xml`) {
+      problems.push(`robots.txt names the sitemap at ${url.pathname}, where it is at ${base}sitemap-index.xml`);
+    } else if (!exists(url.pathname)) {
+      problems.push(`robots.txt names ${address}, which is no file of the build`);
+    }
+  } catch {
+    problems.push(`robots.txt names the sitemap by ${JSON.stringify(address)}, which is not an absolute address`);
+  }
+  return problems;
 }
 
 function walk(dir) {
@@ -188,6 +366,17 @@ export function checkSite(dir, base) {
     return path === null ? null : join(dir, path === "" || path.endsWith("/") ? `${path}index.html` : path);
   };
 
+  const exists = (address) => {
+    const target = fileOf(address);
+    return target !== null && existsSync(target) && statSync(target).isFile();
+  };
+
+  if (existsSync(join(dir, "robots.txt"))) {
+    robotsProblems(readFileSync(join(dir, "robots.txt"), "utf8"), base, exists).forEach((message) => problems.push(message));
+  } else {
+    problems.push("robots.txt does not exist");
+  }
+
   for (const [file, page] of pages) {
     const name = relative(dir, file);
     const fail = (message) => problems.push(`${name}: ${message}`);
@@ -198,6 +387,8 @@ export function checkSite(dir, base) {
     }
 
     inlineCode(page.tags).forEach(fail);
+    headProblems(page.tags, { is404, lang, base, exists }).forEach(fail);
+    structuredDataProblems(page.html).forEach(fail);
 
     for (const tag of page.tags) {
       const addresses = [...tag.attributes].filter(([key]) => ADDRESS_ATTRIBUTES.has(key)).map(([, value]) => value);

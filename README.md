@@ -9,8 +9,10 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
 **Status:** being built. The base is in place: the project, the look, the header and footer, both
-languages and the choice between them, the tests, Docker and CI. The four pages are built: Home,
-Downloads, Screenshots and About. What is left is the finishing and the release.
+languages and the choice between them, the tests, Docker and CI. The four pages are built and
+finished: Home, Downloads, Screenshots and About, with their sharing pictures and tags,
+`robots.txt`, structured data and the content-security-policy in every page, and walked by keyboard,
+with reduced motion and at six widths. What is left is the release.
 
 - [`docs/site-plan.md`](docs/site-plan.md) is the plan: the technology, every page, and the phases
   that build it.
@@ -69,10 +71,11 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm run dev` | The dev server at <http://localhost:4321> |
 | `npm run check` | The types, in `.astro` and `.ts` files |
 | `npm test` | The unit tests |
-| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language and that nothing is inline, and then each page's weight and each clip's size |
+| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language, that nothing is inline, each head (the policy and the referrer policy first, then the sharing tags, and none on a 404 page), `robots.txt` and the structured data, and then each page's weight and each clip's size |
 | `npm run preview` | Serves `dist/` |
 | `npm run e2e` | Builds twice, as served here and as GitHub Pages serves it, then runs the browser tests. `npx playwright install chromium` once first |
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
+| `node tools/make_og.mjs` | Takes the two sharing pictures, `public/og/ro.jpg` and `public/og/en.jpg`, from two pages that only the dev server has, `src/og/`. It starts and stops the dev server, and needs Chromium. Run it again, and commit the pictures, when Home's title or tagline changes |
 | `npm run releases:update` | Refreshes `src/data/releases.fallback.json`, the answer the build uses when GitHub can't be asked |
 | `npm run check:downloads` | Checks the built Downloads pages against GitHub: every download link is a file of the latest release, with its size and digest, and answers. It needs the network. `node tools/check_downloads.mjs --url http://127.0.0.1:8000` checks a running site |
 
@@ -93,6 +96,12 @@ The browser tests start their own servers on ports 4391 and 4392, so they run wh
 is up; `SITE_PORT` and `PAGES_PORT` choose others. To run them against the image instead, with the container up:
 `SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts`, and
 `node tools/smoke.mjs --url http://127.0.0.1:8000` checks its pages, 404 pages, headers and caching.
+
+The browser tests run in Chromium. To try them in Playwright's Firefox or WebKit as well, by hand and not
+in CI, install them once, `npx playwright install firefox webkit`, and name them: `BROWSERS=firefox
+npx playwright test --project=firefox`, or `BROWSERS=webkit` and `--project=webkit` (`BROWSERS=firefox,webkit`
+adds both). Without `BROWSERS` the tests run in Chromium alone. The accessibility and size specs stay
+in Chromium.
 
 Astro starts `dev` and `preview` in the background when a coding agent runs them: `npx astro dev
 stop` and `npx astro preview stop` stop such a server.

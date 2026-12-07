@@ -21,6 +21,8 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   let opener: HTMLElement | null = null;
   // Which picture is the one being waited for, so that a file that arrives late is not taken for the current one.
   let loading = 0;
+  // The listeners of the picture being waited for, taken off when the next one is asked for.
+  let previous: AbortController | null = null;
 
   // The browser paints the old picture until the new file has come: it is hidden instead, in a box the size
   // the new one will be. The thumbnail's width and height are the file's own.
@@ -30,13 +32,27 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     image.style.setProperty("--w", thumbnail?.getAttribute("width") ?? "1");
     image.style.setProperty("--h", thumbnail?.getAttribute("height") ?? "1");
     image.classList.add("pending");
+    // decode() answers for the picture on show until the new file has come, as the specification has it, so it is asked of after the load
+    // or the error, and only when the file has come: complete says so, where WebKit's currentSrc is the new address already.
+    previous?.abort();
+    const listening = (previous = new AbortController());
+    const arrived = new Promise<void>((resolve) => {
+      const settle = (): void => {
+        if (image.complete && image.currentSrc === tile.href) {
+          listening.abort();
+          resolve();
+        }
+      };
+      image.addEventListener("load", settle, { signal: listening.signal });
+      image.addEventListener("error", settle, { signal: listening.signal });
+    });
     image.src = tile.href;
     const ready = (): void => {
       if (token === loading) {
         image.classList.remove("pending");
       }
     };
-    image.decode().then(ready, ready);
+    arrived.then(() => image.decode()).then(ready, ready);
   };
 
   const show = (index: number): void => {
@@ -44,7 +60,6 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     const tile = tiles[index];
     const words = tile.querySelector<HTMLElement>("[data-caption]");
     load(tile);
-    image.alt = words?.textContent?.trim() ?? "";
     client.textContent = tile.querySelector("[data-badge]")?.textContent ?? "";
     // A copy of the caption's nodes, so that a word of another language keeps its own `lang`.
     caption.replaceChildren(...(words?.cloneNode(true).childNodes ?? []));

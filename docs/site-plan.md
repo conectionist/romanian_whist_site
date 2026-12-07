@@ -1,12 +1,13 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 5 of 8 are built, 2026-12-02.** Phase 0, the
+> **Status: phases 1 to 6 of 8 are built, 2026-12-07.** Phase 0, the
 > mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
 > is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
 > look, the header and footer, both languages and the language choice, the tests, Docker and CI.
 > Phase 2, Home, is complete (2026-12-01, PR #4). Phase 3, Downloads and the release data, is
 > complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). Phase 5,
-> About, is complete (2026-12-02, PR #9). All four pages are built; phase 6 finishes them
+> About, is complete (2026-12-02, PR #9). Phase 6, the finish, is complete (2026-12-07, PR #12):
+> all four pages are built and finished, and what is left is the release
 > ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 >
@@ -146,6 +147,7 @@ components and data files.
 | M21 | The filters' count is drawn at 75% of its filter's colour | It is drawn at 80% | At 75% the inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px on the felt behind the filters, under 4.5:1; at 80% it is 4.81:1 at its lowest ([§5.1](#51-colours)) |
 | M22 | The computer players' table is 620 px wide at least, with a 240 px first column, and scrolls sideways in its box on a phone; its two columns have no line between them | Where the box is narrower than 620 px, the first column is as wide as its longest text, the grouped row's name is on two lines, and the table fits without scrolling; a thin line parts the two columns at every width; the box still scrolls when the text is enlarged | Decided by the owner, 2026-12-02, after trying the page on a phone: a phone should not need a sideways scroll ([§6.5](#65-about), [§10.2](#102-phones-and-narrow-windows)) |
 | M23 | Every link opens in the same tab | Every link that leaves the site opens in a new tab, Play Online included, and says so to a screen reader with a phrase hidden from sight; a link that downloads a file does not | Decided by the owner, 2026-12-02: a visitor expects a link to another site not to take the page away ([§12](#12-security-and-privacy), [§10.1](#101-accessible-as-built)) |
+| M24 | In the viewer, the picture's alternative text is its caption, which is also written under it | The viewer's picture has an empty alternative text, and the caption under it is its text | The caption is in a live region, so a screen reader would say it twice; the tiles already do it this way, with an empty `alt` and the caption as text ([§6.4](#64-screenshots), [§10.1](#101-accessible-as-built)) |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -181,7 +183,7 @@ decides, since it also settles the exceptions below. Versions are pinned exactly
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
 theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-12-02:
+The latest on 2026-12-07:
 
 | What | Version |
 |---|---|
@@ -193,7 +195,7 @@ The latest on 2026-12-02:
 | `vitest` | 5.1.2 |
 | `sharp` | 0.35.6 |
 | `vite` | 8.4.1. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
-| `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.0 |
+| `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.1 |
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
@@ -229,7 +231,7 @@ deploy/
   docker-compose.yml    the published image, with automatic HTTPS, for the VPS
   .env.example
 CHANGELOG.md            from 1.0.0
-public/                 copied as is: favicon set, robots.txt, the OG images
+public/                 copied as is: favicon set, the sharing pictures (og/)
 src/
   i18n/
     en.ts               the English text: the source, and the shape ro.ts must match
@@ -244,6 +246,8 @@ src/
     computer-players.ts the nine computer players
     repos.ts            the five repositories and their licences
     links.ts            the game's address, GitHub URLs, in one place
+    csp.ts              the content-security-policy, as Caddy's header and as the pages' <meta> (§12)
+    structured-data.ts  what Home says of the game to a search engine (§11)
   assets/               processed by the image pipeline (§9)
     cards/  screenshots/  textures/  video/
   styles/
@@ -264,6 +268,9 @@ src/
   pages/                thin routes: each renders its view with a language
     index.astro  downloads.astro  screenshots.astro  about.astro  404.astro      Romanian, at the root
     en/index.astro  en/downloads.astro  en/screenshots.astro  en/about.astro  en/404.astro   English
+    robots.txt.ts         robots.txt, with the sitemap's whole address (§11)
+  og/                   the two pages the sharing pictures are taken from; only the dev server
+                        has them, through integrations/og-card.mjs (§9.4)
   scripts/              the client-side TypeScript; each one is built into a file, never inlined
     language.ts           the menu: keeps the visitor's pick (§7.1)
     language-choice.ts    the pure decision of §7.3, unit-tested
@@ -285,6 +292,7 @@ tools/
   update_releases.mjs   refreshes releases.fallback.json (§8)
   check_downloads.mjs   checks a built Downloads page's files against GitHub (§13.3)
   make_icons.mjs        the PNG and ICO icons, from public/favicon.svg (§9.4)
+  make_og.mjs           the two sharing pictures, from the pages of src/og/ (§9.4)
   make_clips.sh         the GIFs to video (§9.3)
   pair_shots.py         the site's pictures beside the mock-up's
   check_links.mjs       every internal link and anchor in dist/ resolves, in both languages;
@@ -1023,8 +1031,10 @@ browser test proves that no audio is decoded.
 - **Favicon:** the gold spade on `--felt`, as SVG, a 32 px ICO, a 180 px Apple touch icon and
   192/512 px PNGs, made once from the SVG (the browser client's `tools/make_icons.py` does the same
   and can be adapted).
-- **Sharing pictures:** 1200×630, one per language: the card fan, the title and the tagline, on the
-  felt. Drawn once with Playwright from a page of the site's own, kept in `public/og/`.
+- **Sharing pictures:** 1200×630, one per language: the title, the ornament, the tagline and the
+  card fan, on the felt. `node tools/make_og.mjs` draws them with Playwright from two pages of the
+  site's own, `src/og/`, which only the dev server has, so no build ships the pages. They are kept
+  in `public/og/` as JPEGs under 300 KB, and are drawn again when Home's title or tagline changes.
 
 ---
 
@@ -1095,17 +1105,24 @@ play by themselves.
   skips crawlers, so a search engine always gets the page it asked for; `hreflang` and the canonical
   URLs tell it about both languages.
 - **`sitemap-index.xml`** from `@astrojs/sitemap`, with the language pairs, and **`robots.txt`**
-  pointing to it. **On GitHub Pages `robots.txt` is of no use:** it is served at
+  pointing to it by its whole address, base path included, and letting every crawler in. It is
+  written by the build (`src/pages/robots.txt.ts`), since a file in `public/` could not know the
+  address. **On GitHub Pages `robots.txt` is of no use:** it is served at
   `/romanian_whist_site/robots.txt`, and crawlers read only the root of a host, so they ignore it
   and don't find the sitemap by it. Until the VPS, the sitemap is submitted by hand, in Google
   Search Console and Bing Webmaster Tools (a step of phase 7), each with a verified property: for a
   `github.io` sub-path, a verification `<meta>` tag in Home's `<head>` or a file in `public/`,
   deployed with the site.
-- **Open Graph and Twitter tags**: title, description, the sharing picture of the page's language,
-  `og:locale` of the page's language (`ro_RO` on the Romanian pages, with `en_GB` as
-  `og:locale:alternate`; the reverse on the English ones).
-- **Structured data** on Home: one JSON-LD `VideoGame` with the name (in the page's language), description, the platforms,
-  the URL of the game, and the licence. Optional, small (D19). It is a `<script
+- **Open Graph and Twitter tags** on the four pages: the type, the site's name, the title, the
+  description, the page's address, the sharing picture of the page's language with its size and
+  its alternative text (the brand and the tagline, which is what the picture says), `og:locale`
+  of the page's language (`ro_RO` on the Romanian pages, with `en_GB` as `og:locale:alternate`;
+  the reverse on the English ones), and Twitter's large card. The 404 pages have none.
+- **Structured data** on Home: one JSON-LD `VideoGame` with the name in the page's language and
+  in the other, the description, the address of Home in that language, the sharing picture, both
+  languages, the platforms, two to six players, that it is free, both licences' addresses (GPL-3.0
+  and AGPL-3.0, as the repositories have them), the Downloads page, and the game's own address as
+  its play action. Small (D19). It is a `<script
   type="application/ld+json">`, which is data, not a script, so the content-security-policy doesn't
   block it ([§12](#12-security-and-privacy)).
 - **Speed:** static HTML; JavaScript only for the small scripts of [§4](#4-code-layout), a few
@@ -1151,12 +1168,18 @@ play by themselves.
   `Server` header. These are the browser client's Caddyfile's, with one difference: its
   `form-action` is `'self'`, and the site's is `'none'`, because the site has no forms. **In the
   Docker image, Caddy sends them as headers** ([§14.3](#143-docker)). GitHub Pages can't set
-  headers, so the published build carries the policy in a `<meta http-equiv>`, without
+  headers, so **every built page carries the policy in a `<meta http-equiv>`**, without
   `frame-ancestors`, which a `<meta>` ignores, and the referrer policy as `<meta name="referrer"
-  content="no-referrer">`. On Pages, until the VPS, the site can be framed by others, which the
-  plan accepts for a site with no logins or forms. Checked twice: a test over `dist/` fails on any
-  inline script (JSON-LD aside), `<style>`, `style=` or `on…=` attribute and any `data:` address,
-  and a browser test fails on any CSP violation on any page, against the image too.
+  content="no-referrer">`, both before anything the page loads. They are in the image's pages too,
+  where the browser applies the header and the `<meta>`, which say the same; the dev server's
+  pages have neither, since Vite's own code is inline. The policy is written once, in
+  `src/data/csp.ts`, and the `<meta>`'s is derived from it. On Pages, until the VPS, the site can
+  be framed by others, which the plan accepts for a site with no logins or forms. Checked three
+  times: the check over `dist/` fails on any inline script (JSON-LD aside), `<style>`, `style=` or
+  `on…=` attribute and any `data:` address, and on a page whose two `<meta>` tags are missing,
+  different or after something it loads; a browser test adds an inline script, an inline style
+  and a `style` attribute to every page and fails unless each is refused, on the preview, on the
+  build for Pages and on the image; and every page must load with nothing refused.
 - **What the language choice reads** ([§7.3](#73-picking-the-language-by-location)): the browser's
   time zone, read in the browser and sent nowhere; the visitor's own pick and a visit marker, in
   `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. On the
@@ -1166,8 +1189,8 @@ play by themselves.
 - **External links** go to known places only (`links.ts`). Every one that is not a download opens
   in a new tab, with `target="_blank"` and `rel="noopener"`, and says so to a screen reader (M23,
   [§10.1](#101-accessible-as-built)); a link inside the site, and a link that downloads a file,
-  opens no tab. Behind Caddy the site sends no referrer, and on GitHub Pages it will not once the
-  build carries the referrer policy `<meta>` above, so `noreferrer` is not added to the links. The
+  opens no tab. Behind Caddy the site sends no referrer, and on GitHub Pages it sends none either,
+  by the referrer policy `<meta>` above, so `noreferrer` is not added to the links. The
   build checks all of it ([§13.3](#133-after-the-build)).
 - **The release data** is read at build time only; the visitor's browser never calls GitHub's API.
 - **Dependencies** are pinned, updated by Dependabot ([§14.6](#146-ci-and-automation)), and `npm
@@ -1204,7 +1227,15 @@ play by themselves.
 - **formatting:** dates (with `timeZone: 'UTC'`, so a release at 23:30 UTC is that day in every
   zone the test runs in) and sizes in both locales;
 - **`localizedPath`:** both languages, with and without a base path and a `#section`; Romanian adds
-  nothing and English adds `/en`.
+  nothing and English adds `/en`;
+- **the policy:** the Caddyfile sends the policy of `src/data/csp.ts`, once, and the `<meta>`'s is
+  the same without `frame-ancestors`;
+- **the sharing pictures:** each is a JPEG of 1200×630 under 300 KB, and the pages they are taken
+  from are added for the dev server and for no build;
+- **the structured data:** the whole object in both languages, with an address for every licence
+  the repositories have, and no `<` left in its text;
+- **the build's check** ([§13.3](#133-after-the-build)): each of its rules on a small built site,
+  failing and passing.
 
 ### 13.2 In the browser (Playwright)
 
@@ -1242,8 +1273,8 @@ play by themselves.
   three times the density; the credits' label goes above its sentence where the box is narrow;
 - **the size of the pictures a page loads before a scroll** (`budget.spec.ts`,
   [§11](#11-search-engines-sharing-and-speed));
-- **accessibility:** axe finds nothing on any page, in either language, at 390 and 1440 px, with
-  the menus and the viewer open too;
+- **accessibility:** axe finds nothing on any page, in either language, at 390, 768 and 1440 px,
+  with the menus and the viewer open too, and on the plain pages at 360, 1024 and 1920 px;
 - **contrast on the felt:** axe lists text over a background image as "incomplete", not as a
   violation, so the tests treat every incomplete colour-contrast result as a failure. Where axe
   can't compute a ground, the test makes the text transparent (a style the test adds with the
@@ -1265,8 +1296,29 @@ play by themselves.
   and Enter on the menu's Play Online each open a new tab, shut the menu and give the button the
   focus, with no focus ring after a tap. Every request to another site is answered by the test,
   whatever address the site is served at, so none asks the game or GitHub;
-- **no sideways scroll** at 360 px, on any page. What is inside About's one marked box, which
-  can scroll and takes the focus, is let through; every other page has no such box.
+- **no sideways scroll** at 360, 390, 768, 1024, 1440 and 1920 px, on any page. What is inside
+  About's one marked box, which can scroll and takes the focus, is let through; every other page
+  has no such box;
+- **the policy in force** (`csp.spec.ts`): on every page the two `<meta>` tags come before
+  anything the page loads; an inline script, an inline style and a `style` attribute that the test
+  adds are each refused; and a click on Play Online sends no referrer. The build for Pages is held
+  to the same refusal;
+- **what a page says of itself:** its sharing tags, with `og:url` its canonical address and the
+  picture answering as a JPEG; none on a 404 page; `robots.txt` naming the sitemap; Home's
+  structured data, which parses and names Home;
+- **the keyboard** (`keyboard.spec.ts`): on every page, at 1440 and 390 px, Tab reaches every
+  link, button and focusable box once and in the page's order, each with the 2 px `--focus` ring,
+  on screen and not covered, and Shift+Tab goes back; Enter on the skip link puts the next Tab
+  inside `main`; the English pages once more with their scripts refused;
+- **reduced motion** (`motion.spec.ts`): with it asked for, nothing on any page has a transition
+  or an animation and a screenshot's tile does not lift; without it the tile lifts, so the test
+  cannot pass for nothing;
+- **for a screen reader** (`semantics.spec.ts`): every list with no markers says it is a list, How
+  to play's numbers are hidden, and the viewer's caption is its picture's only text.
+
+**Other browsers, by hand.** `BROWSERS=firefox,webkit` adds Playwright's Firefox and WebKit to the
+run, without the accessibility and size specs; the tests that need Chromium's touch input, its
+counters or its sub-pixel layout skip themselves there and say why. CI runs Chromium alone.
 
 ### 13.3 After the build
 
@@ -1283,6 +1335,11 @@ play by themselves.
   A malformed address is reported with the page and the link, not left to crash the check: an `href`
   that cannot be read, a file name or an address of the site with a `%` that is not an escape, and
   a canonical link that is not an absolute `http(s)` address.
+- The same check reads each page's head: one policy `<meta>` with the site's policy and one
+  referrer `<meta>`, neither after anything the page loads; on a page with an address of its own,
+  each sharing tag once, the locales of its language, and a sharing picture that is a file of the
+  build, under the base path, on the page's origin; on a 404 page, no sharing tag. Structured data
+  must parse as JSON, and `robots.txt` must let every crawler in and name a sitemap of the build.
 - `tools/check_downloads.mjs` (`npm run check:downloads`) reads the built Downloads pages, or a
   running site's, asks GitHub for the latest release of each client, and checks every download
   link: its file's name, address, size and digest, and that the file answers. It needs the
@@ -1300,8 +1357,10 @@ In CI, on every pull request ([§14.6](#146-ci-and-automation)):
 - `docker compose up` starts it, and a smoke script (`tools/smoke.mjs`, as the browser client has)
   checks that every page answers 200 in both languages, a missing page answers 404 with the right
   language's page (`/nope` with the Romanian `404.html`, `/en/nope` with the English
-  `/en/404/index.html`, both `noindex`), the headers of [§12](#12-security-and-privacy) are there,
-  the hashed assets are cached for a year and the pages are not;
+  `/en/404/index.html`, both `noindex`), the headers of [§12](#12-security-and-privacy) are there and
+  each page's own `<meta>` tags say the same, the hashed assets are cached for a year and the pages
+  are not, `robots.txt` and the sharing pictures are served, and the pages the pictures are taken
+  from are not in the image;
 - the browser tests run once more against the container, not just `astro preview`;
 - the image stays under its size budget (Caddy and the pages: 80 MB), summed from its layers as the
   browser client does.
@@ -1318,6 +1377,9 @@ open, the pages with no script, Screenshots with a filter picked, and a clip pla
 `tools/pair_shots.py` (Pillow) puts each picture beside the mock-up's of the same name, labelled
 "site" and "mock-up", as `build/shots/<phase>/compare-<page>.png`. Like the other browser tests, it
 starts each page with the pick for its language stored, so the language script doesn't move it.
+It also takes every page and both 404 pages, in both languages, at 360, 390, 768, 1024, 1440 and
+1920 px, into `build/shots/<phase>/widths/`, for a look at the widths the mock-up has no picture
+of.
 
 `build/` is git-ignored: the comparisons are for the owner's review, not the repository.
 
@@ -1338,6 +1400,7 @@ starts each page with the pick for its language stored, so the language script d
 | `npm test` | Vitest |
 | `npm run e2e` | Runs both builds, then Playwright's e2e tests |
 | `npm run shots` | The comparison pictures and their pairs ([§13.5](#135-comparing-with-the-mock-up)) |
+| `node tools/make_og.mjs` | Draws the two sharing pictures into `public/og/` ([§9.4](#94-fonts-icons-and-images-made-for-the-site)). It starts and stops the dev server, and refuses to run if something already answers on its port |
 | `npm run releases:update` | Refreshes `releases.fallback.json` |
 | `npm run check:downloads` | Checks the built Downloads pages' files against GitHub ([§13.3](#133-after-the-build)) |
 | `docker compose --profile dev up dev` | The dev server in a container, at `http://127.0.0.1:4321`, reloading as files change |
@@ -2346,7 +2409,7 @@ Dependabot file by PR #2, merged into `master`):
   - the owner wants every link that leaves the site to open in a new tab, in a pull request of
     its own after this phase.
 
-### Phase 6: finish — M
+### Phase 6: finish — M ✅ COMPLETE
 
 - **Work:** a last look at the 404 pages, which phase 1 built whole
   ([§6.6](#66-the-404-pages)); the metadata, sitemap, `robots.txt`, the
@@ -2357,6 +2420,167 @@ Dependabot file by PR #2, merged into `master`):
   1440 and 1920 px.
 - **Done when:** every check of [§13](#13-testing) passes in CI; the comparisons of every page are
   linked once more; the owner approves.
+
+**Outcome** (branch `site/phase-6-finish`, PR #12, merged into `site/v1` with a merge commit):
+
+- **Built as listed:**
+  - one policy, written once in `src/data/csp.ts`: Caddy's header, and a `<meta>` derived from it
+    in every built page, with the referrer policy `<meta>`, both before anything the page loads
+    ([§12](#12-security-and-privacy));
+  - the sharing tags on the four pages in both languages, and the two sharing pictures, 46 and
+    55 KB, drawn by `tools/make_og.mjs` from two pages only the dev server has
+    ([§9.4](#94-fonts-icons-and-images-made-for-the-site), [§11](#11-search-engines-sharing-and-speed));
+  - `robots.txt`, written by the build with the sitemap's whole address;
+  - one JSON-LD `VideoGame` on each Home page;
+  - `role="list"` on the eleven lists with no markers, How to play's numbers hidden from a screen
+    reader, and the viewer's caption said once (M24);
+  - the build's check reads each page's head, the structured data and `robots.txt`
+    ([§13.3](#133-after-the-build));
+  - the 404 pages, the sitemap, the budgets and the reduced motion of earlier phases were looked
+    at again and needed no change;
+  - the version is 0.6.0, and the image is 71.4 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)): the three `@fontsource` packages went
+  from 5.3.0 to 5.3.1, and everything else was already the latest. TypeScript stays at 6.0.3,
+  because `@astrojs/check` 0.9.12 accepts only `^5.0.0 || ^6.0.0`. Dependabot had opened no pull
+  request.
+- **The owner's decisions:**
+  - **The two `<meta>` tags are in every built page,** not only the build for GitHub Pages, so
+    that every test run is held to a policy and the site needs no second kind of build.
+  - **Other browsers: one run by hand** in Playwright's Firefox and WebKit, not in CI.
+  - **The screen reader pass is the owner's** (below).
+  - **M24: the viewer's picture has an empty alternative text,** and its caption is its text.
+  - **The sharing pictures,** seen and accepted: Home's title, ornament, tagline and card fan on
+    the felt, one per language. Their alternative text is the brand and the tagline, so the phase
+    added no word in either language.
+  - **The defaults of the phase's plan, approved with it:**
+    - the structured data's `url` is Home in the page's language, and the game's own address is
+      its play action;
+    - its `license` is both GNU addresses, as the five repositories have them;
+    - the 404 pages have no sharing tags;
+    - `<main>` has no `tabindex`, and `section#opponents` stays unnamed;
+    - there is no web manifest;
+    - axe at the three new widths runs on the ten plain pages, not on every open menu and state.
+  - **Two things on Home, seen and accepted as they are.** Both are between the mock-up's two
+    widths and follow its own rules for how a row wraps: about 150 px of empty felt above the card
+    fan from 601 to about 1100 px, where the hero is one column; and at 768 px the four features
+    wrapping as three and one, with a rule left at the end of the first row, and the three steps
+    as two and one.
+  - **Eleven of the two reviews' twelve findings fixed.** The one left is the viewer's missing
+    failed state (below). The owner chose no third review, as recommended.
+  - For this phase, the reviewer ran on Fable 5.2 at high effort.
+    [§15.2](#152-how-each-phase-runs) is unchanged.
+- **What earlier phases left open, settled:**
+  - the policy and referrer `<meta>` tags and their tests, left by phase 1;
+  - the structured data on Home, left by phase 2;
+  - the eleven lists with no `role="list"`, left by phase 5;
+  - the viewer's caption said twice, left by phase 4;
+  - Firefox and WebKit, which no test had run in, left by phases 4 and 5: tried once (below). A
+    real Safari on iOS is still untried.
+- **Where the build departed from this plan:**
+  - `robots.txt` is written by the build, not kept in `public/`: a file there could not name the
+    sitemap by its whole address;
+  - the pages the sharing pictures are taken from are `/og-card-ro` and `/og-card-en`: Astro's
+    router refuses a path with a segment that is a language;
+  - the build's check has its own copy of the two Open Graph locales, so that the pages are
+    checked against the plan and not against their own source;
+  - where the image is tested, Caddy's header and the `<meta>` are both in force and the browser
+    reports each refusal twice; the test of the policy counts a refusal once;
+  - the README's status says the pages are finished and that the release is what is left.
+- **The last look:**
+  - **six widths:** no page scrolls sideways at 360, 390, 768, 1024, 1440 or 1920 px, in either
+    language, the 404 pages included, and nothing overlaps or is cut off in the sixty pictures;
+  - **contrast** ([§5.1](#51-colours)) at the three widths that had no check before. Nothing
+    fails, and no colour changed:
+
+    | Width | Lowest gold title, 3:1 needed | Lowest other text, 4.5:1 needed |
+    |---|---|---|
+    | 360 px | 3.13:1, Home's title | 5.02:1, the 404 page's sentence |
+    | 1024 px | 3.21:1, Screenshots' title in Romanian | 4.89:1, "Android (în curând)" on Home |
+    | 1920 px | 3.26:1 | 5.16:1 |
+
+  - **the keyboard:** on every page, at 1440 and 390 px, Tab reaches every link, button and
+    focusable box once and in order, each with its ring, on screen and not covered;
+  - **reduced motion:** the only transition of the site is the screenshot tile's lift, and it is
+    off, as the clips' own start is.
+- **The budgets:** each page's HTML, CSS and JavaScript is between 8.5 KB (the 404 pages) and
+  15.9 KB (Screenshots) gzipped, of 100 KB.
+- **Firefox and WebKit, once, by hand:** 547 tests passed in Firefox with 31 skipped, and 537 in
+  WebKit with 41 skipped; none failed. WebKit started on the owner's machine with nothing to
+  install.
+  - **Firefox showed two faults of the site, both fixed:**
+    - Tab stopped on each clip's picture, with nothing to do there, before its button: Firefox
+      keeps a video focusable after its controls are taken away;
+    - on a slow connection the viewer showed the last picture under the next caption until the new
+      file came: `decode()` answers for the picture on show, as the specification has it and as
+      Firefox does. The viewer now waits for the new file's own `load` event.
+  - The skipped tests need Chromium's touch input, its decoded-bytes counter or its sub-pixel
+    layout, or meet a quirk of Playwright in that browser. Each says which.
+- **Two cold reviews,** each by a fresh agent, read-only, of the whole PR. Every finding held up
+  against the code, and none was above severity 2:
+  - the first found 8, and all were fixed:
+    - the build's check only counted the referrer `<meta>`, while its comment and the README
+      said both tags come first. It now fails one that sits after a script;
+    - a bad `og:url` was reported as a bad `og:image`;
+    - the picture tool could draw from a server an earlier run had left on its port, since
+      Astro's dev server moves to the next port when its own is taken. It now refuses;
+    - the viewer left a listener on its picture for every screenshot shown;
+    - the sharing pictures' unit test failed in a checkout whose path has a space;
+    - the keyboard test's guard for a page that ends in a video came after the step it guards;
+    - five comments named the phase or were longer than three lines;
+  - with them, by the owner's decision, the viewer was hardened where the review could not tell:
+    it acts on a `load` event only when the file asked for has come. The first form of that
+    check, by the picture's address alone, failed in WebKit, which names the new address before
+    the file has arrived; the picture must also be complete;
+  - the second, after those fixes, found 4. Three were fixed:
+    - the picture tool left its dev server running when it was killed;
+    - one check of the how-to-play test had the English title written in, so it checked nothing
+      on the Romanian page;
+    - the viewer's `error` event lacked the guard its `load` event had. With real failures the
+      reviewer could not make a stale one arrive, in 184 tries across the three browsers. A
+      picture that really fails ends as it did before, in all three;
+  - the fourth is left: a full-size screenshot that fails to load shows its caption and no
+    picture, with no sign of the failure. The viewer never had a failed state; with M24 it also
+    lost the alternative text that Chromium and Firefox drew in the picture's place.
+- **What the tests proved about themselves:**
+  - the browser tests went from 387 to 719, and 702 of them run against the image; the unit
+    tests from 341 to 437;
+  - each new and changed browser test was repeated 20 times after every round of changes, 10,820
+    runs in all, with no failure;
+  - for each new check, what it guards was broken on purpose and the check failed: the three
+    sets of breaks before the reviews failed 136 tests and the build's own check, and each of the
+    viewer's fixes was taken out in turn.
+- **The owner's pass, before the merge,** with the built site served on the owner's machine:
+  - **the screen reader, on the desktop:** the checklist with Orca in Firefox (the skip link, the
+    lists and their counts, both menus, the links that open a new tab, Downloads' switch,
+    Screenshots' filters and the viewer's caption, About's table). It works, and the owner
+    reported nothing to fix;
+  - **on a phone, no screen reader was tried,** by the owner's decision: TalkBack is untested.
+    NVDA and VoiceOver were not tried either;
+  - **the phone itself did not open this phase's build.** The viewer's changes were tried with
+    Chromium's touch input, and in Playwright's Firefox and WebKit, and on no real phone.
+- **What the picture tool does not promise:** in about one run in six the Romanian sharing
+  picture came out 9 bytes larger than the committed one, with 6 pixels of the card fan a few
+  levels off. The cause was not found. The committed pictures are the ones the owner saw.
+- **CI** passed on the head commit after the first build (`5f4c12f`, run 47828347876), after the
+  first review's fixes (`993df8c`, run 47853436998) and after the second's (`eeb8f9f`, run
+  47893174126).
+- **The pictures** (`build/shots/phase-6/`, and the private page linked from PR #12):
+  - of the 82 pictures both phases took, 50 are the same as phase 5's pixel for pixel;
+  - the other 32 differ in three places only: the version in the footer; the desktop client's
+    v2.6.0 of 2026-12-06 on Downloads, which the build read from GitHub; and the frame a clip
+    happened to be on;
+  - so the pages differ from the mock-up only where the earlier phases' outcomes say they do.
+- **Left open:**
+  - the viewer has no failed state;
+  - in Firefox, after Enter on the phone menu's Play Online, the Menu button has the focus and no
+    ring, because the new tab has the focus when the script moves it;
+  - no screen reader has read the site on a phone: TalkBack is untested, as are NVDA and
+    VoiceOver;
+  - a real Safari on iOS is untried, and the owner's phone did not open this phase's build;
+  - there is no web manifest, and the 192 and 512 px icons are linked from nowhere;
+  - the picture tool does not always draw the same bytes;
+  - the desktop screenshots and clips still show the menu bar from before the client's v2.3.0,
+    and the client is now at v2.6.0.
 
 ### Phase 7: release — S
 
@@ -2532,7 +2756,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-03, after the links that open in a new tab.
+outcome. Last brought up to date on 2026-12-07, after phase 6.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2543,11 +2767,6 @@ says it will not be done. "Left by" names the phase whose outcome has the detail
 
 | What | Left by | Where it is dealt with |
 |---|---|---|
-| The content-security-policy `<meta>` and the referrer policy `<meta name="referrer" content="no-referrer">` in the build for GitHub Pages, and their tests. Today only Caddy sends them, as headers | Phase 1 | Phase 6 |
-| The structured data on Home (JSON-LD) | Phase 2 | Phase 6 |
-| Screenshots and About were each tried on one real phone, Android in Brave. Safari on iOS and Firefox are untried, and no test runs in them | Phases 4 and 5 | Phase 6, in its last look at every page |
-| Eleven lists of the site have `list-style: none` and no `role="list"`, so Safari with VoiceOver may not announce them as lists. About's steps have the role; the others were left alone | Phase 5 | Phase 6, in its screen reader pass |
-| The viewer's picture has its caption as its alternative text, as in the mock-up, so a screen reader hears the caption twice | Phase 4 | Phase 6, in its screen reader pass |
 | `deploy.yml` has never run: GitHub runs it only from `master`. Its token and its strict mode are untried | Phases 1 and 3 | Phase 7, whose work lists the three checks |
 | `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
 | The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 8, which weighs it |
@@ -2563,6 +2782,9 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | A clip's pause button is 46 px whole, and the viewer's round buttons are 48 and 52 px whole | Phase 4 | Leave it, or make them alike |
 | On About, the computer players' table's box is a keyboard stop at every width, though it scrolls only when a visitor has enlarged the text (M22). Tab lands on a table with nothing to scroll. Both reviews named it, and the owner kept it as the safety net | Phase 5 | Leave it, or a small script that makes it a stop only while it scrolls, which would be About's first script |
 | A full browser run asks github.com whether every download file answers (`check_downloads.mjs`, the smoke script and the tests). After about ten runs in one day GitHub refused some requests from the owner's network for a while ("abuse detection"), the owner's phone included; the runs are the likely cause | Phase 5 | Leave it, or skip that check in local runs and keep it in CI |
+| In the viewer, a full-size screenshot that fails to load shows its caption and no picture, with no sign of the failure. The viewer never had a failed state, and with M24 it lost the alternative text that Chromium and Firefox drew in the picture's place | Phase 6 | Leave it, or a short line where the picture would be, which needs the owner's words in both languages |
+| In Firefox, after Enter on the phone menu's Play Online, the Menu button has the focus and no ring: the new tab has the focus when the script moves it. Chromium and WebKit draw the ring | Phase 6 | Leave it, or have the script tell a key press from a touch |
+| There is no web manifest, and the 192 and 512 px icons in `public/` are linked from nowhere | Phase 6 | Leave them, add a manifest that names them, or take the two icons out |
 
 ### Not tested, or not traced
 
@@ -2571,12 +2793,15 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | On Downloads, the panel of a system whose file is missing has no test of its markup: the real releases have every file, and the unit tests don't draw components | Phase 3 | A build from a recorded answer with a file missing, and a browser test on it |
 | On Downloads with macOS picked, the Desktop warning's first line breaks one word later than in the mock-up's picture, in a box of the same width. Phase 2 found the browser that drew the mock-up's pictures behind a difference of this kind | Phase 3 | Drawing the mock-up in the tests' browser, as `sections.spec` does for the pages |
 | Two fixes of the viewer and the clips have no test: the rule that hides a closed viewer in a browser without `<dialog>`, and a clip acting on its newest crossing of the screen | Phase 4 | Nothing practical: Chromium can't show the first, and the second can't be forced |
+| No screen reader has read the site on a phone: TalkBack is untested. The only one that has read it is Orca, in Firefox, on the owner's desktop; NVDA and VoiceOver are untried too | Phase 6 | TalkBack in Brave on the owner's phone, with phase 6's checklist. Phase 7's smoke test of the live site is a good moment |
+| A real Safari on iOS has never opened the site. Playwright's WebKit and Firefox ran the browser tests once, by hand, and are not in CI. The viewer as phase 6 left it was tried on no real phone | Phases 4, 5 and 6 | An iPhone or an iPad for Safari; the owner's phone for the viewer: open it and swipe through several pictures quickly |
+| `tools/make_og.mjs` does not always draw the same bytes: in about one run in six the Romanian picture came out 9 bytes larger, with 6 pixels of the card fan a few levels off | Phase 6 | Finding what differs between two runs, most likely when the picture is taken against when the cards are drawn. It matters only to someone who expects a redraw to leave no change |
 
 ### Waiting for something outside this repository
 
 | What | Left by | When |
 |---|---|---|
-| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About | Phases 4 and 5 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it |
+| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About | Phases 4 and 5 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it. The client was at v2.6.0 on 2026-12-06 |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
 | About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
 

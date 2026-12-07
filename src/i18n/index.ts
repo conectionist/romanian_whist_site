@@ -8,6 +8,9 @@ export const languages: readonly Lang[] = ["ro", "en"];
 
 const dictionaries: Record<Lang, Dictionary> = { ro, en };
 
+/** Open Graph's name for each language's locale. */
+export const ogLocales: Record<Lang, string> = { ro: "ro_RO", en: "en_GB" };
+
 export function t(lang: Lang): Dictionary {
   return dictionaries[lang];
 }

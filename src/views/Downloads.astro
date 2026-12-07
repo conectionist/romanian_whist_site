@@ -65,7 +65,7 @@ const cards = [
   </section>
 
   <section class="versions" aria-label={page.versionsLabel}>
-    <ul class="cards">
+    <ul class="cards" role="list">
       {
         cards.map(({ client, icon, picture, widths, sizes }) => {
           const release = releases[client];

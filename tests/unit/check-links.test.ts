@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
-import { KNOWN_MISSING_ANCHORS, checkSite, newTabProblems } from "../../tools/check_links.mjs";
+import { META_CSP } from "../../src/data/csp";
+import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, structuredDataProblems, tags } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -12,10 +13,46 @@ const dirs: string[] = [];
 const away = (href: string, lang: "ro" | "en" = "ro", words = "z") =>
   `<a href="${href}" target="_blank" rel="noopener">${words}<span class="visually-hidden" lang="${lang}"> ${lang === "ro" ? ro.newTab : en.newTab}</span></a>`;
 
+const POLICY = `<meta http-equiv="Content-Security-Policy" content="${META_CSP}">`;
+const REFERRER = '<meta name="referrer" content="no-referrer">';
+
+const LOCALE = { ro: "ro_RO", en: "en_GB" };
+
+const robots = (base = "/") => `User-agent: *\nAllow: /\n\nSitemap: http://x.test${base}sitemap-index.xml\n`;
+const ROBOTS = robots();
+
+/** The sharing tags of a page at `own` by name, with the changes a case wants: a name given as null leaves that tag out. */
+function sharingTags(lang: "ro" | "en", own: string, base = "/", changes: Record<string, string | null> = {}): Record<string, string> {
+  const other = lang === "ro" ? "en" : "ro";
+  const values: Record<string, string | null> = {
+    "og:type": "website",
+    "og:site_name": "Whist",
+    "og:title": "Whist",
+    "og:description": "A game",
+    "og:url": `http://x.test${own}`,
+    "og:image": `http://x.test${base}og/${lang}.jpg`,
+    "og:image:width": "1200",
+    "og:image:height": "630",
+    "og:image:alt": "Whist. A line",
+    "og:locale": LOCALE[lang],
+    "og:locale:alternate": LOCALE[other],
+    "twitter:card": "summary_large_image",
+    "twitter:image:alt": "Whist. A line",
+    ...changes,
+  };
+  return Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => value !== null)
+      .map(([name, value]) => [name, `<meta ${name.startsWith("twitter:") ? "name" : "property"}="${name}" content="${value}">`]),
+  );
+}
+
+const sharing = (...args: Parameters<typeof sharingTags>) => Object.values(sharingTags(...args)).join("");
+
 /** A page at `own` whose other language is at `twin`, with the language script under `base`. */
 function page(lang: "ro" | "en", own: string, twin: string, body: string, base = "/"): string {
   const english = lang === "en" ? own : twin;
-  return `<!doctype html><html lang="${lang}"><head>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${POLICY}${REFERRER}${sharing(lang, own, base)}
     <link rel="alternate" hreflang="${lang}" href="http://x.test${own}">
     <link rel="alternate" hreflang="${lang === "ro" ? "en" : "ro"}" href="http://x.test${twin}">
     <link rel="alternate" hreflang="x-default" href="http://x.test${english}">
@@ -25,7 +62,7 @@ function page(lang: "ro" | "en", own: string, twin: string, body: string, base =
 function site(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "check-links-"));
   dirs.push(dir);
-  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", ...files })) {
+  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", "og/ro.jpg": "ro", "og/en.jpg": "en", "sitemap-index.xml": "<sitemapindex/>", "robots.txt": robots(), ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), content);
   }
@@ -78,6 +115,20 @@ describe("check_links", () => {
     expect(problemsOf('<script type="application/ld+json">{"a":1}</script>')).toEqual([]);
   });
 
+  it("fails a JSON-LD block that is not JSON, and one that is cut short, and names the page", () => {
+    for (const text of ["not json", '{"a":1', "{'a':1}"]) {
+      expect(problemsOf(`<script type="application/ld+json">${text}</script>`).join("\n"), text).toContain("index.html: a JSON-LD block that is not JSON");
+    }
+  });
+
+  it("reads a JSON-LD block whose < is escaped as one that is JSON", () => {
+    expect(structuredDataProblems('<script type="application/ld+json">{"a":"\\u003c/script>"}</script>')).toEqual([]);
+  });
+
+  it("checks every JSON-LD block of a page, and no other script", () => {
+    expect(structuredDataProblems('<script type="application/ld+json">{}</script><script>not json</script><script type="application/ld+json">no</script>')).toHaveLength(1);
+  });
+
   it("fails a page with no twin", () => {
     const dir = site({ "index.html": page("ro", "/", "/en/", "") });
     expect(checkSite(dir, "/").problems.join("\n")).toContain('hreflang="en" link names no page');
@@ -102,10 +153,220 @@ describe("check_links", () => {
     const dir = site({
       "index.html": page("ro", "/base/", "/base/en/", '<a href="/base/en/">x</a><a href="/en/">y</a>', "/base/"),
       "en/index.html": page("en", "/base/en/", "/base/", "", "/base/"),
+      "robots.txt": robots("/base/"),
     });
     const problems = checkSite(dir, "/base/").problems;
     expect(problems.join("\n")).toContain("/en/ is outside the base path");
     expect(problems).toHaveLength(1);
+  });
+});
+
+describe("check_links, the head of a page", () => {
+  const page404 = { is404: true, lang: "ro", base: "/", exists: () => true };
+  const real = { is404: false, lang: "ro", base: "/", exists: () => true };
+  /** The problems of a head that has the policy first, the referrer policy and, when it is a page's, its sharing tags. */
+  const head = (inner: string, context: { is404: boolean; lang: string; base: string; exists: (address: string) => boolean } = page404) =>
+    headProblems(tags(`<head>${inner}</head>`), context);
+  const whole = `<meta charset="utf-8">${POLICY}${REFERRER}`;
+
+  it("passes the policy and the referrer policy first in the head", () => {
+    expect(head(`${whole}<script src="/a.js"></script><link rel="icon" href="/i.ico">`)).toEqual([]);
+  });
+
+  it("fails a page with no policy <meta>", () => {
+    expect(head(`${REFERRER}`).join("\n")).toContain("0 content-security-policy <meta> tags");
+  });
+
+  it("fails a policy that is not the site's", () => {
+    const loose = `<meta http-equiv="Content-Security-Policy" content="${META_CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")}">`;
+    expect(head(`${loose}${REFERRER}`).join("\n")).toContain("not the site's policy");
+  });
+
+  it("fails the header's form of the policy, which has frame-ancestors a <meta> ignores", () => {
+    expect(head(`<meta http-equiv="Content-Security-Policy" content="${META_CSP}; frame-ancestors 'none'">${REFERRER}`).join("\n")).toContain("not the site's policy");
+  });
+
+  it.each([
+    ["a script", '<script src="/a.js"></script>', "<script>"],
+    ["a stylesheet", '<link rel="stylesheet" href="/a.css">', "<link>"],
+    ["a preload", '<link rel="preload" href="/a.woff2" as="font">', "<link>"],
+    ["a style", "<style>p{}</style>", "<style>"],
+  ])("fails a policy that comes after %s", (_name, before, tag) => {
+    expect(head(`${before}${POLICY}${REFERRER}`).join("\n")).toContain(`comes after a ${tag}`);
+  });
+
+  it.each([
+    ["a script", '<script src="/a.js"></script>', "<script>"],
+    ["a stylesheet", '<link rel="stylesheet" href="/a.css">', "<link>"],
+    ["a style", "<style>p{}</style>", "<style>"],
+  ])("fails a referrer policy that comes after %s, in a message of its own", (_name, before, tag) => {
+    const problems = head(`${POLICY}${before}${REFERRER}`);
+    expect(problems).toEqual([`its referrer <meta> comes after a ${tag}, whose request it then does not cover`]);
+  });
+
+  it("passes the referrer policy straight after the policy", () => {
+    expect(head(`${POLICY}${REFERRER}<script src="/a.js"></script>`)).toEqual([]);
+  });
+
+  it("fails a policy that is there twice", () => {
+    expect(head(`${POLICY}${POLICY}${REFERRER}`).join("\n")).toContain("2 content-security-policy <meta> tags");
+  });
+
+  it("fails a page with no referrer <meta>, one twice, and one that sends a referrer", () => {
+    expect(head(POLICY).join("\n")).toContain("0 referrer <meta> tags");
+    expect(head(`${POLICY}${REFERRER}${REFERRER}`).join("\n")).toContain("2 referrer <meta> tags");
+    expect(head(`${POLICY}<meta name="referrer" content="origin">`).join("\n")).toContain('not "no-referrer"');
+  });
+
+  it("is run on every page of a site, and names the page", () => {
+    const bare = page("ro", "/", "/en/", "").replace(POLICY, "");
+    const dir = site({ "index.html": bare, "en/index.html": page("en", "/en/", "/", "") });
+    expect(checkSite(dir, "/").problems).toEqual(["index.html: 0 content-security-policy <meta> tags, where the site has one"]);
+  });
+
+  describe("on the tags that a page is shared by", () => {
+    const names = Object.keys(sharingTags("ro", "/"));
+
+    it("passes the whole set, in either language", () => {
+      expect(head(`${whole}${sharing("ro", "/")}`, real)).toEqual([]);
+      expect(head(`${whole}${sharing("en", "/en/")}`, { ...real, lang: "en" })).toEqual([]);
+    });
+
+    it("has the thirteen tags the plan names", () => {
+      expect(names).toHaveLength(13);
+    });
+
+    it.each(names)("fails a page with no %s", (name) => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { [name]: null })}`, real).join("\n")).toContain(`0 ${name} <meta> tags`);
+    });
+
+    it.each(names)("fails a page with %s twice", (name) => {
+      expect(head(`${whole}${sharing("ro", "/")}${sharingTags("ro", "/")[name]}`, real).join("\n")).toContain(`2 ${name} <meta> tags`);
+    });
+
+    it.each(names)("fails a page whose %s is empty", (name) => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { [name]: "" })}`, real).join("\n")).toContain(`its ${name} <meta> is empty`);
+    });
+
+    it("fails a Twitter tag written with property, and an Open Graph tag written with name", () => {
+      const wrong = sharing("ro", "/").replace('property="og:type"', 'name="og:type"').replace('name="twitter:card"', 'property="twitter:card"');
+      const problems = head(`${whole}${wrong}`, real).join("\n");
+      expect(problems).toContain("0 og:type <meta> tags");
+      expect(problems).toContain("0 twitter:card <meta> tags");
+    });
+
+    it("fails a locale that is not the page's language's, and an alternate that is not the other's", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:locale": "en_GB", "og:locale:alternate": "ro_RO" })}`, real).join("\n")).toContain("its og:locale is \"en_GB\", where its language ro has ro_RO");
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:locale:alternate": "fr_FR" })}`, real).join("\n")).toContain("its og:locale:alternate is \"fr_FR\"");
+      expect(head(`${whole}${sharing("en", "/en/", "/", { "og:locale": "ro_RO" })}`, { ...real, lang: "en" }).join("\n")).toContain("where its language en has en_GB");
+    });
+
+    it("fails a picture that is not an absolute address", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:image": "/og/ro.jpg" })}`, real).join("\n")).toContain("is not an absolute address");
+    });
+
+    it("reports an og:url that is not an absolute address as that, and not as a bad og:image", () => {
+      for (const address of ["/", "not-an-address", "https://"]) {
+        const problems = head(`${whole}${sharing("ro", "/", "/", { "og:url": address })}`, real);
+        expect(problems, address).toEqual([`its og:url ${JSON.stringify(address)} is not an absolute address`]);
+      }
+    });
+
+    it("reports an og:url that is not http(s) as that, and not as a bad og:image", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:url": "ftp://x.test/" })}`, real)).toEqual(["its og:url ftp://x.test/ is not an http(s) address"]);
+    });
+
+    it("reports both when og:url and og:image are bad, each by its own name", () => {
+      const problems = head(`${whole}${sharing("ro", "/", "/", { "og:url": "/", "og:image": "/og/ro.jpg" })}`, real).join("\n");
+      expect(problems).toContain("its og:url");
+      expect(problems).toContain("its og:image");
+    });
+
+    it("does not compare the picture's origin with an og:url it could not read", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:url": "/", "og:image": "http://other.test/og/ro.jpg" })}`, real)).toEqual(["its og:url \"/\" is not an absolute address"]);
+    });
+
+    it("fails a picture on another origin than the page's", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:image": "http://other.test/og/ro.jpg" })}`, real).join("\n")).toContain("is not on the origin of its og:url");
+    });
+
+    it("fails a picture outside the base path, and passes one inside it", () => {
+      const under = { ...real, base: "/base/" };
+      expect(head(`${whole}${sharing("ro", "/base/", "/base/", { "og:image": "http://x.test/og/ro.jpg" })}`, under).join("\n")).toContain("is outside the base path /base/");
+      expect(head(`${whole}${sharing("ro", "/base/", "/base/")}`, under)).toEqual([]);
+    });
+
+    it("fails a picture that names no file of the build", () => {
+      expect(head(`${whole}${sharing("ro", "/")}`, { ...real, exists: () => false }).join("\n")).toContain("names no file of the build");
+    });
+
+    it("fails a 404 page with any of the tags, and passes one with none", () => {
+      expect(head(whole)).toEqual([]);
+      const problems = head(`${whole}${sharing("ro", "/")}`).join("\n");
+      expect(problems).toContain("a 404 page has the sharing tag og:title");
+      expect(problems).toContain("a 404 page has the sharing tag twitter:card");
+      expect(head(`${whole}<meta property="og:image" content="x">`).join("\n")).toContain("a 404 page has the sharing tag og:image");
+    });
+
+    it("checks a site's pages, the 404 pages by file name, and names the page", () => {
+      const dir = site({
+        "index.html": page("ro", "/", "/en/", "").replace(sharingTags("ro", "/")["og:url"], ""),
+        "en/index.html": page("en", "/en/", "/", ""),
+        "404.html": `<!doctype html><html lang="ro"><head>${whole}<meta name="robots" content="noindex">${sharing("ro", "/")}<script src="/language.js"></script></head></html>`,
+      });
+      const problems = checkSite(dir, "/").problems;
+      expect(problems).toContain("index.html: 0 og:url <meta> tags, where a page has one");
+      expect(problems.filter((line) => line.startsWith("404.html")).join("\n")).toContain("404.html: a 404 page has the sharing tag og:url");
+    });
+
+    it("checks the picture of a site under a base path: the file must be there", () => {
+      const dir = site({
+        "index.html": page("ro", "/base/", "/base/en/", "", "/base/"),
+        "en/index.html": page("en", "/base/en/", "/base/", "", "/base/"),
+        "robots.txt": robots("/base/"),
+      });
+      expect(checkSite(dir, "/base/").problems).toEqual([]);
+      rmSync(join(dir, "og/ro.jpg"));
+      expect(checkSite(dir, "/base/").problems).toEqual(["index.html: its og:image http://x.test/base/og/ro.jpg names no file of the build"]);
+    });
+  });
+});
+
+describe("check_links, robots.txt", () => {
+  const found = () => true;
+
+  it("passes the file that lets every crawler in and names the sitemap", () => {
+    expect(robotsProblems(ROBOTS, "/", found)).toEqual([]);
+    expect(robotsProblems("User-agent: *\r\nAllow: /\r\nSitemap: https://x.github.io/base/sitemap-index.xml\r\n", "/base/", found)).toEqual([]);
+  });
+
+  it.each([
+    ["no Sitemap line", "User-agent: *\nAllow: /\n", "has 0 Sitemap lines"],
+    ["two Sitemap lines", `${ROBOTS}Sitemap: http://x.test/sitemap-index.xml\n`, "has 2 Sitemap lines"],
+    ["a relative address", "Sitemap: /sitemap-index.xml\n", "is not an absolute address"],
+    ["an address that is not http(s)", "Sitemap: ftp://x.test/sitemap-index.xml\n", "is not an http(s) address"],
+    ["the sitemap outside the base path", "Sitemap: http://x.test/sitemap-index.xml\n", "at /sitemap-index.xml, where it is at /base/sitemap-index.xml"],
+    ["another file than the index", "Sitemap: http://x.test/base/sitemap-0.xml\n", "at /base/sitemap-0.xml"],
+    ["a crawler kept out", `${ROBOTS}Disallow: /about/\n`, 'has "Disallow: /about/"'],
+  ])("fails %s", (_name, text, message) => {
+    expect(robotsProblems(text, "/base/", found).join("\n")).toContain(message);
+  });
+
+  it("passes an empty Disallow, which keeps nobody out", () => {
+    expect(robotsProblems(`${ROBOTS}Disallow:\n`, "/", found)).toEqual([]);
+  });
+
+  it("fails a sitemap that is no file of the build", () => {
+    expect(robotsProblems(ROBOTS, "/", () => false).join("\n")).toContain("which is no file of the build");
+  });
+
+  it("is run on a site: a missing file, and a sitemap that is missing, fail", () => {
+    const dir = site({});
+    expect(checkSite(dir, "/").problems).toEqual([]);
+    rmSync(join(dir, "sitemap-index.xml"));
+    expect(checkSite(dir, "/").problems).toEqual(["robots.txt names http://x.test/sitemap-index.xml, which is no file of the build"]);
+    rmSync(join(dir, "robots.txt"));
+    expect(checkSite(dir, "/").problems).toEqual(["robots.txt does not exist"]);
   });
 });
 

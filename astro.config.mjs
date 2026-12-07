@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
 import languageScript from "./integrations/language-script.mjs";
+import ogCard from "./integrations/og-card.mjs";
 
 // The canonical and hreflang addresses and the sitemap are built from it, and the language
 // script finds a page's twin through them.
@@ -30,6 +31,7 @@ export default defineConfig({
   integrations: [
     sitemap({ i18n: { defaultLocale: "ro", locales: { ro: "ro", en: "en" } } }),
     languageScript(),
+    ogCard(),
   ],
   vite: {
     // No script is inlined and no url() becomes a data: address, either of which the policy would block.

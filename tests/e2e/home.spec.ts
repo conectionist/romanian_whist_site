@@ -44,6 +44,19 @@ for (const lang of langs) {
       await expect(hero.getByRole("link", { name: home.download, exact: true })).toHaveAttribute("href", address(lang, "/downloads/"));
     });
 
+    test("describes the game in structured data that parses and names the game and this page", async ({ page }) => {
+      const blocks = page.locator('script[type="application/ld+json"]');
+      await expect(blocks).toHaveCount(1);
+      const data = JSON.parse((await blocks.textContent()) ?? "");
+      expect(data["@context"]).toBe("https://schema.org");
+      expect(data["@type"]).toBe("VideoGame");
+      expect(data.name).toBe(text.brand);
+      expect(data.url).toBe(await page.locator('link[rel="canonical"]').getAttribute("href"));
+      expect(data.downloadUrl).toBe(new URL(address(lang, "/downloads/"), data.url).href);
+      expect(data.potentialAction).toEqual({ "@type": "PlayAction", target: GAME });
+      expect(new URL(data.image).pathname).toBe(`/og/${lang}.jpg`);
+    });
+
     test("the row of clients has four items, and Android is not a link", async ({ page }) => {
       const row = page.getByRole("list", { name: home.availableAs });
       await expect(row.getByRole("listitem")).toHaveText([text.clients.desktop, text.clients.terminal, text.clients.browser, home.androidSoon]);
@@ -72,7 +85,8 @@ for (const lang of langs) {
       await expect(features.locator("li > p")).toHaveText(list.map((feature) => feature.text));
     });
 
-    test("the screenshot is this language's, with its alt text, lazy, sized, and links to Screenshots", async ({ page }) => {
+    test("the screenshot is this language's, with its alt text, lazy, sized, and links to Screenshots", async ({ page, browserName }) => {
+      test.skip(browserName === "firefox", "Playwright's Firefox crashes the page when evaluateAll runs through a role locator");
       const section = page.getByRole("region", { name: home.lookTitle });
       await expect(section.getByRole("heading", { level: 2 })).toHaveText(home.lookTitle);
       const picture = section.getByRole("img", { name: home.lookAlt });

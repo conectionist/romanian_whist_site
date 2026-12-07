@@ -36,7 +36,7 @@ const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size
       <Icon name="chevron-down" size={18} />
     </button>
   </div>
-  <ul class="list" id={id} data-split-list hidden>
+  <ul class="list" id={id} data-split-list role="list" hidden>
     {
       rows.map((row) => (
         <li>
