@@ -452,6 +452,52 @@ for (const lang of langs) {
       expect(await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[1] });
     });
 
+    // The error event of a file that has not come is no more the new picture's than its load event is.
+    test("does not take an error event for the new file's while it is held back, and shows no old picture under the new caption", async ({ page }) => {
+      await page.evaluate(() => {
+        HTMLImageElement.prototype.decode = () => Promise.resolve();
+      });
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[1], async (route) => {
+        await gate;
+        await route.continue();
+      });
+
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      await expect(picture).toBeHidden();
+      await picture.dispatchEvent("error");
+      await page.waitForTimeout(300);
+      await expect(picture).toBeHidden();
+      await expect(picture).toHaveClass(/pending/);
+
+      release();
+      await expect(picture).toBeVisible();
+      expect(await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[1] });
+    });
+
+    // A file that fails ends as it always has: the viewer is not left waiting, and the next picture is shown.
+    test("is not left waiting by a file that fails, and shows the next picture that loads", async ({ page }) => {
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const next = viewer(page).getByRole("button", { name: page_.viewer.next });
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      await page.route((url) => url.pathname === hrefs[1], (route) => route.abort());
+
+      await next.click();
+      await expect(picture).not.toHaveClass(/pending/);
+      expect((await shownIn(page)).caption).toBe(page_.captions.bidding);
+      expect((await shownIn(page)).position).toBe(position(lang, 2, 18));
+
+      await next.click();
+      await expect(picture).toBeVisible();
+      await expect.poll(() => picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[2] });
+      await expect(picture).not.toHaveClass(/pending/);
+    });
+
     // The listeners of a picture that has come, or that was stepped past, must not pile up on the one image.
     test("leaves no listener of an earlier picture on the image", async ({ page, browserName }) => {
       test.skip(browserName !== "chromium", "the listeners are counted through Chromium's protocol");
