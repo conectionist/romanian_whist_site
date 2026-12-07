@@ -2,9 +2,9 @@
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
 // nothing is inline that the content-security-policy would block, the policy and the referrer
-// policy are the first things in each head, the language script is a classic script, and a link
-// opens a new tab if and only if it leaves the site and downloads no file. --pages checks the
-// build made for GitHub Pages.
+// policy are the first things in each head, each page says what it needs to be shared (a 404 page
+// says nothing), the language script is a classic script, and a link opens a new tab if and only
+// if it leaves the site and downloads no file. --pages checks the build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -85,12 +85,34 @@ function metas(pageTags, attribute, value) {
   return pageTags.filter((tag) => tag.name === "meta" && (tag.attributes.get(attribute) ?? "").toLowerCase() === value);
 }
 
+// The tags a page that has a canonical address says of itself to a service it is shared on, each once:
+// Open Graph's by `property` and Twitter's by `name`.
+const SHARING_TAGS = [
+  ["property", "og:type"],
+  ["property", "og:site_name"],
+  ["property", "og:title"],
+  ["property", "og:description"],
+  ["property", "og:url"],
+  ["property", "og:image"],
+  ["property", "og:image:width"],
+  ["property", "og:image:height"],
+  ["property", "og:image:alt"],
+  ["property", "og:locale"],
+  ["property", "og:locale:alternate"],
+  ["name", "twitter:card"],
+  ["name", "twitter:image:alt"],
+];
+// Open Graph's name for each language's locale, written out so that the pages are checked against it and not against their own source.
+const OG_LOCALES = { ro: "ro_RO", en: "en_GB" };
+
 /**
- * What is wrong with the head of a page. The policy <meta> applies to what comes after it, so it is
- * one tag with the site's policy and nothing that loads comes before it; the referrer policy is one
- * <meta> that sends no referrer.
+ * What is wrong with the head of a page. The policy <meta> applies to what comes after it, so it is one tag with
+ * the site's policy and nothing that loads comes before it; the referrer policy is one <meta> that sends no referrer.
+ * A page with an address of its own has each sharing tag once, its picture is a file of the build under the base path
+ * on the page's own origin, and its locales are its language's; a 404 page has none. `exists` says whether an address
+ * of the site names a file of the build.
  */
-export function headProblems(pageTags) {
+export function headProblems(pageTags, { is404, lang, base, exists }) {
   const problems = [];
   const policies = metas(pageTags, "http-equiv", "content-security-policy");
   if (policies.length !== 1) {
@@ -114,6 +136,53 @@ export function headProblems(pageTags) {
   for (const referrer of referrers) {
     if (referrer.attributes.get("content") !== "no-referrer") {
       problems.push(`its referrer <meta> says ${JSON.stringify(referrer.attributes.get("content") ?? "")}, not "no-referrer"`);
+    }
+  }
+
+  if (is404) {
+    const own = pageTags.filter((tag) => tag.name === "meta" && ((tag.attributes.get("property") ?? "").startsWith("og:") || (tag.attributes.get("name") ?? "").startsWith("twitter:")));
+    for (const tag of own) {
+      problems.push(`a 404 page has the sharing tag ${tag.attributes.get("property") ?? tag.attributes.get("name")}`);
+    }
+    return problems;
+  }
+
+  const content = new Map();
+  for (const [attribute, name] of SHARING_TAGS) {
+    const found = metas(pageTags, attribute, name);
+    if (found.length !== 1) {
+      problems.push(`${found.length} ${name} <meta> tags, where a page has one`);
+    } else if ((found[0].attributes.get("content") ?? "") === "") {
+      problems.push(`its ${name} <meta> is empty`);
+    } else {
+      content.set(name, found[0].attributes.get("content"));
+    }
+  }
+  if (OG_LOCALES[lang] !== undefined) {
+    const other = lang === "ro" ? "en" : "ro";
+    if (content.has("og:locale") && content.get("og:locale") !== OG_LOCALES[lang]) {
+      problems.push(`its og:locale is ${JSON.stringify(content.get("og:locale"))}, where its language ${lang} has ${OG_LOCALES[lang]}`);
+    }
+    if (content.has("og:locale:alternate") && content.get("og:locale:alternate") !== OG_LOCALES[other]) {
+      problems.push(`its og:locale:alternate is ${JSON.stringify(content.get("og:locale:alternate"))}, where the other language has ${OG_LOCALES[other]}`);
+    }
+  }
+  if (content.has("og:image")) {
+    const image = content.get("og:image");
+    try {
+      const url = new URL(image);
+      const origin = content.has("og:url") ? new URL(content.get("og:url")).origin : null;
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        problems.push(`its og:image ${image} is not an http(s) address`);
+      } else if (origin !== null && url.origin !== origin) {
+        problems.push(`its og:image ${image} is not on the origin of its og:url`);
+      } else if (!url.pathname.startsWith(base)) {
+        problems.push(`its og:image ${image} is outside the base path ${base}`);
+      } else if (!exists(url.pathname)) {
+        problems.push(`its og:image ${image} names no file of the build`);
+      }
+    } catch {
+      problems.push(`its og:image ${JSON.stringify(image)} is not an absolute address`);
     }
   }
   return problems;
@@ -229,6 +298,11 @@ export function checkSite(dir, base) {
     return path === null ? null : join(dir, path === "" || path.endsWith("/") ? `${path}index.html` : path);
   };
 
+  const exists = (address) => {
+    const target = fileOf(address);
+    return target !== null && existsSync(target) && statSync(target).isFile();
+  };
+
   for (const [file, page] of pages) {
     const name = relative(dir, file);
     const fail = (message) => problems.push(`${name}: ${message}`);
@@ -239,7 +313,7 @@ export function checkSite(dir, base) {
     }
 
     inlineCode(page.tags).forEach(fail);
-    headProblems(page.tags).forEach(fail);
+    headProblems(page.tags, { is404, lang, base, exists }).forEach(fail);
 
     for (const tag of page.tags) {
       const addresses = [...tag.attributes].filter(([key]) => ADDRESS_ATTRIBUTES.has(key)).map(([, value]) => value);

@@ -9,7 +9,7 @@ import Header from "../components/Header.astro";
 import SkipLink from "../components/SkipLink.astro";
 import { META_CSP } from "../data/csp";
 import { pagePaths, type PageId } from "../data/pages";
-import { assetPath, languages, localizedPath, t, type Lang } from "../i18n";
+import { assetPath, languages, localizedPath, ogLocales, otherLang, t, type Lang } from "../i18n";
 import "../styles/fonts.css";
 import "../styles/tokens.css";
 import "../styles/global.css";
@@ -28,6 +28,8 @@ const text = t(lang);
 const current = page === "notFound" ? null : page;
 const title = page === "home" ? text.brand : `${text.pageTitles[page]} · ${text.brand}`;
 const absolute = (language: Lang, path: string) => new URL(localizedPath(language, path), Astro.site).href;
+const sharingImage = new URL(assetPath(`/og/${lang}.jpg`), Astro.site).href;
+const sharingImageAlt = `${text.brand}. ${text.home.tagline}`;
 
 // Romanian's ă, ș and ț are in the Latin Extended files. Every Romanian page has them in its
 // header, set in Alegreya Sans; Playfair Display's file is for the title, where only some do.
@@ -69,6 +71,19 @@ const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix"
             <link rel="alternate" hreflang={language} href={absolute(language, pagePaths[current])} />
           ))}
           <link rel="alternate" hreflang="x-default" href={absolute("en", pagePaths[current])} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content={text.brand} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={text.descriptions[page]} />
+          <meta property="og:url" content={absolute(lang, pagePaths[current])} />
+          <meta property="og:image" content={sharingImage} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content={sharingImageAlt} />
+          <meta property="og:locale" content={ogLocales[lang]} />
+          <meta property="og:locale:alternate" content={ogLocales[otherLang(lang)]} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:image:alt" content={sharingImageAlt} />
         </>
       ) : (
         <meta name="robots" content="noindex" />

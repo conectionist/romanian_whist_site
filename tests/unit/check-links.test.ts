@@ -16,10 +16,40 @@ const away = (href: string, lang: "ro" | "en" = "ro", words = "z") =>
 const POLICY = `<meta http-equiv="Content-Security-Policy" content="${META_CSP}">`;
 const REFERRER = '<meta name="referrer" content="no-referrer">';
 
+const LOCALE = { ro: "ro_RO", en: "en_GB" };
+
+/** The sharing tags of a page at `own` by name, with the changes a case wants: a name given as null leaves that tag out. */
+function sharingTags(lang: "ro" | "en", own: string, base = "/", changes: Record<string, string | null> = {}): Record<string, string> {
+  const other = lang === "ro" ? "en" : "ro";
+  const values: Record<string, string | null> = {
+    "og:type": "website",
+    "og:site_name": "Whist",
+    "og:title": "Whist",
+    "og:description": "A game",
+    "og:url": `http://x.test${own}`,
+    "og:image": `http://x.test${base}og/${lang}.jpg`,
+    "og:image:width": "1200",
+    "og:image:height": "630",
+    "og:image:alt": "Whist. A line",
+    "og:locale": LOCALE[lang],
+    "og:locale:alternate": LOCALE[other],
+    "twitter:card": "summary_large_image",
+    "twitter:image:alt": "Whist. A line",
+    ...changes,
+  };
+  return Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => value !== null)
+      .map(([name, value]) => [name, `<meta ${name.startsWith("twitter:") ? "name" : "property"}="${name}" content="${value}">`]),
+  );
+}
+
+const sharing = (...args: Parameters<typeof sharingTags>) => Object.values(sharingTags(...args)).join("");
+
 /** A page at `own` whose other language is at `twin`, with the language script under `base`. */
 function page(lang: "ro" | "en", own: string, twin: string, body: string, base = "/"): string {
   const english = lang === "en" ? own : twin;
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${POLICY}${REFERRER}
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${POLICY}${REFERRER}${sharing(lang, own, base)}
     <link rel="alternate" hreflang="${lang}" href="http://x.test${own}">
     <link rel="alternate" hreflang="${lang === "ro" ? "en" : "ro"}" href="http://x.test${twin}">
     <link rel="alternate" hreflang="x-default" href="http://x.test${english}">
@@ -29,7 +59,7 @@ function page(lang: "ro" | "en", own: string, twin: string, body: string, base =
 function site(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "check-links-"));
   dirs.push(dir);
-  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", ...files })) {
+  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", "og/ro.jpg": "ro", "og/en.jpg": "en", ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), content);
   }
@@ -114,10 +144,15 @@ describe("check_links", () => {
 });
 
 describe("check_links, the head of a page", () => {
-  const head = (inner: string) => headProblems(tags(`<head>${inner}</head>`));
+  const page404 = { is404: true, lang: "ro", base: "/", exists: () => true };
+  const real = { is404: false, lang: "ro", base: "/", exists: () => true };
+  /** The problems of a head that has the policy first, the referrer policy and, when it is a page's, its sharing tags. */
+  const head = (inner: string, context: { is404: boolean; lang: string; base: string; exists: (address: string) => boolean } = page404) =>
+    headProblems(tags(`<head>${inner}</head>`), context);
+  const whole = `<meta charset="utf-8">${POLICY}${REFERRER}`;
 
   it("passes the policy and the referrer policy first in the head", () => {
-    expect(head(`<meta charset="utf-8">${POLICY}${REFERRER}<script src="/a.js"></script><link rel="icon" href="/i.ico">`)).toEqual([]);
+    expect(head(`${whole}<script src="/a.js"></script><link rel="icon" href="/i.ico">`)).toEqual([]);
   });
 
   it("fails a page with no policy <meta>", () => {
@@ -156,6 +191,91 @@ describe("check_links, the head of a page", () => {
     const bare = page("ro", "/", "/en/", "").replace(POLICY, "");
     const dir = site({ "index.html": bare, "en/index.html": page("en", "/en/", "/", "") });
     expect(checkSite(dir, "/").problems).toEqual(["index.html: 0 content-security-policy <meta> tags, where the site has one"]);
+  });
+
+  describe("on the tags that a page is shared by", () => {
+    const names = Object.keys(sharingTags("ro", "/"));
+
+    it("passes the whole set, in either language", () => {
+      expect(head(`${whole}${sharing("ro", "/")}`, real)).toEqual([]);
+      expect(head(`${whole}${sharing("en", "/en/")}`, { ...real, lang: "en" })).toEqual([]);
+    });
+
+    it("has the thirteen tags the plan names", () => {
+      expect(names).toHaveLength(13);
+    });
+
+    it.each(names)("fails a page with no %s", (name) => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { [name]: null })}`, real).join("\n")).toContain(`0 ${name} <meta> tags`);
+    });
+
+    it.each(names)("fails a page with %s twice", (name) => {
+      expect(head(`${whole}${sharing("ro", "/")}${sharingTags("ro", "/")[name]}`, real).join("\n")).toContain(`2 ${name} <meta> tags`);
+    });
+
+    it.each(names)("fails a page whose %s is empty", (name) => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { [name]: "" })}`, real).join("\n")).toContain(`its ${name} <meta> is empty`);
+    });
+
+    it("fails a Twitter tag written with property, and an Open Graph tag written with name", () => {
+      const wrong = sharing("ro", "/").replace('property="og:type"', 'name="og:type"').replace('name="twitter:card"', 'property="twitter:card"');
+      const problems = head(`${whole}${wrong}`, real).join("\n");
+      expect(problems).toContain("0 og:type <meta> tags");
+      expect(problems).toContain("0 twitter:card <meta> tags");
+    });
+
+    it("fails a locale that is not the page's language's, and an alternate that is not the other's", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:locale": "en_GB", "og:locale:alternate": "ro_RO" })}`, real).join("\n")).toContain("its og:locale is \"en_GB\", where its language ro has ro_RO");
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:locale:alternate": "fr_FR" })}`, real).join("\n")).toContain("its og:locale:alternate is \"fr_FR\"");
+      expect(head(`${whole}${sharing("en", "/en/", "/", { "og:locale": "ro_RO" })}`, { ...real, lang: "en" }).join("\n")).toContain("where its language en has en_GB");
+    });
+
+    it("fails a picture that is not an absolute address", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:image": "/og/ro.jpg" })}`, real).join("\n")).toContain("is not an absolute address");
+    });
+
+    it("fails a picture on another origin than the page's", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:image": "http://other.test/og/ro.jpg" })}`, real).join("\n")).toContain("is not on the origin of its og:url");
+    });
+
+    it("fails a picture outside the base path, and passes one inside it", () => {
+      const under = { ...real, base: "/base/" };
+      expect(head(`${whole}${sharing("ro", "/base/", "/base/", { "og:image": "http://x.test/og/ro.jpg" })}`, under).join("\n")).toContain("is outside the base path /base/");
+      expect(head(`${whole}${sharing("ro", "/base/", "/base/")}`, under)).toEqual([]);
+    });
+
+    it("fails a picture that names no file of the build", () => {
+      expect(head(`${whole}${sharing("ro", "/")}`, { ...real, exists: () => false }).join("\n")).toContain("names no file of the build");
+    });
+
+    it("fails a 404 page with any of the tags, and passes one with none", () => {
+      expect(head(whole)).toEqual([]);
+      const problems = head(`${whole}${sharing("ro", "/")}`).join("\n");
+      expect(problems).toContain("a 404 page has the sharing tag og:title");
+      expect(problems).toContain("a 404 page has the sharing tag twitter:card");
+      expect(head(`${whole}<meta property="og:image" content="x">`).join("\n")).toContain("a 404 page has the sharing tag og:image");
+    });
+
+    it("checks a site's pages, the 404 pages by file name, and names the page", () => {
+      const dir = site({
+        "index.html": page("ro", "/", "/en/", "").replace(sharingTags("ro", "/")["og:url"], ""),
+        "en/index.html": page("en", "/en/", "/", ""),
+        "404.html": `<!doctype html><html lang="ro"><head>${whole}<meta name="robots" content="noindex">${sharing("ro", "/")}<script src="/language.js"></script></head></html>`,
+      });
+      const problems = checkSite(dir, "/").problems;
+      expect(problems).toContain("index.html: 0 og:url <meta> tags, where a page has one");
+      expect(problems.filter((line) => line.startsWith("404.html")).join("\n")).toContain("404.html: a 404 page has the sharing tag og:url");
+    });
+
+    it("checks the picture of a site under a base path: the file must be there", () => {
+      const dir = site({
+        "index.html": page("ro", "/base/", "/base/en/", "", "/base/"),
+        "en/index.html": page("en", "/base/en/", "/base/", "", "/base/"),
+      });
+      expect(checkSite(dir, "/base/").problems).toEqual([]);
+      rmSync(join(dir, "og/ro.jpg"));
+      expect(checkSite(dir, "/base/").problems).toEqual(["index.html: its og:image http://x.test/base/og/ro.jpg names no file of the build"]);
+    });
   });
 });
 
