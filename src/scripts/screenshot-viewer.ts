@@ -33,7 +33,7 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     image.style.setProperty("--h", thumbnail?.getAttribute("height") ?? "1");
     image.classList.add("pending");
     // decode() answers for the picture on show until the new file has come, as the specification has it, so it is asked of after the load.
-    // A load event that is not for this tile's file is a picture that was stepped past, and is waited out.
+    // A load event while the new file has not come, as one of a picture stepped past may be, is waited out: complete says so, where WebKit's currentSrc is the new address already.
     previous?.abort();
     const listening = (previous = new AbortController());
     const arrived = new Promise<void>((resolve) => {
@@ -41,7 +41,7 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
         listening.abort();
         resolve();
       };
-      image.addEventListener("load", () => image.currentSrc === tile.href && settle(), { signal: listening.signal });
+      image.addEventListener("load", () => image.complete && image.currentSrc === tile.href && settle(), { signal: listening.signal });
       image.addEventListener("error", settle, { signal: listening.signal });
     });
     image.src = tile.href;
