@@ -425,6 +425,71 @@ for (const lang of langs) {
       expect(await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[1] });
     });
 
+    // A browser may deliver the load event of a picture that was stepped past after the next one is asked for.
+    test("does not take a load event for the new file's while it is held back, and shows no old picture under the new caption", async ({ page }) => {
+      await page.evaluate(() => {
+        HTMLImageElement.prototype.decode = () => Promise.resolve();
+      });
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[1], async (route) => {
+        await gate;
+        await route.continue();
+      });
+
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      await expect(picture).toBeHidden();
+      await picture.dispatchEvent("load");
+      await page.waitForTimeout(300);
+      await expect(picture).toBeHidden();
+      await expect(picture).toHaveClass(/pending/);
+
+      release();
+      await expect(picture).toBeVisible();
+      expect(await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[1] });
+    });
+
+    // The listeners of a picture that has come, or that was stepped past, must not pile up on the one image.
+    test("leaves no listener of an earlier picture on the image", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "the listeners are counted through Chromium's protocol");
+      const client = await page.context().newCDPSession(page);
+      const waiting = async (): Promise<number> => {
+        const { result } = await client.send("Runtime.evaluate", { expression: "document.querySelector('[data-viewer-image]')" });
+        const { listeners } = await client.send("DOMDebugger.getEventListeners", { objectId: result.objectId ?? "" });
+        return listeners.filter((listener) => listener.type === "load" || listener.type === "error").length;
+      };
+      const idle = await waiting();
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const next = viewer(page).getByRole("button", { name: page_.viewer.next });
+      // Once a picture has come, nothing is waited for.
+      for (let step = 0; step < 4; step += 1) {
+        await expect(picture).toBeVisible();
+        expect(await waiting(), `after ${step + 1} pictures`).toBe(idle);
+        await next.click();
+      }
+
+      // With two files held back, only the later one is waited for: a listener for each of load and error.
+      await expect(picture).toBeVisible();
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[5] || url.pathname === hrefs[6], async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await next.click();
+      await expect(picture).toBeHidden();
+      await next.click();
+      expect(await waiting()).toBe(idle + 2);
+      release();
+      await expect(picture).toBeVisible();
+      expect(await waiting()).toBe(idle);
+    });
+
     // The same file is asked for again, which must still end with the picture shown.
     test("shows the picture when the viewer is opened again on the same screenshot", async ({ page }) => {
       await openFrom(page);

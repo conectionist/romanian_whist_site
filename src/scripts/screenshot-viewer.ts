@@ -21,6 +21,8 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   let opener: HTMLElement | null = null;
   // Which picture is the one being waited for, so that a file that arrives late is not taken for the current one.
   let loading = 0;
+  // The listeners of the picture being waited for, taken off when the next one is asked for.
+  let previous: AbortController | null = null;
 
   // The browser paints the old picture until the new file has come: it is hidden instead, in a box the size
   // the new one will be. The thumbnail's width and height are the file's own.
@@ -31,9 +33,16 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     image.style.setProperty("--h", thumbnail?.getAttribute("height") ?? "1");
     image.classList.add("pending");
     // decode() answers for the picture on show until the new file has come, as the specification has it, so it is asked of after the load.
+    // A load event that is not for this tile's file is a picture that was stepped past, and is waited out.
+    previous?.abort();
+    const listening = (previous = new AbortController());
     const arrived = new Promise<void>((resolve) => {
-      image.addEventListener("load", () => resolve(), { once: true });
-      image.addEventListener("error", () => resolve(), { once: true });
+      const settle = (): void => {
+        listening.abort();
+        resolve();
+      };
+      image.addEventListener("load", () => image.currentSrc === tile.href && settle(), { signal: listening.signal });
+      image.addEventListener("error", settle, { signal: listening.signal });
     });
     image.src = tile.href;
     const ready = (): void => {

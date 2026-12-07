@@ -83,6 +83,17 @@ for (const path of ["", "en/", "downloads/", "en/about/"]) {
   });
 }
 
+// The viewer asks whether the picture that came is the one it asked for by address, which the base path is part of.
+test("the viewer under the base path shows its picture", async ({ page }) => {
+  await page.goto(at("screenshots/"));
+  await page.locator("a[data-tile]").first().click();
+  const picture = page.locator("#screenshot-viewer img");
+  await expect(picture).toBeVisible();
+  const shown = await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
+  expect(shown.width).toBe(1920);
+  expect(shown.path.startsWith(PAGES_BASE)).toBe(true);
+});
+
 test("robots.txt names the sitemap under the base path, and the sitemap is there", async ({ request }) => {
   const robots = await request.get(at("robots.txt"));
   expect(robots.status()).toBe(200);
