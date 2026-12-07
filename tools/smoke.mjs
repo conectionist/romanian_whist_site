@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 // Checks a running site: node tools/smoke.mjs --url http://127.0.0.1:8000 [--dev].
-// Against the image: every page, the files of the Downloads pages, the clips of the Screenshots
-// pages, each language's 404 page, the headers, the policy and referrer <meta> tags and the caching.
-// --dev is the short form for a dev server: every route, the sharing pictures' two pages, the
-// Downloads pages, the clips and the language script.
+// --dev is the short form for a dev server, which sends none of the image's headers and caching and has
+// no 404 pages, but has the two pages the sharing pictures are taken from.
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";

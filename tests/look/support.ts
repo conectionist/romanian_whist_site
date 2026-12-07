@@ -28,7 +28,7 @@ export interface Look {
   deviceScaleFactor: number;
 }
 
-/** The six widths of the last look at every page, two phones, a tablet each way, a laptop and a monitor, at the page's own height. */
+/** Two phones, a tablet each way, a laptop and a monitor, with each page at its own height. */
 export const widths = [
   { name: "360", viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 },
   { name: "390", viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },

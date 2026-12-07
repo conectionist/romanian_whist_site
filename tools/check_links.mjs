@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
-// Every internal link, file and #anchor resolves, every page has its twin in the other language,
-// nothing is inline that the content-security-policy would block, the policy and the referrer
-// policy are the first things in each head, each page says what it needs to be shared (a 404 page
-// says nothing), the structured data is JSON, robots.txt names the sitemap, the language script is
-// a classic script, and a link opens a new tab if and only if it leaves the site and downloads no
-// file. --pages checks the build made for GitHub Pages.
+// --pages checks the build made for GitHub Pages. Each check is something a visitor, a search engine or
+// a sharing service must find in the pages, so a failure fails the build.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -129,11 +125,9 @@ const SHARING_TAGS = [
 const OG_LOCALES = { ro: "ro_RO", en: "en_GB" };
 
 /**
- * What is wrong with the head of a page. The policy <meta> applies to what comes after it, so it is one tag with
- * the site's policy and nothing that loads comes before it; the referrer policy is one <meta> that sends no referrer.
- * A page with an address of its own has each sharing tag once, its picture is a file of the build under the base path
- * on the page's own origin, and its locales are its language's; a 404 page has none. `exists` says whether an address
- * of the site names a file of the build.
+ * What is wrong with the head of a page. A policy <meta> covers only what comes after it, so it and the referrer
+ * <meta> come first; a 404 page has no address of its own to share, so it has no sharing tags.
+ * `exists` says whether an address of the site names a file of the build.
  */
 export function headProblems(pageTags, { is404, lang, base, exists }) {
   const problems = [];

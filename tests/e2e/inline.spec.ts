@@ -30,7 +30,7 @@ for (const { id, url } of everyPage) {
   });
 }
 
-// The widths of the phase's last look: two phones, a tablet in each position, and a laptop and a monitor.
+// Two phones, a tablet each way, a laptop and a monitor.
 const widths = [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
