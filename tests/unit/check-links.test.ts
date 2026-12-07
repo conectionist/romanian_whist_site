@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { META_CSP } from "../../src/data/csp";
-import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, tags } from "../../tools/check_links.mjs";
+import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, tags } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -17,6 +17,9 @@ const POLICY = `<meta http-equiv="Content-Security-Policy" content="${META_CSP}"
 const REFERRER = '<meta name="referrer" content="no-referrer">';
 
 const LOCALE = { ro: "ro_RO", en: "en_GB" };
+
+const robots = (base = "/") => `User-agent: *\nAllow: /\n\nSitemap: http://x.test${base}sitemap-index.xml\n`;
+const ROBOTS = robots();
 
 /** The sharing tags of a page at `own` by name, with the changes a case wants: a name given as null leaves that tag out. */
 function sharingTags(lang: "ro" | "en", own: string, base = "/", changes: Record<string, string | null> = {}): Record<string, string> {
@@ -59,7 +62,7 @@ function page(lang: "ro" | "en", own: string, twin: string, body: string, base =
 function site(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "check-links-"));
   dirs.push(dir);
-  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", "og/ro.jpg": "ro", "og/en.jpg": "en", ...files })) {
+  for (const [name, content] of Object.entries({ "language.js": "(function(){})();", "og/ro.jpg": "ro", "og/en.jpg": "en", "sitemap-index.xml": "<sitemapindex/>", "robots.txt": robots(), ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), content);
   }
@@ -136,6 +139,7 @@ describe("check_links", () => {
     const dir = site({
       "index.html": page("ro", "/base/", "/base/en/", '<a href="/base/en/">x</a><a href="/en/">y</a>', "/base/"),
       "en/index.html": page("en", "/base/en/", "/base/", "", "/base/"),
+      "robots.txt": robots("/base/"),
     });
     const problems = checkSite(dir, "/base/").problems;
     expect(problems.join("\n")).toContain("/en/ is outside the base path");
@@ -271,11 +275,50 @@ describe("check_links, the head of a page", () => {
       const dir = site({
         "index.html": page("ro", "/base/", "/base/en/", "", "/base/"),
         "en/index.html": page("en", "/base/en/", "/base/", "", "/base/"),
+        "robots.txt": robots("/base/"),
       });
       expect(checkSite(dir, "/base/").problems).toEqual([]);
       rmSync(join(dir, "og/ro.jpg"));
       expect(checkSite(dir, "/base/").problems).toEqual(["index.html: its og:image http://x.test/base/og/ro.jpg names no file of the build"]);
     });
+  });
+});
+
+describe("check_links, robots.txt", () => {
+  const found = () => true;
+
+  it("passes the file that lets every crawler in and names the sitemap", () => {
+    expect(robotsProblems(ROBOTS, "/", found)).toEqual([]);
+    expect(robotsProblems("User-agent: *\r\nAllow: /\r\nSitemap: https://x.github.io/base/sitemap-index.xml\r\n", "/base/", found)).toEqual([]);
+  });
+
+  it.each([
+    ["no Sitemap line", "User-agent: *\nAllow: /\n", "has 0 Sitemap lines"],
+    ["two Sitemap lines", `${ROBOTS}Sitemap: http://x.test/sitemap-index.xml\n`, "has 2 Sitemap lines"],
+    ["a relative address", "Sitemap: /sitemap-index.xml\n", "is not an absolute address"],
+    ["an address that is not http(s)", "Sitemap: ftp://x.test/sitemap-index.xml\n", "is not an http(s) address"],
+    ["the sitemap outside the base path", "Sitemap: http://x.test/sitemap-index.xml\n", "at /sitemap-index.xml, where it is at /base/sitemap-index.xml"],
+    ["another file than the index", "Sitemap: http://x.test/base/sitemap-0.xml\n", "at /base/sitemap-0.xml"],
+    ["a crawler kept out", `${ROBOTS}Disallow: /about/\n`, 'has "Disallow: /about/"'],
+  ])("fails %s", (_name, text, message) => {
+    expect(robotsProblems(text, "/base/", found).join("\n")).toContain(message);
+  });
+
+  it("passes an empty Disallow, which keeps nobody out", () => {
+    expect(robotsProblems(`${ROBOTS}Disallow:\n`, "/", found)).toEqual([]);
+  });
+
+  it("fails a sitemap that is no file of the build", () => {
+    expect(robotsProblems(ROBOTS, "/", () => false).join("\n")).toContain("which is no file of the build");
+  });
+
+  it("is run on a site: a missing file, and a sitemap that is missing, fail", () => {
+    const dir = site({});
+    expect(checkSite(dir, "/").problems).toEqual([]);
+    rmSync(join(dir, "sitemap-index.xml"));
+    expect(checkSite(dir, "/").problems).toEqual(["robots.txt names http://x.test/sitemap-index.xml, which is no file of the build"]);
+    rmSync(join(dir, "robots.txt"));
+    expect(checkSite(dir, "/").problems).toEqual(["robots.txt does not exist"]);
   });
 });
 

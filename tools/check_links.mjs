@@ -3,8 +3,9 @@
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
 // nothing is inline that the content-security-policy would block, the policy and the referrer
 // policy are the first things in each head, each page says what it needs to be shared (a 404 page
-// says nothing), the language script is a classic script, and a link opens a new tab if and only
-// if it leaves the site and downloads no file. --pages checks the build made for GitHub Pages.
+// says nothing), robots.txt names the sitemap, the language script is a classic script, and a link
+// opens a new tab if and only if it leaves the site and downloads no file. --pages checks the
+// build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -188,6 +189,37 @@ export function headProblems(pageTags, { is404, lang, base, exists }) {
   return problems;
 }
 
+/**
+ * What is wrong with robots.txt: it lets every crawler in, and has one Sitemap line, with the absolute address of
+ * the sitemap index under the base path, a file of the build. `exists` says whether an address of the site names one.
+ */
+export function robotsProblems(text, base, exists) {
+  const problems = [];
+  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  for (const line of lines.filter((line) => /^disallow:\s*\S/i.test(line))) {
+    problems.push(`robots.txt has "${line}", where every crawler is let in`);
+  }
+  const sitemaps = lines.filter((line) => /^sitemap:/i.test(line));
+  if (sitemaps.length !== 1) {
+    problems.push(`robots.txt has ${sitemaps.length} Sitemap lines, where it has one`);
+    return problems;
+  }
+  const address = sitemaps[0].replace(/^sitemap:\s*/i, "");
+  try {
+    const url = new URL(address);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      problems.push(`robots.txt names the sitemap by ${address}, which is not an http(s) address`);
+    } else if (url.pathname !== `${base}sitemap-index.xml`) {
+      problems.push(`robots.txt names the sitemap at ${url.pathname}, where it is at ${base}sitemap-index.xml`);
+    } else if (!exists(url.pathname)) {
+      problems.push(`robots.txt names ${address}, which is no file of the build`);
+    }
+  } catch {
+    problems.push(`robots.txt names the sitemap by ${JSON.stringify(address)}, which is not an absolute address`);
+  }
+  return problems;
+}
+
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -302,6 +334,12 @@ export function checkSite(dir, base) {
     const target = fileOf(address);
     return target !== null && existsSync(target) && statSync(target).isFile();
   };
+
+  if (existsSync(join(dir, "robots.txt"))) {
+    robotsProblems(readFileSync(join(dir, "robots.txt"), "utf8"), base, exists).forEach((message) => problems.push(message));
+  } else {
+    problems.push("robots.txt does not exist");
+  }
 
   for (const [file, page] of pages) {
     const name = relative(dir, file);

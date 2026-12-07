@@ -241,6 +241,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       ["/favicon.ico", /icon/],
       ["/favicon.svg", /svg/],
       ["/sitemap-index.xml", /xml/],
+      ["/robots.txt", /text\/plain/],
       ["/og/ro.jpg", /^image\/jpeg$/],
       ["/og/en.jpg", /^image\/jpeg$/],
       ["/licenses/playfair-display-OFL.txt", /text\/plain/],
