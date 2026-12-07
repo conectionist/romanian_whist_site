@@ -7,6 +7,7 @@ import { languageScriptPath } from "virtual:language-script";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import SkipLink from "../components/SkipLink.astro";
+import { META_CSP } from "../data/csp";
 import { pagePaths, type PageId } from "../data/pages";
 import { assetPath, languages, localizedPath, t, type Lang } from "../i18n";
 import "../styles/fonts.css";
@@ -47,6 +48,15 @@ const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix"
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
+    {
+      // A policy applies to what comes after it, so these two are first. The dev server's own code is inline.
+      import.meta.env.PROD && (
+        <>
+          <meta http-equiv="Content-Security-Policy" content={META_CSP} />
+          <meta name="referrer" content="no-referrer" />
+        </>
+      )
+    }
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={text.descriptions[page]} />

@@ -6,12 +6,9 @@
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { META_CSP, SITE_CSP } from "../src/data/csp.ts";
 import { wanted } from "../src/data/release-files.ts";
 import { pageFacts } from "./check_downloads.mjs";
-
-// The site's content-security-policy. Every place that sends it carries this exact string.
-export const SITE_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const ROUTES = ["/", "/downloads/", "/screenshots/", "/about/"];
 const PAGES = [...ROUTES.map((path) => ({ path, lang: "ro" })), ...ROUTES.map((path) => ({ path: `/en${path}`, lang: "en" }))];
@@ -45,6 +42,11 @@ async function waitFor(baseUrl, timeoutMs) {
 }
 
 const langOf = (html) => /<html[^>]*\slang="([^"]*)"/.exec(html)?.[1];
+// The content of each <meta> that has the attribute: the policy's has http-equiv, the referrer's a name.
+const metaContents = (html, attribute, value) =>
+  [...html.matchAll(/<meta\b([^>]*)>/gi)]
+    .filter(([, attributes]) => new RegExp(`\\s${attribute}="${value}"`, "i").test(attributes))
+    .map(([, attributes]) => /\scontent="([^"]*)"/i.exec(attributes)?.[1]);
 const classicScript = (html) => [...html.matchAll(/<script\b([^>]*)>/g)].map(([, attributes]) => attributes).find((attributes) => !/type="module"/.test(attributes));
 
 // Runs every check, so that one run shows all that is wrong. A check throws to fail.
@@ -70,6 +72,11 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
     equal(`${path} Referrer-Policy`, headers.get("referrer-policy"), "no-referrer");
     equal(`${path} Server`, headers.get("server"), null);
   };
+  // The page says the same in its own <meta>, which is all a host with no headers can send.
+  const securityMeta = (path, html) => {
+    equal(`${path} policy <meta>`, metaContents(html, "http-equiv", "Content-Security-Policy").join("|"), META_CSP);
+    equal(`${path} referrer <meta>`, metaContents(html, "name", "referrer").join("|"), "no-referrer");
+  };
 
   await waitFor(baseUrl, timeoutMs);
 
@@ -83,6 +90,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       equal(`${path} <html lang>`, langOf(page.text), lang);
       if (!dev) {
         securityHeaders(path, page.headers);
+        securityMeta(path, page.text);
         equal(`${path} Cache-Control`, page.headers.get("cache-control"), "no-cache");
       }
       if (path === "/") {
@@ -191,6 +199,7 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
         throw new Error(`${path} is not noindex`);
       }
       securityHeaders(path, page.headers);
+      securityMeta(path, page.text);
       const cache = page.headers.get("cache-control") ?? "";
       if (KEPT.test(cache)) {
         throw new Error(`${path} would be kept by a cache: ${cache}`);

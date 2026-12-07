@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
-import { KNOWN_MISSING_ANCHORS, checkSite, newTabProblems } from "../../tools/check_links.mjs";
+import { META_CSP } from "../../src/data/csp";
+import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, tags } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -12,10 +13,13 @@ const dirs: string[] = [];
 const away = (href: string, lang: "ro" | "en" = "ro", words = "z") =>
   `<a href="${href}" target="_blank" rel="noopener">${words}<span class="visually-hidden" lang="${lang}"> ${lang === "ro" ? ro.newTab : en.newTab}</span></a>`;
 
+const POLICY = `<meta http-equiv="Content-Security-Policy" content="${META_CSP}">`;
+const REFERRER = '<meta name="referrer" content="no-referrer">';
+
 /** A page at `own` whose other language is at `twin`, with the language script under `base`. */
 function page(lang: "ro" | "en", own: string, twin: string, body: string, base = "/"): string {
   const english = lang === "en" ? own : twin;
-  return `<!doctype html><html lang="${lang}"><head>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">${POLICY}${REFERRER}
     <link rel="alternate" hreflang="${lang}" href="http://x.test${own}">
     <link rel="alternate" hreflang="${lang === "ro" ? "en" : "ro"}" href="http://x.test${twin}">
     <link rel="alternate" hreflang="x-default" href="http://x.test${english}">
@@ -106,6 +110,52 @@ describe("check_links", () => {
     const problems = checkSite(dir, "/base/").problems;
     expect(problems.join("\n")).toContain("/en/ is outside the base path");
     expect(problems).toHaveLength(1);
+  });
+});
+
+describe("check_links, the head of a page", () => {
+  const head = (inner: string) => headProblems(tags(`<head>${inner}</head>`));
+
+  it("passes the policy and the referrer policy first in the head", () => {
+    expect(head(`<meta charset="utf-8">${POLICY}${REFERRER}<script src="/a.js"></script><link rel="icon" href="/i.ico">`)).toEqual([]);
+  });
+
+  it("fails a page with no policy <meta>", () => {
+    expect(head(`${REFERRER}`).join("\n")).toContain("0 content-security-policy <meta> tags");
+  });
+
+  it("fails a policy that is not the site's", () => {
+    const loose = `<meta http-equiv="Content-Security-Policy" content="${META_CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")}">`;
+    expect(head(`${loose}${REFERRER}`).join("\n")).toContain("not the site's policy");
+  });
+
+  it("fails the header's form of the policy, which has frame-ancestors a <meta> ignores", () => {
+    expect(head(`<meta http-equiv="Content-Security-Policy" content="${META_CSP}; frame-ancestors 'none'">${REFERRER}`).join("\n")).toContain("not the site's policy");
+  });
+
+  it.each([
+    ["a script", '<script src="/a.js"></script>', "<script>"],
+    ["a stylesheet", '<link rel="stylesheet" href="/a.css">', "<link>"],
+    ["a preload", '<link rel="preload" href="/a.woff2" as="font">', "<link>"],
+    ["a style", "<style>p{}</style>", "<style>"],
+  ])("fails a policy that comes after %s", (_name, before, tag) => {
+    expect(head(`${before}${POLICY}${REFERRER}`).join("\n")).toContain(`comes after a ${tag}`);
+  });
+
+  it("fails a policy that is there twice", () => {
+    expect(head(`${POLICY}${POLICY}${REFERRER}`).join("\n")).toContain("2 content-security-policy <meta> tags");
+  });
+
+  it("fails a page with no referrer <meta>, one twice, and one that sends a referrer", () => {
+    expect(head(POLICY).join("\n")).toContain("0 referrer <meta> tags");
+    expect(head(`${POLICY}${REFERRER}${REFERRER}`).join("\n")).toContain("2 referrer <meta> tags");
+    expect(head(`${POLICY}<meta name="referrer" content="origin">`).join("\n")).toContain('not "no-referrer"');
+  });
+
+  it("is run on every page of a site, and names the page", () => {
+    const bare = page("ro", "/", "/en/", "").replace(POLICY, "");
+    const dir = site({ "index.html": bare, "en/index.html": page("en", "/en/", "/", "") });
+    expect(checkSite(dir, "/").problems).toEqual(["index.html: 0 content-security-policy <meta> tags, where the site has one"]);
   });
 });
 

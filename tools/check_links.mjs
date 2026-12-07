@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
-// nothing is inline that the content-security-policy would block, the language script is a
-// classic script, and a link opens a new tab if and only if it leaves the site and downloads
-// no file. --pages checks the build made for GitHub Pages.
+// nothing is inline that the content-security-policy would block, the policy and the referrer
+// policy are the first things in each head, the language script is a classic script, and a link
+// opens a new tab if and only if it leaves the site and downloads no file. --pages checks the
+// build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -11,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { en } from "../src/i18n/en.ts";
 import { ro } from "../src/i18n/ro.ts";
+import { META_CSP } from "../src/data/csp.ts";
 import { leavesSite } from "../src/data/new-tab.ts";
 import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
@@ -76,6 +78,45 @@ export function inlineCode(pageTags) {
     }
   }
   return found;
+}
+
+/** The <meta> tags of a page that have an attribute with a value, as the tags of the page. */
+function metas(pageTags, attribute, value) {
+  return pageTags.filter((tag) => tag.name === "meta" && (tag.attributes.get(attribute) ?? "").toLowerCase() === value);
+}
+
+/**
+ * What is wrong with the head of a page. The policy <meta> applies to what comes after it, so it is
+ * one tag with the site's policy and nothing that loads comes before it; the referrer policy is one
+ * <meta> that sends no referrer.
+ */
+export function headProblems(pageTags) {
+  const problems = [];
+  const policies = metas(pageTags, "http-equiv", "content-security-policy");
+  if (policies.length !== 1) {
+    problems.push(`${policies.length} content-security-policy <meta> tags, where the site has one`);
+  }
+  for (const policy of policies) {
+    if (policy.attributes.get("content") !== META_CSP) {
+      problems.push(`its content-security-policy <meta> says ${JSON.stringify(policy.attributes.get("content") ?? "")}, not the site's policy`);
+    }
+  }
+  if (policies.length > 0) {
+    const before = pageTags.slice(0, pageTags.indexOf(policies[0])).filter((tag) => ["script", "link", "style"].includes(tag.name));
+    if (before.length > 0) {
+      problems.push(`its content-security-policy <meta> comes after a <${before[0].name}>, which it then does not cover`);
+    }
+  }
+  const referrers = metas(pageTags, "name", "referrer");
+  if (referrers.length !== 1) {
+    problems.push(`${referrers.length} referrer <meta> tags, where the site has one`);
+  }
+  for (const referrer of referrers) {
+    if (referrer.attributes.get("content") !== "no-referrer") {
+      problems.push(`its referrer <meta> says ${JSON.stringify(referrer.attributes.get("content") ?? "")}, not "no-referrer"`);
+    }
+  }
+  return problems;
 }
 
 function walk(dir) {
@@ -198,6 +239,7 @@ export function checkSite(dir, base) {
     }
 
     inlineCode(page.tags).forEach(fail);
+    headProblems(page.tags).forEach(fail);
 
     for (const tag of page.tags) {
       const addresses = [...tag.attributes].filter(([key]) => ADDRESS_ATTRIBUTES.has(key)).map(([, value]) => value);
