@@ -64,7 +64,9 @@ export async function keepLanguage(target: Pick<Page, "addInitScript">, basePath
  */
 export function watchErrors(page: Page, { missingPage = false } = {}): string[] {
   const errors: string[] = [];
-  const isDocument = (url: string) => missingPage && url === page.mainFrame().url();
+  // WebKit reports the error before the frame has its new address, so the answers to the page's own request are kept too.
+  const documents = new Set<string>();
+  const isDocument = (url: string) => missingPage && (url === page.mainFrame().url() || documents.has(url));
   page.on("console", (message) => {
     if (message.type() === "error" && !(isDocument(message.location().url) && message.text().includes("404"))) {
       errors.push(message.text());
@@ -72,6 +74,9 @@ export function watchErrors(page: Page, { missingPage = false } = {}): string[] 
   });
   page.on("response", (response) => {
     const document = response.request().isNavigationRequest() && response.request().frame() === page.mainFrame();
+    if (document) {
+      documents.add(response.url());
+    }
     if (response.status() >= 400 && !(document && missingPage && response.status() === 404)) {
       errors.push(`${response.url()} answered ${response.status()}`);
     }

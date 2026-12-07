@@ -98,7 +98,12 @@ export async function pressTo(page: Page, key: "Tab" | "Shift+Tab", to: number, 
   for (let guard = 0; holding !== null && (await placeInStops(page)) === holding && guard < 25; guard += 1) {
     await page.keyboard.press(key);
   }
-  const reached = await landing(page);
+  let reached = await landing(page);
+  // A browser may finish scrolling the stop into view a moment after the key was pressed.
+  for (let wait = 0; wait < 20 && reached.at === to && !(reached.onScreen && reached.reachable); wait += 1) {
+    await page.waitForTimeout(50);
+    reached = await landing(page);
+  }
   const where = `${key} to stop ${to + 1} of ${names.length}, ${names[to]}`;
   expect(reached.at, `${where}: the focus is on ${reached.what}`).toBe(to);
   // Shift+Tab enters a video from the end of its own controls, and the browser draws the ring on the control it is on.

@@ -207,7 +207,8 @@ for (const lang of langs) {
       expect((await shown(card(page, "terminal"))).label).toBe(label(lang, "linux"));
     });
 
-    test("lists the AppImage, then the tarball, with their sizes; picking one downloads it and the card describes it", async ({ context, page }) => {
+    test("lists the AppImage, then the tarball, with their sizes; picking one downloads it and the card describes it", async ({ context, page, browserName }) => {
+      test.skip(browserName === "webkit", "Playwright's WebKit reports no download for an answer that the test itself gives");
       // A download is answered by the browser's own download, so that the page stays where it is.
       await context.route("https://github.com/**", (route) =>
         route.fulfill({ status: 200, headers: { "content-disposition": "attachment; filename=file", "content-type": "application/octet-stream" }, body: "x" }),
