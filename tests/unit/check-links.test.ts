@@ -195,6 +195,19 @@ describe("check_links, the head of a page", () => {
     expect(head(`${before}${POLICY}${REFERRER}`).join("\n")).toContain(`comes after a ${tag}`);
   });
 
+  it.each([
+    ["a script", '<script src="/a.js"></script>', "<script>"],
+    ["a stylesheet", '<link rel="stylesheet" href="/a.css">', "<link>"],
+    ["a style", "<style>p{}</style>", "<style>"],
+  ])("fails a referrer policy that comes after %s, in a message of its own", (_name, before, tag) => {
+    const problems = head(`${POLICY}${before}${REFERRER}`);
+    expect(problems).toEqual([`its referrer <meta> comes after a ${tag}, whose request it then does not cover`]);
+  });
+
+  it("passes the referrer policy straight after the policy", () => {
+    expect(head(`${POLICY}${REFERRER}<script src="/a.js"></script>`)).toEqual([]);
+  });
+
   it("fails a policy that is there twice", () => {
     expect(head(`${POLICY}${POLICY}${REFERRER}`).join("\n")).toContain("2 content-security-policy <meta> tags");
   });
@@ -250,6 +263,27 @@ describe("check_links, the head of a page", () => {
 
     it("fails a picture that is not an absolute address", () => {
       expect(head(`${whole}${sharing("ro", "/", "/", { "og:image": "/og/ro.jpg" })}`, real).join("\n")).toContain("is not an absolute address");
+    });
+
+    it("reports an og:url that is not an absolute address as that, and not as a bad og:image", () => {
+      for (const address of ["/", "not-an-address", "https://"]) {
+        const problems = head(`${whole}${sharing("ro", "/", "/", { "og:url": address })}`, real);
+        expect(problems, address).toEqual([`its og:url ${JSON.stringify(address)} is not an absolute address`]);
+      }
+    });
+
+    it("reports an og:url that is not http(s) as that, and not as a bad og:image", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:url": "ftp://x.test/" })}`, real)).toEqual(["its og:url ftp://x.test/ is not an http(s) address"]);
+    });
+
+    it("reports both when og:url and og:image are bad, each by its own name", () => {
+      const problems = head(`${whole}${sharing("ro", "/", "/", { "og:url": "/", "og:image": "/og/ro.jpg" })}`, real).join("\n");
+      expect(problems).toContain("its og:url");
+      expect(problems).toContain("its og:image");
+    });
+
+    it("does not compare the picture's origin with an og:url it could not read", () => {
+      expect(head(`${whole}${sharing("ro", "/", "/", { "og:url": "/", "og:image": "http://other.test/og/ro.jpg" })}`, real)).toEqual(["its og:url \"/\" is not an absolute address"]);
     });
 
     it("fails a picture on another origin than the page's", () => {

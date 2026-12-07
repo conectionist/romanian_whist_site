@@ -103,6 +103,11 @@ function metas(pageTags, attribute, value) {
   return pageTags.filter((tag) => tag.name === "meta" && (tag.attributes.get(attribute) ?? "").toLowerCase() === value);
 }
 
+/** The first tag before `tag` that loads something, which a policy `<meta>` after it would not cover. */
+function loadBefore(pageTags, tag) {
+  return pageTags.slice(0, pageTags.indexOf(tag)).find((candidate) => ["script", "link", "style"].includes(candidate.name));
+}
+
 // The tags a page that has a canonical address says of itself to a service it is shared on, each once:
 // Open Graph's by `property` and Twitter's by `name`.
 const SHARING_TAGS = [
@@ -142,9 +147,9 @@ export function headProblems(pageTags, { is404, lang, base, exists }) {
     }
   }
   if (policies.length > 0) {
-    const before = pageTags.slice(0, pageTags.indexOf(policies[0])).filter((tag) => ["script", "link", "style"].includes(tag.name));
-    if (before.length > 0) {
-      problems.push(`its content-security-policy <meta> comes after a <${before[0].name}>, which it then does not cover`);
+    const before = loadBefore(pageTags, policies[0]);
+    if (before !== undefined) {
+      problems.push(`its content-security-policy <meta> comes after a <${before.name}>, which it then does not cover`);
     }
   }
   const referrers = metas(pageTags, "name", "referrer");
@@ -154,6 +159,12 @@ export function headProblems(pageTags, { is404, lang, base, exists }) {
   for (const referrer of referrers) {
     if (referrer.attributes.get("content") !== "no-referrer") {
       problems.push(`its referrer <meta> says ${JSON.stringify(referrer.attributes.get("content") ?? "")}, not "no-referrer"`);
+    }
+  }
+  if (referrers.length > 0) {
+    const before = loadBefore(pageTags, referrers[0]);
+    if (before !== undefined) {
+      problems.push(`its referrer <meta> comes after a <${before.name}>, whose request it then does not cover`);
     }
   }
 
@@ -185,14 +196,28 @@ export function headProblems(pageTags, { is404, lang, base, exists }) {
       problems.push(`its og:locale:alternate is ${JSON.stringify(content.get("og:locale:alternate"))}, where the other language has ${OG_LOCALES[other]}`);
     }
   }
+  // Parsed on its own, so that a bad og:url is not reported as a bad og:image.
+  let pageOrigin = null;
+  if (content.has("og:url")) {
+    const address = content.get("og:url");
+    try {
+      const url = new URL(address);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        problems.push(`its og:url ${address} is not an http(s) address`);
+      } else {
+        pageOrigin = url.origin;
+      }
+    } catch {
+      problems.push(`its og:url ${JSON.stringify(address)} is not an absolute address`);
+    }
+  }
   if (content.has("og:image")) {
     const image = content.get("og:image");
     try {
       const url = new URL(image);
-      const origin = content.has("og:url") ? new URL(content.get("og:url")).origin : null;
       if (url.protocol !== "http:" && url.protocol !== "https:") {
         problems.push(`its og:image ${image} is not an http(s) address`);
-      } else if (origin !== null && url.origin !== origin) {
+      } else if (pageOrigin !== null && url.origin !== pageOrigin) {
         problems.push(`its og:image ${image} is not on the origin of its og:url`);
       } else if (!url.pathname.startsWith(base)) {
         problems.push(`its og:image ${image} is outside the base path ${base}`);
