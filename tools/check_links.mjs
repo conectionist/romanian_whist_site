@@ -3,9 +3,9 @@
 // Every internal link, file and #anchor resolves, every page has its twin in the other language,
 // nothing is inline that the content-security-policy would block, the policy and the referrer
 // policy are the first things in each head, each page says what it needs to be shared (a 404 page
-// says nothing), the structured data is JSON, robots.txt names the sitemap, the language script is a classic script, and a link
-// opens a new tab if and only if it leaves the site and downloads no file. --pages checks the
-// build made for GitHub Pages.
+// says nothing), the structured data is JSON, robots.txt names the sitemap, the language script is
+// a classic script, and a link opens a new tab if and only if it leaves the site and downloads no
+// file. --pages checks the build made for GitHub Pages.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
