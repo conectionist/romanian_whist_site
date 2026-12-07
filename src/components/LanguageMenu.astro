@@ -29,7 +29,7 @@ const listed = [...languages].reverse();
       <span class="visually-hidden">{text.header.langLabel}</span>
       <Icon name="chevron-down" size={14} />
     </summary>
-    <ul class="lang-list" id="lang-list">
+    <ul class="lang-list" id="lang-list" role="list">
       {
         listed.map((other) => (
           <li>

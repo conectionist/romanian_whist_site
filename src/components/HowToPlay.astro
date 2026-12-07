@@ -17,11 +17,11 @@ const steps = [text.steps.bid, text.steps.play, text.steps.score];
     <h2 id="how-title">{text.howTitle}</h2>
     <p>{text.howSub}</p>
   </div>
-  <ol>
+  <ol role="list">
     {
       steps.map((step, index) => (
         <li>
-          <span class="number">{index + 1}</span>
+          <span class="number" aria-hidden="true">{index + 1}</span>
           <h3>{step.title}</h3>
           <p>{step.text}</p>
         </li>

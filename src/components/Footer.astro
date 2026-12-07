@@ -68,7 +68,7 @@ const commitLine = commit === "unknown" ? text.commitUnknown : text.commit.repla
       columns.map((column) => (
         <nav class="column" aria-labelledby={column.id}>
           <h2 id={column.id}>{column.title}</h2>
-          <ul>
+          <ul role="list">
             {column.items.map((item) => (
               <li>
                 <a href={item.href} {...(leavesSite(item.href, site) ? newTab : {})}>

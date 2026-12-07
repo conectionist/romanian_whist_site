@@ -44,7 +44,6 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     const tile = tiles[index];
     const words = tile.querySelector<HTMLElement>("[data-caption]");
     load(tile);
-    image.alt = words?.textContent?.trim() ?? "";
     client.textContent = tile.querySelector("[data-badge]")?.textContent ?? "";
     // A copy of the caption's nodes, so that a word of another language keeps its own `lang`.
     caption.replaceChildren(...(words?.cloneNode(true).childNodes ?? []));

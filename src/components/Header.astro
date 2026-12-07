@@ -32,7 +32,7 @@ const items = [
     <span class="brand-name">{t(lang).brand}</span>
   </a>
   <nav class="nav" aria-label={text.navLabel}>
-    <ul class="nav-links">
+    <ul class="nav-links" role="list">
       {
         items.map((item) => (
           <li>
@@ -58,7 +58,7 @@ const items = [
           <span class="menu-label">{text.menu}</span>
         </summary>
         <div class="menu-panel" id="site-menu">
-          <ul>
+          <ul role="list">
             {
               items.map((item) => (
                 <li>

@@ -214,7 +214,7 @@ for (const lang of langs) {
       const shown = await shownIn(page);
       expect(shown.client).toBe(text.clients.desktop);
       expect(shown.caption).toBe(page_.captions.desktopYourTurn);
-      expect(shown.alt).toBe(page_.captions.desktopYourTurn);
+      expect(shown.alt).toBe("");
       expect(shown.position).toBe(position(lang, 1, 18));
       expect(new URL(shown.src).pathname).toBe(href);
       await expect(viewer(page)).toHaveAccessibleName(page_.gridLabel);
