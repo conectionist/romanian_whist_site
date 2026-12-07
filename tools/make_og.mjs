@@ -5,6 +5,7 @@
 
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
@@ -17,6 +18,25 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 const { values } = parseArgs({ options: { port: { type: "string", default: "4393" } } });
 const origin = `http://127.0.0.1:${values.port}`;
+
+/** Whether something already listens on the port. */
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+  });
+}
+
+// Astro's dev server moves to the next port when its own is taken, and the pictures would then be drawn
+// from whatever answers on this one.
+if (await portInUse(Number(values.port))) {
+  console.error(`Something already answers on port ${values.port}, so nothing was drawn. Stop it, or pick another port with --port.`);
+  process.exit(1);
+}
 
 const astro = fileURLToPath(new URL("astro.mjs", import.meta.url));
 const server = spawn(process.execPath, [astro, "dev", "--ignore-lock", "--host", "127.0.0.1", "--port", values.port], {
@@ -32,7 +52,7 @@ async function waitForServer() {
   const until = Date.now() + 90_000;
   for (;;) {
     if (ended) {
-      throw new Error(`The dev server stopped before it answered on ${origin}: is something else using port ${values.port}?`);
+      throw new Error(`The dev server stopped before it answered on ${origin}.`);
     }
     try {
       if ((await fetch(`${origin}/og-card-ro/`)).ok) {
