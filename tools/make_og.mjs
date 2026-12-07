@@ -48,6 +48,30 @@ server.on("exit", () => {
   ended = true;
 });
 
+/** Stops the dev server, and waits for it, so that the port is free when this ends. */
+function stopServer() {
+  return new Promise((done) => {
+    if (ended) {
+      done();
+      return;
+    }
+    server.once("exit", done);
+    server.kill("SIGTERM");
+    setTimeout(() => server.kill("SIGKILL"), 5000).unref();
+  });
+}
+
+// A signal does not reach the finally block below: the browser and the server are stopped here, and the script
+// dies of the same signal, as tools/astro.mjs does, so that the caller sees a failure.
+let browser = null;
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.once(signal, async () => {
+    await browser?.close().catch(() => undefined);
+    await stopServer();
+    process.kill(process.pid, signal);
+  });
+}
+
 async function waitForServer() {
   const until = Date.now() + 90_000;
   for (;;) {
@@ -83,7 +107,8 @@ try {
   await waitForServer();
   const out = fileURLToPath(new URL("../public/og/", import.meta.url));
   await mkdir(out, { recursive: true });
-  const browser = await chromium.launch();
+  // The signals are handled above, which closes the browser before the server.
+  browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
     const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
     for (const lang of LANGUAGES) {
@@ -104,5 +129,5 @@ try {
     await browser.close();
   }
 } finally {
-  server.kill("SIGTERM");
+  await stopServer();
 }
