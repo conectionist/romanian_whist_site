@@ -30,13 +30,18 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
     image.style.setProperty("--w", thumbnail?.getAttribute("width") ?? "1");
     image.style.setProperty("--h", thumbnail?.getAttribute("height") ?? "1");
     image.classList.add("pending");
+    // decode() answers for the picture on show until the new file has come, as the specification has it, so it is asked of after the load.
+    const arrived = new Promise<void>((resolve) => {
+      image.addEventListener("load", () => resolve(), { once: true });
+      image.addEventListener("error", () => resolve(), { once: true });
+    });
     image.src = tile.href;
     const ready = (): void => {
       if (token === loading) {
         image.classList.remove("pending");
       }
     };
-    image.decode().then(ready, ready);
+    arrived.then(() => image.decode()).then(ready, ready);
   };
 
   const show = (index: number): void => {

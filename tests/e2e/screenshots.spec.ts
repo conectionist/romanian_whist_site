@@ -399,6 +399,43 @@ for (const lang of langs) {
       expect(Math.abs((await viewer(page).locator("figcaption").boundingBox())!.y - caption.y)).toBeLessThan(3);
     });
 
+    // The specification has decode() answer for the picture that is on show until the new file has come, which Firefox does.
+    test("keeps the old picture hidden until the new file has come, though decode() answers at once", async ({ page }) => {
+      await page.evaluate(() => {
+        HTMLImageElement.prototype.decode = () => Promise.resolve();
+      });
+      await openFrom(page);
+      const picture = viewer(page).locator("img");
+      const hrefs = await page.locator("a[data-tile]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href") ?? ""));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route((url) => url.pathname === hrefs[1], async (route) => {
+        await gate;
+        await route.continue();
+      });
+
+      await viewer(page).getByRole("button", { name: page_.viewer.next }).click();
+      await expect(picture).toBeHidden();
+      // Not for a moment only: the file is still held back.
+      await page.waitForTimeout(300);
+      await expect(picture).toBeHidden();
+
+      release();
+      await expect(picture).toBeVisible();
+      expect(await picture.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, path: new URL(image.currentSrc).pathname }))).toEqual({ width: 1920, path: hrefs[1] });
+    });
+
+    // The same file is asked for again, which must still end with the picture shown.
+    test("shows the picture when the viewer is opened again on the same screenshot", async ({ page }) => {
+      await openFrom(page);
+      await expect(viewer(page).locator("img")).toBeVisible();
+      await closeWithEscape(page);
+      await openFrom(page);
+      await expect(viewer(page).locator("img")).toBeVisible();
+      await expect(viewer(page).locator("img")).not.toHaveClass(/pending/);
+      await expect.poll(() => viewer(page).locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1920);
+    });
+
     // The caption stays put when the picture comes, in a desktop's window and in a big screen's, for a picture
     // that is wider than tall and for the terminal's, which is square and never grows past its own size.
     for (const [windowName, size] of [
