@@ -44,6 +44,19 @@ for (const lang of langs) {
       await expect(hero.getByRole("link", { name: home.download, exact: true })).toHaveAttribute("href", address(lang, "/downloads/"));
     });
 
+    test("describes the game in structured data that parses and names the game and this page", async ({ page }) => {
+      const blocks = page.locator('script[type="application/ld+json"]');
+      await expect(blocks).toHaveCount(1);
+      const data = JSON.parse((await blocks.textContent()) ?? "");
+      expect(data["@context"]).toBe("https://schema.org");
+      expect(data["@type"]).toBe("VideoGame");
+      expect(data.name).toBe(text.brand);
+      expect(data.url).toBe(await page.locator('link[rel="canonical"]').getAttribute("href"));
+      expect(data.downloadUrl).toBe(new URL(address(lang, "/downloads/"), data.url).href);
+      expect(data.potentialAction).toEqual({ "@type": "PlayAction", target: GAME });
+      expect(new URL(data.image).pathname).toBe(`/og/${lang}.jpg`);
+    });
+
     test("the row of clients has four items, and Android is not a link", async ({ page }) => {
       const row = page.getByRole("list", { name: home.availableAs });
       await expect(row.getByRole("listitem")).toHaveText([text.clients.desktop, text.clients.terminal, text.clients.browser, home.androidSoon]);

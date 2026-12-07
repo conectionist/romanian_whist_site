@@ -225,6 +225,28 @@ for (const lang of langs) {
       await expect(viewer(page).locator("img")).toBeVisible();
     });
 
+    // The caption is in a live region under the picture, so a picture that was named by it as well would be read twice.
+    test("holds no picture a screen reader would name, and says each caption once, in the caption", async ({ page }) => {
+      await openFrom(page);
+      const dialog = viewer(page);
+      await expect(dialog.locator("img")).toHaveAttribute("alt", "");
+      await expect(dialog.getByRole("img")).toHaveCount(0);
+      const expectCaptionOnce = async () => {
+        const caption = (await shownIn(page)).caption;
+        expect(caption).not.toBe("");
+        await expect(dialog.locator("figcaption")).toHaveAttribute("aria-live", "polite");
+        await expect(dialog.getByText(caption, { exact: true })).toHaveCount(1);
+        await expect(dialog.locator("figcaption [data-viewer-caption]")).toHaveText(caption);
+        await expect(dialog.getByRole("img")).toHaveCount(0);
+      };
+      // The first picture, and two more, where the script has changed the picture and its caption.
+      await expectCaptionOnce();
+      for (let step = 0; step < 2; step += 1) {
+        await dialog.getByRole("button", { name: page_.viewer.next }).click();
+        await expectCaptionOnce();
+      }
+    });
+
     test("keeps a Romanian word of an English caption in its own language", async ({ page }) => {
       test.skip(lang !== "en");
       await openFrom(page, 6);

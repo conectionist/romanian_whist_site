@@ -8,7 +8,7 @@ import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-5";
+export const PHASE = "phase-6";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);
@@ -20,6 +20,23 @@ export const sizes = [
 ] as const;
 
 export type Size = (typeof sizes)[number];
+
+/** Where a page is looked at: its window, and how much denser the screen is than a pixel of CSS. */
+export interface Look {
+  name: string;
+  viewport: { width: number; height: number };
+  deviceScaleFactor: number;
+}
+
+/** The six widths of the last look at every page, two phones, a tablet each way, a laptop and a monitor, at the page's own height. */
+export const widths = [
+  { name: "360", viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 },
+  { name: "390", viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
+  { name: "768", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 },
+  { name: "1024", viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 },
+  { name: "1440", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  { name: "1920", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
+] as const satisfies readonly Look[];
 
 /** A width between the two, where a page's columns change; the mock-up has no picture of it. */
 export const tablet = { name: "tablet", suffix: "-tablet", viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 } as const;
@@ -43,7 +60,7 @@ export interface OpenOptions {
 }
 
 /** A page of the site, at the mock-up's height when it is one of the four the mock-up has. */
-export async function openPage(browser: Browser, size: Size | typeof tablet | typeof sidewaysPhone | (typeof narrowPhones)[number], lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
+export async function openPage(browser: Browser, size: Look, lang: Lang, id: PageId | "notFound", { platform = "windows", scripts = true }: OpenOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: size.viewport, deviceScaleFactor: size.deviceScaleFactor, bypassCSP: true });
   await keepLanguage(context);
   await stubPlatform(context, platform);

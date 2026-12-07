@@ -1,4 +1,10 @@
+import { en } from "../../src/i18n/en";
+import { ro } from "../../src/i18n/ro";
 import { everyPage, expect, langs, notFound, pages, address, test, watchErrors } from "./support/site";
+
+const locales = { ro: "ro_RO", en: "en_GB" } as const;
+const tagline = { ro: ro.home.tagline, en: en.home.tagline };
+const brand = { ro: ro.brand, en: en.brand };
 
 const titles = {
   ro: { home: "Whist", downloads: "Descărcări · Whist", screenshots: "Imagini · Whist", about: "Despre · Whist", notFound: "Pagină negăsită · Whist" },
@@ -50,14 +56,60 @@ for (const lang of langs) {
     });
   }
 
+  for (const { id, path } of pages) {
+    test(`${address(lang, path)} describes itself for sharing`, async ({ page, request }) => {
+      await page.goto(address(lang, path));
+      const og = (property: string) => page.locator(`meta[property="${property}"]`);
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+      await expect(og("og:type")).toHaveAttribute("content", "website");
+      await expect(og("og:site_name")).toHaveAttribute("content", brand[lang]);
+      await expect(og("og:url")).toHaveAttribute("content", canonical ?? "");
+      await expect(og("og:title")).toHaveAttribute("content", await page.title());
+      await expect(og("og:description")).toHaveAttribute("content", (await page.locator('meta[name="description"]').getAttribute("content")) ?? "");
+      await expect(og("og:locale")).toHaveAttribute("content", locales[lang]);
+      await expect(og("og:locale:alternate")).toHaveAttribute("content", locales[lang === "ro" ? "en" : "ro"]);
+      await expect(og("og:image:width")).toHaveAttribute("content", "1200");
+      await expect(og("og:image:height")).toHaveAttribute("content", "630");
+      await expect(og("og:image:alt")).toHaveAttribute("content", `${brand[lang]}. ${tagline[lang]}`);
+      await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+      await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", `${brand[lang]}. ${tagline[lang]}`);
+      expect(await page.locator('meta[property^="og:"], meta[name^="twitter:"]').count(), id).toBe(13);
+
+      // The picture is the page's language's, on the page's own origin, and it answers as a picture.
+      const image = new URL((await og("og:image").getAttribute("content")) ?? "");
+      expect(image.origin).toBe(new URL(canonical ?? "").origin);
+      expect(image.pathname).toBe(`/og/${lang}.jpg`);
+      const answer = await request.get(image.pathname);
+      expect(answer.status()).toBe(200);
+      expect(answer.headers()["content-type"]).toBe("image/jpeg");
+    });
+  }
+
   test(`the ${lang} 404 page is noindex and names no twin`, async ({ page }) => {
     await page.goto(notFound[lang]);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.locator('link[rel="alternate"]')).toHaveCount(0);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    // It has no address of its own to share by.
+    await expect(page.locator('meta[property^="og:"], meta[name^="twitter:"]')).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("link")).toHaveAttribute("href", address(lang, "/"));
   });
 }
+
+test("robots.txt lets every crawler in and names the sitemap", async ({ request }) => {
+  const answer = await request.get("/robots.txt");
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["content-type"]).toMatch(/^text\/plain/);
+  const lines = (await answer.text()).split("\n");
+  expect(lines).toContain("User-agent: *");
+  expect(lines).toContain("Allow: /");
+  expect(lines.filter((line) => /^disallow:\s*\S/i.test(line))).toEqual([]);
+  const sitemaps = lines.filter((line) => line.startsWith("Sitemap:"));
+  expect(sitemaps).toHaveLength(1);
+  const address = new URL(sitemaps[0].replace("Sitemap:", "").trim());
+  expect(address.pathname).toBe("/sitemap-index.xml");
+  expect((await request.get(address.pathname)).status()).toBe(200);
+});
 
 test("the sitemap pairs the languages and leaves the 404 pages out", async ({ request }) => {
   const index = await request.get("/sitemap-index.xml");

@@ -73,11 +73,18 @@ async function expectAccessible(page: Page, results: AxeResults, within = "body"
   return measured;
 }
 
-for (const { name, viewport } of sizes) {
+// The plain pages are looked at at three more widths, with the page as tall as its own text makes it, since the mock-up has no picture of them.
+const moreWidths = [
+  { name: "360 px", viewport: { width: 360, height: 740 } },
+  { name: "1024 px", viewport: { width: 1024, height: 768 } },
+  { name: "1920 px", viewport: { width: 1920, height: 1080 } },
+] as const;
+
+for (const { name, viewport } of [...sizes, ...moreWidths]) {
   for (const { lang, id, url } of everyPage) {
-    test(`${url} is accessible, ${name}`, async ({ browser }) => {
+    test(`${url} is accessible, ${name}`, async ({ browser }, testInfo) => {
       const page = await open(browser, viewport, url);
-      if (id !== "notFound" && name !== "tablet") {
+      if (id !== "notFound" && (name === "wide" || name === "phone")) {
         await setPageHeight(page, mockupHeights[lang][id][name]);
       }
       const results = await new AxeBuilder({ page }).analyze();
@@ -86,6 +93,8 @@ for (const { name, viewport } of sizes) {
       const measured = await expectAccessible(page, results);
       const title = measured.filter((result) => result.kind === "gold" && result.selector.startsWith("h1["));
       expect(title.length, "each colour of the title's gradient is measured").toBeGreaterThanOrEqual(3);
+      const [lowest] = [...measured].sort((a, b) => a.ratio / a.needed - b.ratio / b.needed);
+      testInfo.annotations.push({ type: "lowest contrast", description: lowest ? `${lowest.ratio.toFixed(2)}:1, needs ${lowest.needed}:1, ${lowest.selector} "${lowest.text}"` : "none measured" });
       await page.context().close();
     });
   }

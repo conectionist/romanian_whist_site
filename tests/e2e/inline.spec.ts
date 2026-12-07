@@ -30,13 +30,23 @@ for (const { id, url } of everyPage) {
   });
 }
 
-for (const { url } of everyPage) {
-  test(`${url} does not scroll sideways at 360 px`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
+// The widths of the phase's last look: two phones, a tablet in each position, and a laptop and a monitor.
+const widths = [
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
+
+for (const { width, height, url } of widths.flatMap((size) => everyPage.map((entry) => ({ ...size, ...entry })))) {
+  test(`${url} does not scroll sideways at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => {
-      const width = document.documentElement.clientWidth;
+      const clientWidth = document.documentElement.clientWidth;
       // Only overflow-x: clip, which the card fan uses, is a cut the page accepts; the container itself is still checked.
       // A box that hides or scrolls its overflow, such as Panel, would hide content that is cut off by mistake.
       // The one other thing the page accepts is a box a visitor can scroll: marked, scrolling sideways, and reachable with the keyboard.
@@ -53,9 +63,9 @@ for (const { url } of everyPage) {
       };
       const wide = [...document.querySelectorAll<HTMLElement>("body *")]
         .filter((element) => element.getClientRects().length > 0 && !element.closest(".skip-link, .visually-hidden, svg") && !clipped(element))
-        .filter((element) => element.getBoundingClientRect().right > width + 0.5 || element.getBoundingClientRect().left < -0.5)
+        .filter((element) => element.getBoundingClientRect().right > clientWidth + 0.5 || element.getBoundingClientRect().left < -0.5)
         .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
-      return { scroll: document.documentElement.scrollWidth, width, wide };
+      return { scroll: document.documentElement.scrollWidth, width: clientWidth, wide };
     });
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.width);
     expect(overflow.wide).toEqual([]);
