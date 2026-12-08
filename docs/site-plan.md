@@ -184,7 +184,7 @@ decides, since it also settles the exceptions below. Versions are pinned exactly
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
 theirs, so they take a publisher's fixes without a pull request for each.
 
-The latest on 2026-12-07:
+The latest on 2026-12-08:
 
 | What | Version |
 |---|---|
@@ -195,7 +195,7 @@ The latest on 2026-12-07:
 | `@axe-core/playwright` | 4.14.1 |
 | `vitest` | 5.1.2 |
 | `sharp` | 0.35.6 |
-| `vite` | 8.4.1. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
+| `vite` | 8.4.2. Astro brings it; it is named because the language script's build imports it ([§7.3](#73-picking-the-language-by-location)) |
 | `@fontsource/playfair-display`, `@fontsource/cormorant-garamond`, `@fontsource/alegreya-sans` | 5.3.1 |
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
