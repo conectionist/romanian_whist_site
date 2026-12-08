@@ -1,10 +1,9 @@
 name: CI
 
-# A pull request is built by its pull_request run, so push builds only the two long-lived branches
-# and the version tags.
+# A pull request is built by its pull_request run, so push builds only master and the version tags.
 on:
   push:
-    branches: [master, site/v1]
+    branches: [master]
     tags: ['v*.*.*']
     paths-ignore:
       - '**/*.md'

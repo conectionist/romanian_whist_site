@@ -1,11 +1,9 @@
 version: 2
 
-# Dependabot reads this file from master only, and the site is built on the feature branch until
-# it is merged, so every update is proposed against that branch. One pull request per ecosystem.
+# One pull request per ecosystem, against master.
 updates:
   - package-ecosystem: npm
     directory: /
-    target-branch: site/v1
     schedule:
       interval: monthly
     groups:
@@ -19,7 +17,6 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: site/v1
     schedule:
       interval: monthly
     groups:
@@ -30,7 +27,6 @@ updates:
   # The two base images in the Dockerfile.
   - package-ecosystem: docker
     directory: /
-    target-branch: site/v1
     schedule:
       interval: monthly
     groups:
@@ -42,7 +38,6 @@ updates:
   # with the Dockerfile's.
   - package-ecosystem: docker-compose
     directory: /
-    target-branch: site/v1
     schedule:
       interval: monthly
     groups:
