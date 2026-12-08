@@ -41,10 +41,6 @@ const preloads = [
   alegreyaLatin,
   ...(lang === "ro" ? [alegreyaLatinExt] : []),
 ];
-
-// GitHub Pages answers every missing address with the Romanian 404 page: these tell the script
-// which addresses are English ones, and where the English 404 page is.
-const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix": localizedPath("en", "/"), "data-english-not-found": localizedPath("en", "/404/") } : {};
 ---
 
 <!doctype html>
@@ -90,7 +86,7 @@ const pagesRule = page === "notFound" && lang === "ro" ? { "data-english-prefix"
         <meta name="robots" content="noindex" />
       )
     }
-    <script is:inline src={assetPath(languageScriptPath)} {...pagesRule}></script>
+    <script is:inline src={assetPath(languageScriptPath)}></script>
     <link rel="icon" href={assetPath("/favicon.ico")} sizes="32x32" />
     <link rel="icon" href={assetPath("/favicon.svg")} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={assetPath("/apple-touch-icon.png")} />

@@ -40,16 +40,6 @@ function nameStartingSystem(): void {
 
 function run(): void {
   nameStartingSystem();
-  const rule = document.currentScript?.dataset ?? {};
-  const prefix = rule.englishPrefix;
-  const english404 = rule.englishNotFound;
-  if (prefix && english404 && location.pathname.startsWith(prefix)) {
-    if (location.pathname !== english404) {
-      location.replace(english404);
-    }
-    return;
-  }
-
   const pageLang = asLang(document.documentElement.lang) ?? "ro";
   const target = chooseLanguage({
     pageLang,

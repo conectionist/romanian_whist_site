@@ -123,7 +123,6 @@ describe("the summary", () => {
   it.each([
     [undefined, "dist"],
     ["", "dist"],
-    ["build/pages-dist", "build/pages-dist"],
     ["build/offline-dist", "build/offline-dist"],
   ])("with OUT_DIR %j is of the build in %s", async (OUT_DIR, folder) => {
     const { result, out } = run({ fetch: github().fetch, env: { OUT_DIR } });
@@ -141,11 +140,11 @@ describe("the summary", () => {
       vi.stubEnv("DEV", false);
       const file = join(folder, "build.md");
       await load(file, "dist");
-      await load(file, "build/pages-dist");
+      await load(file, "build/offline-dist");
       const written = readFileSync(file, "utf8");
       expect(written.match(/^### Release data for /gm)).toHaveLength(2);
       expect(written).toContain("### Release data for `dist`");
-      expect(written).toContain("### Release data for `build/pages-dist`");
+      expect(written).toContain("### Release data for `build/offline-dist`");
     });
 
     it("by no dev server", async () => {
@@ -243,8 +242,10 @@ describe("GitHub failing", () => {
     expect(names(releases, "desktop")).toHaveLength(4);
     expect(releases.terminal.source).toBe("live");
     expect(out.warn.join("\n")).toMatch(why);
-    expect(out.warn.join("\n")).toContain("desktop v2.3.0 (2026-12-01) from releases.fallback.json: 4 of 4 files");
-    expect(out.summary.join("\n")).toMatch(/\| desktop \| v2\.3\.0 \| 2026-12-01 \| releases\.fallback\.json \| 4 of 4 \|/);
+    // The committed file's own release, which a refresh of it changes.
+    const day = fallback.desktop.published_at.slice(0, 10);
+    expect(out.warn.join("\n")).toContain(`desktop ${fallback.desktop.tag_name} (${day}) from releases.fallback.json: 4 of 4 files`);
+    expect(out.summary.join("\n")).toContain(`| desktop | ${fallback.desktop.tag_name} | ${day} | releases.fallback.json | 4 of 4 |`);
     expect(out.summary.join("\n")).toMatch(/\| terminal \| v2\.5\.7 \| 2026-11-24 \| GitHub \| 3 of 3 \|/);
   });
 

@@ -96,6 +96,22 @@ for (const lang of langs) {
   });
 }
 
+// The page is served from the root for every missing address, so its files and links are absolute. The
+// English 404 page of an address under /en/ is the server's to answer, which the smoke script checks.
+test("the 404 page three levels down finds its files and its links", async ({ page }) => {
+  const errors = watchErrors(page, { missingPage: true });
+  const response = await page.goto("/a/b/c/");
+  await page.evaluate(() => document.fonts.ready);
+  expect(response?.status()).toBe(404);
+  expect(errors).toEqual([]);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ro");
+  await expect(page.locator(".site-header .brand")).toHaveAttribute("href", "/");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain("felt");
+  await page.getByRole("button", { name: "RO Limba: română" }).click();
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL("/en/");
+});
+
 test("robots.txt lets every crawler in and names the sitemap", async ({ request }) => {
   const answer = await request.get("/robots.txt");
   expect(answer.status()).toBe(200);

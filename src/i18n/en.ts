@@ -156,7 +156,7 @@ export const en = {
     enlarge: "Enlarge: ",
     motion: "In motion",
     clips: {
-      desktop: "Desktop: bidding and playing the first tricks of a game.",
+      desktop: "Desktop: bidding, then playing the first three tricks of a round.",
       terminal: "Terminal: bidding 2 in a 5-card round, and taking exactly two tricks.",
     },
     clipPause: "Pause the clip",
@@ -168,7 +168,7 @@ export const en = {
       sixPlayers: "Six players at the table.",
       forehead: "A forehead round: you see everyone's card but your own.",
       finalResults: "Final results.",
-      roundHistory: "Round history: each round's score, then tricks taken / bid.",
+      roundHistory: "Round history: each player's bid, tricks taken and score after every round.",
       roBidding: "In Romanian: bidding (Licitație).",
       roRules: "In Romanian: the rules (Regulile pe scurt).",
       browserHand: "An 8-card round in the browser, with no trump.",

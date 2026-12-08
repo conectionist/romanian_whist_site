@@ -1,0 +1,211 @@
+name: Refresh the image
+
+# The release data is read when the image is built, so a client's new release reaches the site in a new
+# image. Once a day this builds the newest version's image again if a client has released since; the
+# server then takes it by hand, with docker compose pull and docker compose up -d.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and publish the newest version's image again, even if its release data is current
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/conectionist/romanian_whist_site
+  # Empty on a scheduled run.
+  FORCE: ${{ inputs.force }}
+
+jobs:
+  refresh:
+    name: Refresh the image
+    # The pages name themselves by the address they are built with, so without the SITE_URL variable there is nothing to publish.
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    # The group of ci.yml's publish job: its jobs run one at a time, in order, and none is dropped,
+    # so neither moves a version's tag under the other.
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
+      queue: max
+
+    steps:
+      # The one green case is a repository with no version tag yet. A lookup that fails fails the step; the token
+      # is sent as checkout sends it, in case the repository is private, and is not echoed.
+      - name: Find the newest version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          refs=$(git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote --tags --refs --sort=-v:refname "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
+          tag=$(printf '%s\n' "$refs" | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
+          if [ -z "$tag" ]; then
+            echo "No version is released yet, so there is no image to refresh." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          version=${tag#v}
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "minor=${version%.*}"
+          } >> "$GITHUB_OUTPUT"
+
+      # The Dockerfile and the tools are the newest version's own, so the image is built as that version was.
+      - uses: actions/checkout@v7
+        if: steps.version.outputs.tag != ''
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.tag != ''
+        with:
+          node-version: 26
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.version.outputs.tag != ''
+
+      - uses: docker/login-action@v4
+        if: steps.version.outputs.tag != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The published image, run as the server runs it. If a client has released since it was built, its download
+      # links are no longer the latest release's and the check exits 20. Any other code is no verdict on the image.
+      # The files go into the summary from the steps below, once.
+      - name: Is the published image current?
+        id: gate
+        if: steps.version.outputs.tag != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! docker pull "$IMAGE:$VERSION"; then
+            echo "::error title=The image of $VERSION cannot be pulled::The version's own CI run publishes its image. If that run is still going, this is nothing; if it failed, it has to be run again. Until then the image of $VERSION is not refreshed."
+            exit 1
+          fi
+          docker run -d --name published -p 127.0.0.1:8080:80 "$IMAGE:$VERSION"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          code=0
+          GITHUB_STEP_SUMMARY=/dev/null node tools/check_downloads.mjs --url http://127.0.0.1:8080 || code=$?
+          docker rm -f published
+          rebuild=false
+          live=false
+          if [ "$code" = 20 ]; then
+            rebuild=true
+            echo "A client has released since the image of $VERSION was built, so it is built again." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" != 0 ]; then
+            echo "::error title=The published image could not be checked::tools/check_downloads.mjs exited $code, which is not its verdict that links are wrong: it could not read a page, ask GitHub or reach a file, or it failed. That says nothing of whether the image of $VERSION is current, so nothing was built."
+            exit 1
+          elif [ "$FORCE" = true ]; then
+            rebuild=true
+            echo "The image of $VERSION is current, and is built again because the run asked for it." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            live=true
+            echo "The image of $VERSION is current. The live site is looked at next." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "rebuild=$rebuild"
+            echo "live=$live"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Name the build
+        id: build
+        if: steps.gate.outputs.rebuild == 'true'
+        run: |
+          {
+            echo "commit=$(git rev-parse HEAD)"
+            echo "short=$(git rev-parse --short=7 HEAD)"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Strict, so that an image is never built from release data that is not whole. Built here and run
+      # before anything is pushed; the push below takes the same inputs, so every layer comes from the
+      # builder's cache and what is pushed is what was tried. No cache is written: a refresh is not a build to reuse.
+      - name: Build the image again
+        if: steps.gate.outputs.rebuild == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.version.outputs.minor }}
+          labels: |
+            org.opencontainers.image.title=Romanian Whist website
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.build.outputs.commit }}
+            org.opencontainers.image.created=${{ steps.build.outputs.created }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            SITE_COMMIT=${{ steps.build.outputs.short }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            RELEASES_STRICT=1
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha,scope=site
+
+      - name: Try the new image before it is pushed
+        if: steps.gate.outputs.rebuild == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker run -d --name rebuilt -p 127.0.0.1:8080:80 "$IMAGE:$VERSION"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs rebuilt; exit 1; }
+          node tools/check_downloads.mjs --url http://127.0.0.1:8080
+          docker rm -f rebuilt
+
+      - name: Push the image
+        if: steps.gate.outputs.rebuild == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.version.outputs.minor }}
+          labels: |
+            org.opencontainers.image.title=Romanian Whist website
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.build.outputs.commit }}
+            org.opencontainers.image.created=${{ steps.build.outputs.created }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            SITE_COMMIT=${{ steps.build.outputs.short }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            RELEASES_STRICT=1
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha,scope=site
+
+      # The image is current, so the server is what can be behind. The failure is the owner's reminder: GitHub
+      # writes to them when a scheduled run fails. Exit 20 is the site behind; any other code is no verdict on it.
+      - name: Is the live site on the published image?
+        if: steps.gate.outputs.live == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          code=0
+          node tools/check_downloads.mjs --url "$SITE_URL" || code=$?
+          if [ "$code" = 20 ]; then
+            echo "::error title=The live site is behind the published image::$SITE_URL does not show the latest releases, though the published image does. On the server, in the site's folder, run docker compose pull, then docker compose up -d (after a new minor version, set SITE_TAG in .env to its line, such as 1.1, first)."
+            exit 1
+          elif [ "$code" != 0 ]; then
+            echo "::error title=The live site could not be checked::tools/check_downloads.mjs exited $code, so it could not check: $SITE_URL may be down or may have turned the runner away, or GitHub did not answer. The log says which. Nothing says the site is behind the published image."
+            exit 1
+          fi

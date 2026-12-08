@@ -13,7 +13,7 @@ describe("leavesSite", () => {
     ["an address on a host that only starts with the site's", "https://whist.example.org/", SITE, true],
     ["an address in capitals", "HTTPS://GitHub.com/o/r", SITE, true],
     ["an address on the site's own origin", "https://whist.example/en/", SITE, false],
-    ["an address on the site's own origin with a path of the build for GitHub Pages", "https://whist.example/base/en/", SITE, false],
+    ["an address on the site's own origin with a base path", "https://whist.example/base/en/", SITE, false],
     ["a protocol-relative address on the site's own origin", "//whist.example/en/", SITE, false],
     ["a path", "/en/downloads/", SITE, false],
     ["a path with a section", "/en/about/#rules", SITE, false],

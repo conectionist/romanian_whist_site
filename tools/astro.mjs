@@ -1,17 +1,11 @@
 #!/usr/bin/env node
-// Runs Astro for every npm script: node tools/astro.mjs [--pages] <astro arguments>.
-// --pages builds as GitHub Pages serves it, with its address and base path, into build/pages-dist.
+// Runs Astro for every npm script: node tools/astro.mjs <astro arguments>.
 
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { PAGES_BASE_PATH, PAGES_OUT_DIR, PAGES_SITE_URL } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
-const pages = args[0] === "--pages";
-if (pages) {
-  args.shift();
-}
 
 function commit() {
   try {
@@ -32,11 +26,6 @@ function fill(name, value) {
 process.env.UV_THREADPOOL_SIZE = "2";
 process.env.VIPS_CONCURRENCY = "1";
 
-if (pages) {
-  process.env.SITE_URL = PAGES_SITE_URL;
-  process.env.BASE_PATH = PAGES_BASE_PATH;
-  process.env.OUT_DIR = PAGES_OUT_DIR;
-}
 fill("SITE_URL", "http://localhost:4321");
 fill("BASE_PATH", "/");
 fill("SITE_COMMIT", commit() || "unknown");

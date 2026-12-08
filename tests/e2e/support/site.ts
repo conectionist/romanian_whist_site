@@ -44,7 +44,7 @@ export const PICK_KEY = "whist-site-lang";
 export const VISIT_KEY = "whist-site-visit";
 
 /** Stores the pick of each page's own language before the page's scripts run, so the language script never moves it. */
-export async function keepLanguage(target: Pick<Page, "addInitScript">, basePath = "/"): Promise<void> {
+export async function keepLanguage(target: Pick<Page, "addInitScript">): Promise<void> {
   await target.addInitScript(
     ({ key, english }) => {
       try {
@@ -53,7 +53,7 @@ export async function keepLanguage(target: Pick<Page, "addInitScript">, basePath
         // A page with no storage is never moved either.
       }
     },
-    { key: PICK_KEY, english: `${basePath}en/` },
+    { key: PICK_KEY, english: "/en/" },
   );
 }
 

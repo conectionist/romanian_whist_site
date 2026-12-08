@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Checks the Downloads pages against the latest releases on GitHub: node tools/check_downloads.mjs [DIR | --url BASE].
 // Every download link must be a file of its release, with its name, address, size and digest, and must answer.
-// It needs the network, so it is no part of the build; GITHUB_TOKEN raises GitHub's limit of requests.
+// Exit 0: all right. 20: a link or a file is wrong. Any other code: it could not check. GITHUB_TOKEN raises GitHub's limit.
 
+import { appendFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,12 +38,13 @@ export function pageFacts(html) {
 }
 
 /**
- * Every problem of the pages against the releases, as lines. `pages` are { name, html };
- * `releases` is each client's release as release-fetch.ts trims it; `head` answers
- * { status, size } for a file's address.
+ * What the pages get wrong against the releases, as lines: `problems`, and `unchecked` for an answer that says
+ * nothing of the file: none, a refusal, a server error, or no Content-Length. Only a 404 or 410, or a length that
+ * is not GitHub's size, is a finding, so that GitHub turning a request away is not read as a wrong link.
  */
 export async function problemsOf({ pages, releases, head }) {
   const problems = [];
+  const unchecked = [];
   const expected = new Map();
   for (const client of clients) {
     const repository = repositoryOf(client);
@@ -104,21 +106,43 @@ export async function problemsOf({ pages, releases, head }) {
     try {
       answer = await head(url);
     } catch (error) {
-      problems.push(`${file.name} did not answer: ${error.message}`);
+      unchecked.push(`${file.name} did not answer: ${error.message}`);
       continue;
     }
-    if (answer.status !== 200) {
+    if (answer.status === 404 || answer.status === 410) {
       problems.push(`${file.name} answers ${answer.status}`);
+    } else if (answer.status !== 200) {
+      unchecked.push(`${file.name} answers ${answer.status}, which says nothing of the file`);
+    } else if (answer.size === null) {
+      unchecked.push(`${file.name} answers with no Content-Length`);
     } else if (answer.size !== file.size) {
       problems.push(`${file.name} answers with ${answer.size} bytes, GitHub says ${file.size}`);
     }
   }
-  return problems;
+  return { problems, unchecked };
 }
 
-async function headOf(url) {
+/**
+ * 20 for a wrong link or file, even when another file could not be reached; 2 for a clean run with a gap, which is no verdict.
+ * Node exits 1 itself when the script fails before main runs, so 1 is not a finding.
+ */
+export function exitCodeOf({ problems, unchecked }) {
+  return problems.length > 0 ? 20 : unchecked.length > 0 ? 2 : 0;
+}
+
+/** Every file of both releases, one row each, as a Markdown table: client, release, file name, size and digest. */
+export function releaseFiles(releases) {
+  const rows = clients.flatMap((client) =>
+    releases[client].assets.map((asset) => `| ${client} | ${releases[client].tag_name} | ${asset.name} | ${asset.size.toLocaleString("en-US")} | ${asset.digest ?? "none"} |`),
+  );
+  return ["| Client | Release | File | Bytes | Digest |", "|---|---|---|---|---|", ...rows].join("\n");
+}
+
+/** What a HEAD request to a file says: its status, and its length, or null when the answer names none. */
+export async function headOf(url) {
   const response = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(30_000) });
-  return { status: response.status, size: Number(response.headers.get("content-length")) };
+  const length = response.headers.get("content-length");
+  return { status: response.status, size: length === null ? null : Number(length) };
 }
 
 async function main() {
@@ -139,28 +163,58 @@ async function main() {
         pages.push({ name, html: await readFile(join(root, path, "index.html"), "utf8") });
       }
     } catch (error) {
-      console.error(`FAIL   ${name}: the page could not be read: ${error.message}`);
-      process.exit(1);
+      console.error(`UNABLE ${name}: the page could not be read: ${error.message}`);
+      return 2;
     }
   }
 
   const releases = {};
-  for (const client of clients) {
-    releases[client] = await fetchLatestRelease(repositoryOf(client), { token: process.env.GITHUB_TOKEN, api: process.env.RELEASES_API_URL || undefined });
-    console.log(`GitHub: ${client} ${releases[client].tag_name}, published ${releases[client].published_at}`);
+  let asking = "";
+  try {
+    for (const client of clients) {
+      asking = client;
+      releases[client] = await fetchLatestRelease(repositoryOf(client), { token: process.env.GITHUB_TOKEN, api: process.env.RELEASES_API_URL || undefined });
+      console.log(`GitHub: ${client} ${releases[client].tag_name}, published ${releases[client].published_at}`);
+    }
+  } catch (error) {
+    console.error(`UNABLE GitHub could not be asked for the ${asking} release: ${error.message}`);
+    return 2;
   }
   for (const { name, html } of pages) {
     console.log(`${name}: the cards were built from ${[...new Set(pageFacts(html).sources)].join(" and ") || "no release data"}`);
   }
 
-  const problems = await problemsOf({ pages, releases, head: headOf });
-  for (const problem of problems) {
+  const result = await problemsOf({ pages, releases, head: headOf });
+  for (const problem of result.problems) {
     console.error(`FAIL   ${problem}`);
   }
-  console.log(problems.length === 0 ? `Every download link of the ${pages.length} pages is a file of the latest release, and the files answer.` : `${problems.length} problems.`);
-  process.exit(problems.length === 0 ? 0 : 1);
+  for (const line of result.unchecked) {
+    console.error(`UNABLE ${line}`);
+  }
+  // The files are named whether the pages are right or not, so that a run says what GitHub has.
+  const table = releaseFiles(releases);
+  console.log(`\nThe files of the latest releases:\n\n${table}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### The latest releases on GitHub\n\n${table}\n\n`);
+  }
+  const code = exitCodeOf(result);
+  console.log(
+    code === 0
+      ? `Every download link of the ${pages.length} pages is a file of the latest release, and the files answer.`
+      : code === 20
+        ? `${result.problems.length} problems.`
+        : `${result.unchecked.length} files gave no answer that says anything of them, so the check is no verdict.`,
+  );
+  return code;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main();
+  // A failure of the check itself is no finding about the site.
+  let code = 2;
+  try {
+    code = await main();
+  } catch (error) {
+    console.error(`UNABLE the check failed: ${error.message}`);
+  }
+  process.exit(code);
 }

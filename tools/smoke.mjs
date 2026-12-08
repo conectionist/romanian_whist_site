@@ -71,6 +71,8 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
     equal(`${path} X-Content-Type-Options`, headers.get("x-content-type-options"), "nosniff");
     equal(`${path} Referrer-Policy`, headers.get("referrer-policy"), "no-referrer");
     equal(`${path} Server`, headers.get("server"), null);
+    // A proxy in front adds Via, and the site says nothing of what serves it.
+    equal(`${path} Via`, headers.get("via"), null);
   };
   // The page says the same in its own <meta>, which is all a host with no headers can send.
   const securityMeta = (path, html) => {

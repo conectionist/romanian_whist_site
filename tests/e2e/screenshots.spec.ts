@@ -832,8 +832,9 @@ for (const lang of langs) {
   });
 
   // The visitor starts a clip when only its foot shows, which is less than it takes for one to start by itself.
+  // The wide window is short enough for the page to scroll until the clip is out of it, since the page ends soon after the clip.
   for (const [windowName, viewport] of [
-    ["1440 x 600", { width: 1440, height: 600 }],
+    ["1440 x 540", { width: 1440, height: 540 }],
     ["390 x 844", { width: 390, height: 844 }],
   ] as const) {
     test(`${url} stops a clip the visitor started with little of it showing once none of it shows, at ${windowName}`, async ({ browser }) => {

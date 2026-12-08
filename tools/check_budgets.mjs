@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node tools/check_budgets.mjs [--pages | --dir DIR --base /path/].
+// Usage: node tools/check_budgets.mjs [--dir DIR --base /path/].
 // Only Node's own modules are used, since the image's build runs this without the development dependencies.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { tags } from "./check_links.mjs";
-import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -108,9 +107,9 @@ export function checkBudgets(dir, base, { pageBudget = PAGE_BUDGET, clipBudget =
 }
 
 function main() {
-  const { values } = parseArgs({ options: { pages: { type: "boolean" }, dir: { type: "string" }, base: { type: "string" } } });
-  const dir = resolve(root, values.dir ?? (values.pages ? PAGES_OUT_DIR : process.env.OUT_DIR || "dist"));
-  const given = values.base ?? (values.pages ? PAGES_BASE_PATH : process.env.BASE_PATH || "/");
+  const { values } = parseArgs({ options: { dir: { type: "string" }, base: { type: "string" } } });
+  const dir = resolve(root, values.dir ?? (process.env.OUT_DIR || "dist"));
+  const given = values.base ?? (process.env.BASE_PATH || "/");
   const base = given.endsWith("/") ? given : `${given}/`;
   if (!existsSync(dir)) {
     console.error(`There is no ${dir}: build the site first.`);

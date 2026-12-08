@@ -1,10 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The same tests against the image, already running at SITE_URL. It serves no GitHub Pages build,
-// so the tests of Pages' one 404 page are left out.
+// The same tests against the image, already running at SITE_URL.
 export default defineConfig({
   testDir: "tests/e2e",
-  testIgnore: "**/pages-404.spec.ts",
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

@@ -22,10 +22,13 @@ ARG SITE_COMMIT=""
 ARG RELEASES_REFRESH=""
 # 1 makes the build fail when it had to use the fallback release data or lacks a file; empty is not strict.
 ARG RELEASES_STRICT=""
+# Another address for GitHub's API. A closed one shows what a build does with GitHub out of reach.
+ARG RELEASES_API_URL=""
 # GitHub's token is a secret, never an argument or a layer. A build given none has an empty one,
 # which is the same as none: GitHub then allows fewer requests an hour.
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
-    SITE_URL="$SITE_URL" BASE_PATH="$BASE_PATH" SITE_COMMIT="$SITE_COMMIT" RELEASES_STRICT="$RELEASES_STRICT" nice -n 19 npm run build
+    SITE_URL="$SITE_URL" BASE_PATH="$BASE_PATH" SITE_COMMIT="$SITE_COMMIT" RELEASES_STRICT="$RELEASES_STRICT" \
+    RELEASES_API_URL="$RELEASES_API_URL" nice -n 19 npm run build
 
 FROM caddy:2.11.9-alpine
 LABEL org.opencontainers.image.title="Romanian Whist website" \

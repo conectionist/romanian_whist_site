@@ -57,7 +57,18 @@ interface Drawn {
  * Where the site differs from the mock-up on purpose, and says so in the report: the departure's number and what it is.
  * `blocks` are the tags of the texts it explains, so that a heading or a sentence of the same section is not taken for it.
  */
-const DEPARTURES = [
+const DEPARTURES: readonly {
+  number: string;
+  page: RegExp;
+  section: string;
+  /** The card, tile or clip of the section, when the departure is about one box and not the whole section. */
+  card?: string;
+  /** The tags of the texts that both sides have and that differ in place, width or lines. */
+  blocks: readonly string[];
+  /** The beginnings of the texts that only one side has: a text changed on purpose is one on each side. */
+  texts?: readonly string[];
+  what: string;
+}[] = [
   {
     number: "M22",
     page: /^(en|ro)-about-phone$/,
@@ -66,12 +77,45 @@ const DEPARTURES = [
     blocks: ["th", "td"],
     what: "the table fits the phone, where the mock-up's scrolls sideways, so its columns, lines and height differ",
   },
-] as const;
+  {
+    number: "M25",
+    page: /^(en|ro)-home(-phone)?$/,
+    section: "look",
+    blocks: [],
+    what: "the desktop client's picture is 1920 x 1080 now, where the mock-up's is 1920 x 1043, so its box is taller",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-about(-phone)?$/,
+    section: "game",
+    card: "frame",
+    blocks: [],
+    what: "the forehead round's picture is 1920 x 1080 now, where the mock-up's is 1920 x 1043, so its frame is taller",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-screenshots(-phone)?$/,
+    section: "motion",
+    card: "clip-desktop",
+    blocks: [],
+    texts: ["Desktop:"],
+    what: "the desktop clip is 1280 x 720 now, where the mock-up's is 1280 x 694, so its box has another height, and its caption says what the new clip shows",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-screenshots(-phone)?$/,
+    section: "grid",
+    blocks: [],
+    texts: ["Round history:", "Istoricul rundelor:"],
+    what: "the round history's caption says what the client's new picture shows, so its text differs from the mock-up's",
+  },
+];
 
 interface Departure {
   number: string;
   what: string;
   blocks: string[];
+  texts: string[];
 }
 const noteOf = (departure: Departure) => `${departure.number}: ${departure.what}`;
 
@@ -190,7 +234,7 @@ function compare(id: PageId, site: Drawn[], mockup: Drawn[], name: string): Comp
       }
     });
     const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.section === slug);
-    return { n, slug, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}), site: s?.box ?? null, mockup: m?.box ?? null, blocks };
+    return { n, slug, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks], texts: [...(found.texts ?? [])] } } : {}), site: s?.box ?? null, mockup: m?.box ?? null, blocks };
   });
 }
 
@@ -219,7 +263,7 @@ for (const size of sizes) {
             ? {
                 cards: cards.map((card) => {
                   const found = DEPARTURES.find((departure) => departure.page.test(name) && departure.card === card.name);
-                  return { ...card, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks] } } : {}) };
+                  return { ...card, ...(found ? { departure: { number: found.number, what: found.what, blocks: [...found.blocks], texts: [...(found.texts ?? [])] } } : {}) };
                 }),
               }
             : {}),
@@ -253,7 +297,9 @@ test.afterAll(() => {
       "",
       ...(record.sections.some((section) => section.departure)
         ? [
-            `On purpose, in the site plan: ${record.sections.flatMap((section) => (section.departure ? [noteOf(section.departure)] : [])).join("; ")}. The texts it explains are marked with its number below.`,
+            `On purpose, in the site plan: ${record.sections.flatMap((section) => (section.departure ? [noteOf(section.departure)] : [])).join("; ")}.${
+              record.sections.some((section) => (section.departure?.blocks.length ?? 0) + (section.departure?.texts.length ?? 0) > 0) ? " The texts it explains are marked with its number below." : ""
+            }`,
             "",
           ]
         : []),
@@ -301,7 +347,10 @@ test.afterAll(() => {
       lines.push(
         "In one only:",
         "",
-        ...alone.map((block) => `- ${block.section.slug}, ${block.site ? "the site" : "the mock-up"}: ${block.text.slice(0, 60)}`),
+        ...alone.map((block) => {
+          const explained = block.section.departure?.texts.some((start) => block.text.startsWith(start));
+          return `- ${block.section.slug}${explained ? ` (${block.section.departure?.number})` : ""}, ${block.site ? "the site" : "the mock-up"}: ${block.text.slice(0, 60)}`;
+        }),
         "",
       );
     }

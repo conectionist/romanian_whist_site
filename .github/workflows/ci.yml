@@ -108,13 +108,10 @@ jobs:
             exit 1
           fi
 
-      # The site is built already; the browser tests also need the build for GitHub Pages.
+      # The site is built already.
       - name: Browser tests
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npx playwright install --with-deps chromium
-          npm run build:pages
           npx playwright test
 
       - name: The browser tests' report
@@ -160,11 +157,18 @@ jobs:
           test -n "$version"
           test "$TAG" = "v$version"
 
+      # .dockerignore leaves *.md out of the image's context, so this reads the checkout.
+      - name: The changelog has a section for the version in package.json
+        run: |
+          version=$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' package.json)
+          test -n "$version"
+          grep -qxF "## $version" CHANGELOG.md || { echo "CHANGELOG.md has no section '## $version'."; exit 1; }
+
       - name: Check the compose files
         run: |
           docker compose config -q
           docker compose --profile dev config -q
-          SITE_ADDRESS=:80 SITE_TAG=ci docker compose -f deploy/docker-compose.yml config -q
+          SITE_TAG=ci SITE_PROXY_NETWORK=ci docker compose -f deploy/docker-compose.yml config -q
 
       - uses: docker/setup-buildx-action@v4
 
@@ -212,6 +216,16 @@ jobs:
           # The line the check itself printed. The log also quotes the Dockerfile's line, which holds the same words.
           grep -qE '^#[0-9]+ [0-9.]+ SITE_URL is not set' "$RUNNER_TEMP/no-url.log" || { cat "$RUNNER_TEMP/no-url.log"; exit 1; }
 
+      # A closed port stands for GitHub out of reach: the build would have only the fallback, which a strict build refuses.
+      - name: A strict build fails when GitHub cannot be asked
+        run: |
+          if docker build --progress=plain --target build --build-arg SITE_URL=http://127.0.0.1:8000 \
+              --build-arg RELEASES_STRICT=1 --build-arg RELEASES_API_URL=http://127.0.0.1:59999 . > "$RUNNER_TEMP/strict.log" 2>&1; then
+            echo "A strict build passed with GitHub out of reach."
+            exit 1
+          fi
+          grep -q 'RELEASES_STRICT is set and the release data is not whole' "$RUNNER_TEMP/strict.log" || { cat "$RUNNER_TEMP/strict.log"; exit 1; }
+
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -224,6 +238,28 @@ jobs:
           docker compose up -d --no-build --wait --wait-timeout 60 site
           node tools/smoke.mjs --url http://127.0.0.1:8000
           node tools/check_downloads.mjs --url http://127.0.0.1:8000
+
+      # On the owner's server another Caddy holds the ports, so the site's container publishes none and is reached by its
+      # network alias. The outer Caddy is the Dockerfile's own image, with the lines deploy/examples/ewhist.caddy gives it.
+      - name: The image behind another Caddy, which holds the ports
+        env:
+          SITE_TAG: ci
+          SITE_PROXY_NETWORK: proxy-test
+        run: |
+          caddy=$(sed -n 's/^FROM \(caddy:[^ ]*\).*/\1/p' Dockerfile)
+          docker tag romanian_whist_site:local "$IMAGE:ci"
+          docker network create proxy-test
+          docker compose -f deploy/docker-compose.yml up -d --pull never
+          test -z "$(docker port whist-site-site-1)"
+          printf ':8080 {\n\timport /etc/caddy/ewhist.caddy\n}\n' > "$RUNNER_TEMP/Caddyfile"
+          docker run -d --name outer --network proxy-test -p 127.0.0.1:8080:8080 \
+              -v "$RUNNER_TEMP/Caddyfile:/etc/caddy/Caddyfile:ro" \
+              -v "$PWD/deploy/examples/ewhist.caddy:/etc/caddy/ewhist.caddy:ro" "$caddy"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs outer; exit 1; }
+          docker rm -f outer
+          docker compose -f deploy/docker-compose.yml down
+          docker network rm proxy-test
 
       # Before npm ci, so the checkout has no node_modules, as a new clone has none. The runner's
       # user is not 1000, so the container is told who it is.
@@ -279,13 +315,23 @@ jobs:
       ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')))
       || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+    # The group of refresh.yml's job: its jobs run one at a time, in order, and none is dropped,
+    # so neither moves a version's tag under the other.
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
+      queue: max
 
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
 
       - uses: docker/setup-buildx-action@v4
 
@@ -295,7 +341,36 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push the image
+      # Built here and run before anything is pushed. The push below takes the same inputs, so every layer comes from the
+      # builder's cache: what is pushed is what was tried.
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ needs.docker.outputs.tags }}
+          labels: ${{ needs.docker.outputs.labels }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            SITE_COMMIT=${{ needs.docker.outputs.commit }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            RELEASES_STRICT=1
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha,scope=site
+
+      - name: Try the image before it is pushed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ needs.docker.outputs.tags }}
+        run: |
+          docker run -d --name candidate -p 127.0.0.1:8080:80 "$(printf '%s\n' "$TAGS" | head -n1)"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs candidate; exit 1; }
+          node tools/check_downloads.mjs --url http://127.0.0.1:8080
+          docker rm -f candidate
+
+      - name: Push the image
         uses: docker/build-push-action@v7
         with:
           context: .

@@ -6,7 +6,7 @@ Each file is a copy, unchanged, of the one named, at the commit below.
 | Repository | Commit |
 |---|---|
 | `romanian_whist_web` | `8f892d245dc39f6165c03b38eec4ca3b819feab9` |
-| `romanian_whist_desktop` | `bf9689810a93c2faba60e17d226eaf907c0e693f` |
+| `romanian_whist_desktop` | `24f717abcf8ea236eaf64ff471577a359212172f` |
 | `romanian_whist_terminal` | `5e4c5dbcfdfa1e3babbce4430f5340f88a85b885` |
 
 | File | Repository | Path there | Bytes |
@@ -19,14 +19,14 @@ Each file is a copy, unchanged, of the one named, at the commit below.
 | `cards/AH.webp` | `romanian_whist_web` | `public/cards/AH.webp` | 7,548 |
 | `cards/back.svg` | `romanian_whist_web` | `public/cards/back.svg` | 967 |
 | `textures/felt.webp` | `romanian_whist_web` | `public/table/felt.webp` | 24,012 |
-| `screenshots/desktop-bidding.png` | `romanian_whist_desktop` | `docs/readme/bidding.png` | 894,343 |
-| `screenshots/desktop-final-results.png` | `romanian_whist_desktop` | `docs/readme/final-results.png` | 411,674 |
-| `screenshots/desktop-forehead-round.png` | `romanian_whist_desktop` | `docs/readme/forehead-round.png` | 843,805 |
-| `screenshots/desktop-round-history.png` | `romanian_whist_desktop` | `docs/readme/round-history.png` | 201,177 |
-| `screenshots/desktop-table-6-players.png` | `romanian_whist_desktop` | `docs/readme/table-6-players.png` | 962,608 |
-| `screenshots/desktop-your-turn.png` | `romanian_whist_desktop` | `docs/readme/your-turn.png` | 906,681 |
-| `screenshots/desktop-ro-bidding.png` | `romanian_whist_desktop` | `docs/readme/ro/bidding.png` | 863,203 |
-| `screenshots/desktop-ro-rules.png` | `romanian_whist_desktop` | `docs/readme/ro/rules.png` | 357,333 |
+| `screenshots/desktop-bidding.png` | `romanian_whist_desktop` | `docs/readme/bidding.png` | 862,329 |
+| `screenshots/desktop-final-results.png` | `romanian_whist_desktop` | `docs/readme/final-results.png` | 506,373 |
+| `screenshots/desktop-forehead-round.png` | `romanian_whist_desktop` | `docs/readme/forehead-round.png` | 868,703 |
+| `screenshots/desktop-round-history.png` | `romanian_whist_desktop` | `docs/readme/round-history.png` | 396,201 |
+| `screenshots/desktop-table-6-players.png` | `romanian_whist_desktop` | `docs/readme/table-6-players.png` | 941,285 |
+| `screenshots/desktop-your-turn.png` | `romanian_whist_desktop` | `docs/readme/your-turn.png` | 851,638 |
+| `screenshots/desktop-ro-bidding.png` | `romanian_whist_desktop` | `docs/readme/ro/bidding.png` | 860,859 |
+| `screenshots/desktop-ro-rules.png` | `romanian_whist_desktop` | `docs/readme/ro/rules.png` | 421,526 |
 | `screenshots/terminal-bidding.png` | `romanian_whist_terminal` | `docs/readme/bidding.png` | 47,431 |
 | `screenshots/terminal-final-results.png` | `romanian_whist_terminal` | `docs/readme/final-results.png` | 27,067 |
 | `screenshots/terminal-forehead-round.png` | `romanian_whist_terminal` | `docs/readme/forehead-round.png` | 49,173 |
@@ -66,11 +66,11 @@ clip is the desktop client's Romanian one.
 
 | Repository | Commit |
 |---|---|
-| `romanian_whist_desktop` | `774d19494c35848b4743511cecee8306781e5848` |
+| `romanian_whist_desktop` | `24f717abcf8ea236eaf64ff471577a359212172f` |
 | `romanian_whist_terminal` | `5e4c5dbcfdfa1e3babbce4430f5340f88a85b885` |
 
 | Clip | Repository | GIF there | GIF bytes | Seconds | Frames per second | WebM bytes | MP4 bytes | Poster bytes |
 |---|---|---|---|---|---|---|---|---|
-| `video/desktop-gameplay` | `romanian_whist_desktop` | `docs/readme/gameplay.gif` | 5,019,715 | 30.25 | 12 | 323,968 | 411,683 | 40,848 |
-| `video/desktop-ro-gameplay` | `romanian_whist_desktop` | `docs/readme/ro/gameplay.gif` | 3,672,637 | 23.00 | 12 | 239,400 | 317,462 | 37,022 |
+| `video/desktop-gameplay` | `romanian_whist_desktop` | `docs/readme/gameplay.gif` | 1,603,126 | 23.33 | 12 | 319,185 | 317,353 | 40,896 |
+| `video/desktop-ro-gameplay` | `romanian_whist_desktop` | `docs/readme/ro/gameplay.gif` | 1,154,040 | 17.83 | 12 | 193,889 | 194,152 | 40,274 |
 | `video/terminal-gameplay` | `romanian_whist_terminal` | `docs/readme/gameplay.gif` | 385,039 | 46.52 | 10 | 193,568 | 296,732 | 21,436 |
