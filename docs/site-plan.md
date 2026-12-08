@@ -143,7 +143,7 @@ components and data files.
 | M17 | The gold headings' gradient ends in `#b98a33` | It ends in `#d6ab52` | On the lighter felt behind the page titles the mock-up's foot is 2.2:1, and large text needs 3:1; `#d6ab52` is 3.17:1 there ([§5.1](#51-colours)) |
 | M18 | The felt's glow is an ellipse with radii of 70% of the page's width and 55% of its height, centred 12% (Home) or 8% (the other pages) from the top | The glow's radii are 70% of the width and 600 px, and it is centred 100 px from the top, 70% across on Home and 50% across on the other pages; it fades to nothing at 70% of its radii, 420 px from its centre. Its colours and alphas are the mock-up's, and the text tokens keep their values | A share of a tall phone page's height puts the glow behind the hero's text, where the text tokens measured under 4.5:1 ([§5.1](#51-colours), [§5.4](#54-the-felt)) |
 | M19 | The Desktop card's Linux button is one button, for the tarball | It is a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball | The mock-up was drawn when the desktop client had only the tarball. Since v2.3.0 it also has an AppImage, which its README lists first (D24, [§6.3](#63-downloads)) |
-| M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 23 s). The caption is the mock-up's | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
+| M20 | The Romanian page's desktop clip is the English gameplay GIF, as the English page's is | It is the desktop client's own Romanian one, `docs/readme/ro/gameplay.gif` ("Bidding and playing two tricks in Romanian", 17.83 s since the client retook it: M25). The caption was the mock-up's until then | Decided by the owner, 2026-12-01: the client has a Romanian recording, and the Romanian page should show the game in Romanian ([§9.3](#93-the-clips)) |
 | M21 | The filters' count is drawn at 75% of its filter's colour | It is drawn at 80% | At 75% the inactive count measured 4.43:1 at 768 px and 4.48:1 at 390 px on the felt behind the filters, under 4.5:1; at 80% it is 4.81:1 at its lowest ([§5.1](#51-colours)) |
 | M22 | The computer players' table is 620 px wide at least, with a 240 px first column, and scrolls sideways in its box on a phone; its two columns have no line between them | Where the box is narrower than 620 px, the first column is as wide as its longest text, the grouped row's name is on two lines, and the table fits without scrolling; a thin line parts the two columns at every width; the box still scrolls when the text is enlarged | Decided by the owner, 2026-12-02, after trying the page on a phone: a phone should not need a sideways scroll ([§6.5](#65-about), [§10.2](#102-phones-and-narrow-windows)) |
 | M23 | Every link opens in the same tab | Every link that leaves the site opens in a new tab, Play Online included, and says so to a screen reader with a phrase hidden from sight; a link that downloads a file does not | Decided by the owner, 2026-12-02: a visitor expects a link to another site not to take the page away ([§12](#12-security-and-privacy), [§10.1](#101-accessible-as-built)) |
@@ -921,9 +921,9 @@ Where a system has two, the first is the button's and the list has both (M19):
 | Desktop (`romanian_whist_desktop-<v>-…`) | `-windows.zip` | `-linux-x86_64.AppImage`, then `-linux.tar.gz` | `-macos.tar.gz` |
 | Terminal (`terminal_romanian_whist-<v>-…`) | `-windows.exe` | `-linux` | `-macos` |
 
-These are the names of the current releases, desktop `v2.3.0` and terminal `v2.5.7`, checked on
-2026-12-01: the desktop's are 31 to 44 MB, the terminal's 0.3 to 0.6 MB, and each has a SHA-256
-digest. The AppImage is new in `v2.3.0`.
+These are the names of the current releases, desktop `v2.6.0` and terminal `v2.5.7`, checked on
+2026-12-08: the desktop's are 27 to 40 MB, the terminal's 0.3 to 0.6 MB, and each has a SHA-256
+digest. The AppImage came with `v2.3.0`.
 
 **Known places only** ([§12](#12-security-and-privacy)): a file whose address is not under
 `https://github.com/conectionist/<repository>/releases/` is treated as missing.
@@ -1009,8 +1009,8 @@ modes keep. The files are committed, since the image's build has no ffmpeg.
 
 | Clip | GIF | WebM | MP4 | Length |
 |---|---|---|---|---|
-| Desktop | 5.0 MB | 324 KB | 412 KB | 30.25 s, 1280 x 694 |
-| Desktop, Romanian | 3.7 MB | 239 KB | 317 KB | 23 s, 1280 x 694 |
+| Desktop | 1.6 MB | 319 KB | 317 KB | 23.33 s, 1280 x 720 |
+| Desktop, Romanian | 1.2 MB | 194 KB | 194 KB | 17.83 s, 1280 x 720 |
 | Terminal | 385 KB | 194 KB | 297 KB | 46.5 s, 812 x 852 |
 
 Each stays under the budget's 800 KB ([§11](#11-search-engines-sharing-and-speed)). On the page:
@@ -2732,7 +2732,7 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
 | The gold page titles fail 3:1 on the lighter felt, in the mock-up | Measured in phase 1, and the owner accepted a lighter foot stop for the gradient, `#d6ab52` (M17); the check of §13.2 holds every gold title to 3:1 on the felt as rendered ([§5.1](#51-colours)). Home's `--gold-warm` heading is measured in phase 2 |
-| If the daily refresh is a scheduled workflow, GitHub turns it off after 60 days with no activity in the repository, so new releases would stop reaching the site | The refresh says which releases it found; the release trigger of §8 removes the need; until then, a push or a manual run re-enables it, and phase 7's outcome says so |
+| If the daily refresh is a scheduled workflow, GitHub turns it off after 60 days with no activity in the repository, so new releases would stop reaching the site | The refresh says which releases it found; the release trigger of §8 removes the need; until then, a push now and then keeps it on, and once it is off the Actions tab has a button that turns it on again, and phase 7's outcome says so |
 | A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address would be no better for a Romanian abroad, and is not built ([§7.3](#73-picking-the-language-by-location)) |
 | Search engines and redirects: a crawler moved away from the page it asked for, or both languages mistaken for one | The script skips crawlers by user agent; the pages are the same for everyone; `hreflang` and canonical URLs name both languages ([§11](#11-search-engines-sharing-and-speed)) |
 | Dependabot reads its configuration only from `master`, so a file on the feature branch does nothing | The file goes to `master` first, at the start of phase 1, with `target-branch: site/v1` ([§14.6](#146-ci-and-automation)) |
