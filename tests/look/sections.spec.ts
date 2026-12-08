@@ -57,7 +57,15 @@ interface Drawn {
  * Where the site differs from the mock-up on purpose, and says so in the report: the departure's number and what it is.
  * `blocks` are the tags of the texts it explains, so that a heading or a sentence of the same section is not taken for it.
  */
-const DEPARTURES = [
+const DEPARTURES: readonly {
+  number: string;
+  page: RegExp;
+  section: string;
+  /** The card, tile or clip of the section, when the departure is about one box and not the whole section. */
+  card?: string;
+  blocks: readonly string[];
+  what: string;
+}[] = [
   {
     number: "M22",
     page: /^(en|ro)-about-phone$/,
@@ -66,7 +74,37 @@ const DEPARTURES = [
     blocks: ["th", "td"],
     what: "the table fits the phone, where the mock-up's scrolls sideways, so its columns, lines and height differ",
   },
-] as const;
+  {
+    number: "M25",
+    page: /^(en|ro)-home(-phone)?$/,
+    section: "look",
+    blocks: [],
+    what: "the desktop client's picture is 1920 x 1080 now, where the mock-up's is 1920 x 1043, so its box is taller",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-about(-phone)?$/,
+    section: "game",
+    card: "frame",
+    blocks: [],
+    what: "the forehead round's picture is 1920 x 1080 now, where the mock-up's is 1920 x 1043, so its frame is taller",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-screenshots(-phone)?$/,
+    section: "motion",
+    card: "clip-desktop",
+    blocks: [],
+    what: "the desktop clip is 1280 x 720 now, where the mock-up's is 1280 x 694, so its box is taller, and its caption says what the new clip shows",
+  },
+  {
+    number: "M25",
+    page: /^(en|ro)-screenshots(-phone)?$/,
+    section: "grid",
+    blocks: [],
+    what: "the round history's caption says what the client's new picture shows, so its text differs from the mock-up's",
+  },
+];
 
 interface Departure {
   number: string;

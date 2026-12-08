@@ -173,7 +173,7 @@ for (const lang of langs) {
       const image = figure.locator("img");
       await expect(image).toHaveAttribute("alt", about.game.alt);
       await expect(image).toHaveAttribute("width", "1920");
-      await expect(image).toHaveAttribute("height", "1043");
+      await expect(image).toHaveAttribute("height", "1080");
       await expect(image).toHaveAttribute("loading", "eager");
       expect(await figure.locator("source").evaluateAll((sources) => sources.map((source) => source.getAttribute("type")))).toEqual(["image/avif", "image/webp"]);
       await expect.poll(() => image.evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth)).toBeGreaterThan(0);

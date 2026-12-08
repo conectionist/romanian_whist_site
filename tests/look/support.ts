@@ -8,7 +8,7 @@ import { stubPlatform, type PlatformName } from "../e2e/support/platform";
 import { address, keepLanguage, pages, type Lang, type PageId } from "../e2e/support/site";
 
 /** The folder the pictures go in: one for each phase, so a phase's can be set beside the last one's. */
-export const PHASE = "phase-6";
+export const PHASE = "phase-7";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 export const outDir = join(root, "build", "shots", PHASE);

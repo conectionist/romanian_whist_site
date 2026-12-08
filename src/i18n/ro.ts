@@ -157,7 +157,7 @@ export const ro: Dictionary = {
     enlarge: "Mărește: ",
     motion: "În mișcare",
     clips: {
-      desktop: "Desktop: licitația și primele mâini ale unui joc.",
+      desktop: "Desktop: licitația, apoi primele două mâini ale unei runde.",
       terminal: "Terminal: licitezi 2 într-o rundă de 5 cărți și faci exact două mâini.",
     },
     clipPause: "Pune clipul pe pauză",
@@ -169,7 +169,7 @@ export const ro: Dictionary = {
       sixPlayers: "Șase jucători la masă.",
       forehead: "Fruntea: vezi cartea fiecăruia, în afară de a ta.",
       finalResults: "Rezultate finale.",
-      roundHistory: "Istoricul rundelor: punctajul fiecărei runde, apoi mâini făcute / licitate.",
+      roundHistory: "Istoricul rundelor: licitația, mâinile făcute și punctajul fiecărui jucător după fiecare rundă.",
       roBidding: "În română: licitația.",
       roRules: "În română: regulile pe scurt.",
       browserHand: "O rundă de 8 cărți în browser, fără atu.",
