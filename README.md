@@ -21,7 +21,7 @@ with reduced motion and at six widths. What is left is the release.
 
 It is a static site, built with [Astro](https://astro.build/) and TypeScript, for wide windows and
 phones alike. It runs in Docker, as Caddy serving the built pages, with Docker Compose, and will be
-published from the owner's server, at a domain of its own.
+published from the owner's server, at `ewhist.ro`.
 
 The game is called Romanian Whist in English and Whist in Romanian. The site's Romanian pages are at
 the root (`/downloads/`) and its English pages under `/en/` (`/en/downloads/`).

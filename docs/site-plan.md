@@ -8,9 +8,9 @@
 > complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). Phase 5,
 > About, is complete (2026-12-02, PR #9). Phase 6, the finish, is complete (2026-12-07, PR #12):
 > all four pages are built and finished, and what is left is the release
-> ([§15](#15-phases)). **The release goes straight to the owner's server, at a domain of the
-> owner's own: GitHub Pages is not used, and the language is not picked by IP address** (decided
-> by the owner, 2026-12-08: D2, D3 and D5). Where this plan describes a build for GitHub Pages, it
+> ([§15](#15-phases)). **The release goes straight to the owner's server, at `ewhist.ro`:
+> GitHub Pages is not used, and the language is not picked by IP address** (decided by the owner,
+> 2026-12-08: D2, D3 and D5). The game moves to `online.ewhist.ro` right after it (D25). Where this plan describes a build for GitHub Pages, it
 > describes code that phase 7 takes out. The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 >
@@ -82,13 +82,13 @@ in the menu always wins ([§7.3](#73-picking-the-language-by-location), D5).
 the site stores nothing about them. The one piece of data that changes, the latest release of each
 client, is read from GitHub's API when the site is built ([§8](#8-release-data)). The game's server
 stays the only application backend, and the site only links to it: **Play Online** goes to
-`https://whist.akdscloud.eu`. Whether the site's Caddy keeps an access log is settled when it goes
+`https://whist.akdscloud.eu`, and to `online.ewhist.ro` once the game has moved there (D25). Whether the site's Caddy keeps an access log is settled when it goes
 on the owner's server, in phase 7 ([§12](#12-security-and-privacy)).
 
 It is built with **Astro**, as static HTML, CSS and a few small scripts, in TypeScript, with no UI
 framework ([§3](#3-technology)). **It runs in Docker:** an image of Caddy serving the built pages,
 started with Docker Compose, which is how it is deployed on the owner's VPS, beside the game's
-server, at a domain of its own; the dev server runs in Docker too ([§14.3](#143-docker),
+server, at `ewhist.ro`; the dev server runs in Docker too ([§14.3](#143-docker),
 [§14.4](#144-hosting), D2 and D3).
 
 **It works on phones as well as on wide windows.** The mock-up has both layouts
@@ -1504,17 +1504,22 @@ As the server and the browser client do:
 **`deploy/docker-compose.yml`**, for the VPS, as the browser client's: the published image at a
 pinned tag, `restart: unless-stopped`, the same hardening with `NET_BIND_SERVICE`, ports 80 and
 443 (and 443/udp), `SITE_ADDRESS` from `.env` (refusing to start without it), Caddy's two volumes,
-and log rotation. **`deploy/.env.example`** names the settings. If the VPS's Caddy for the game
-already holds ports 80 and 443, the site's container joins that Caddy instead, as the server's
-README describes for its own image; which of the two is a phase 7 question.
+and log rotation. **`deploy/.env.example`** names the settings. **On the owner's VPS the
+game's Caddy already holds ports 80 and 443** (a Caddy with CrowdSec, from Docker Compose: said by
+the owner, 2026-12-08), so the site's container does not publish them. It joins that Caddy, as the
+server's README describes for its own image: the game's Caddy answers for `ewhist.ro`, holds its
+certificate and passes each request to the site's container, whose own Caddy serves the pages on
+plain HTTP, with their headers, their caching and their 404 pages. Phase 7 gives
+`deploy/docker-compose.yml` that form, and writes the block for the game's Caddyfile, which is
+outside this repository.
 
 **Putting it on the VPS is phase 7** (D3).
 
 ### 14.4 Hosting
 
-**The owner's VPS, behind Caddy, at a domain of the owner's own** (D2 and D3, decided by the owner
-on 2026-12-08), from the Docker image and `deploy/docker-compose.yml` ([§14.3](#143-docker)). The
-domain is not the game's: the game keeps `whist.akdscloud.eu`. The site is at the root of its
+**The owner's VPS, behind Caddy, at `https://ewhist.ro/`** (D2 and D3, decided by the owner on
+2026-12-08, the day the owner bought the domain), from the Docker image and
+`deploy/docker-compose.yml` ([§14.3](#143-docker)). `www.ewhist.ro` leads to it. The site is at the root of its
 host, so `BASE_PATH` is `/`, Caddy sends the headers of [§12](#12-security-and-privacy), each
 language has its own 404 page ([§6.6](#66-the-404-pages)), and crawlers read `robots.txt`
 ([§11](#11-search-engines-sharing-and-speed)).
@@ -1526,6 +1531,26 @@ other repositories and then to redirect, for nothing. Phase 7 takes out what was
 the second build (`npm run build:pages`, `tools/pages.mjs`), its browser tests, `deploy.yml`, and
 the rule that sends a missing English address to the English 404 page. `BASE_PATH` stays a
 setting, with its unit tests, for whoever serves the site under a path.
+
+**The game moves to the same domain, right after the site** (D25, decided by the owner on
+2026-12-08). It is work in the game's repositories and on the server, not here, and it is written
+down because the site's links follow it:
+
+- **`online.ewhist.ro` is the game's one address.** A visit to it with no language asked for uses
+  the one the visitor chose before, or asks on a first visit.
+- **Four short names lead to it:** `play.ewhist.ro` and `game.ewhist.ro` to
+  `online.ewhist.ro/?lang=en`, and `joaca.ewhist.ro` and `joc.ewhist.ro` to
+  `online.ewhist.ro/?lang=ro`. They only redirect. A browser keeps what the game stores (the
+  player's name, the language, the token of a game in progress) for one host, so four hosts that
+  each served the game would each have their own.
+- **The game needs no change for it:** the browser client reads `?lang=` before the choice it has
+  kept, and does not keep what the address asked for.
+- **`whist.akdscloud.eu` then leads to `online.ewhist.ro`.** The game has no players but the owner
+  yet, so nothing kept in a browser is lost that matters.
+- **The site's Play Online links then carry the page's language:** `online.ewhist.ro/?lang=ro`
+  from a Romanian page and `?lang=en` from an English one, straight to the game and not through a
+  short name. `src/data/links.ts` has one address for the game today
+  ([Later](#later-when-there-is-a-reason)).
 
 ### 14.5 Branches
 
@@ -2591,17 +2616,18 @@ Dependabot file by PR #2, merged into `master`):
 ### Phase 7: release, on the owner's server — M
 
 Phases 7 and 8 of the first plan, as one (decided by the owner, 2026-12-08): the site is released
-straight to the owner's VPS, at a domain of the owner's own. GitHub Pages is not used
+straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
 ([§14.4](#144-hosting)), and the language is not picked by IP address
 ([§7.3](#73-picking-the-language-by-location)).
 
 - **The owner's steps,** which the phase's own plan lists in order, with the exact commands:
-  - the domain's name, and its DNS record pointing at the server;
-  - the repository variable `SITE_URL`, set to the site's address;
-  - who may pull the image: the package made public on GitHub, or the server logged in to
-    `ghcr.io`;
-  - the commands on the server, which the agent cannot reach: the owner runs them, or says how
-    the agent may.
+  - the DNS records of `ewhist.ro`, which the owner bought on 2026-12-08: the domain itself and
+    `www`, pointing at the server. The game's five names (D25) can go in at the same time;
+  - the repository variable `SITE_URL`, set to `https://ewhist.ro`;
+  - the image's package made public on GitHub (decided by the owner, 2026-12-08). The repository
+    may become private later, and the server would then log in to `ghcr.io`;
+  - the commands on the server: the agent gives them in order, each with what to expect after
+    it, and the owner runs them (decided by the owner, 2026-12-08).
 - **Work:**
   - **what was only for GitHub Pages is taken out:** `deploy.yml`, `npm run build:pages` and
     `tools/pages.mjs`, the browser tests of the Pages build and their server, and the rule that
@@ -2611,9 +2637,11 @@ straight to the owner's VPS, at a domain of the owner's own. GitHub Pages is not
     [§8](#8-release-data), [§12](#12-security-and-privacy), [§13](#13-testing) and
     [§14](#14-building-running-and-deploying) up to date, and the README;
   - `CHANGELOG.md` with `1.0.0`; `package.json` at `1.0.0`;
-  - **the site beside the game's server:** from `deploy/docker-compose.yml`, with its own Caddy
-    on ports 80 and 443 or behind the game's, whichever the server allows
-    ([§14.3](#143-docker)); its address; HTTPS; whether Caddy keeps an access log
+  - **the site beside the game's server, behind the game's Caddy,** which holds ports 80 and 443
+    ([§14.3](#143-docker)): `deploy/docker-compose.yml` in a form that publishes no port; the
+    block for the game's Caddyfile, with `www.ewhist.ro` leading to `ewhist.ro`; HTTPS by the
+    game's Caddy; the site's headers, caching and 404 pages arriving whole through it, which the
+    smoke test of the live site shows; whether an access log is kept
     ([§12](#12-security-and-privacy));
   - **the daily refresh of the release data** ([§14.6](#146-ci-and-automation)), with three
     things to see once it runs:
@@ -2640,12 +2668,16 @@ straight to the owner's VPS, at a domain of the owner's own. GitHub Pages is not
   - **a small pull request against `master` that takes `target-branch: site/v1` out of
     `.github/dependabot.yml`,** so that Dependabot's updates go to `master` once the feature
     branch is merged ([§14.6](#146-ci-and-automation)).
-- **Done when:** the site is served from the owner's server at its domain, with its headers; the
+- **Done when:** the site is served from the owner's server at `https://ewhist.ro/`, with its headers; the
   image is published; the release data has been seen to work in the three ways above, and the
   daily refresh has run once by itself; the sitemap is submitted; and the owner approves.
 
 ### Later, when there is a reason
 
+- **The game at `online.ewhist.ro`** ([§14.4](#144-hosting), D25): once the game has moved, the
+  site's Play Online links carry the page's language, `?lang=ro` and `?lang=en`, in a small
+  release of its own. `links.ts` gets an address for each language, and the build's check and the
+  tests of the links that leave the site follow.
 - **The language by IP address** ([§7.3](#73-picking-the-language-by-location), D23): put off by
   the owner on 2026-12-08, as worth a small effort and no more. The reason to build it would be
   visitors seen to land on the wrong language once the site is live.
@@ -2695,7 +2727,7 @@ The plan assumes each default until the owner decides otherwise.
 | # | Question | Default |
 |---|---|---|
 | D1 | What is the site built with? | **Decided by the owner, 2026-11-26:** Astro, TypeScript and plain CSS, static, no UI framework, no backend of its own |
-| D2 | Its address? | **Decided by the owner, 2026-12-08:** a domain of the owner's own, separate from the game's, named at the start of phase 7. The game keeps `whist.akdscloud.eu`. (On 2026-11-26 it was `conectionist.github.io/romanian_whist_site`, for the time being) |
+| D2 | Its address? | **Decided by the owner, 2026-12-08:** `https://ewhist.ro/`, a domain the owner bought that day, with `www.ewhist.ro` leading to it. (`whist.ro` and `rowhist.ro` were taken; `.ro` says Romanian, and the name is the same in both languages. On 2026-11-26 it was `conectionist.github.io/romanian_whist_site`, for the time being) |
 | D3 | Where is it hosted? | **Decided by the owner, 2026-12-08:** the owner's VPS, behind Caddy, from the Docker image with Docker Compose, from the first release (phase 7). GitHub Pages is not used ([§14.4](#144-hosting)). (On 2026-11-26 it was GitHub Pages until the VPS) |
 | D4 | Which language is at the root, and what are the addresses? | **Decided by the owner, 2026-11-26:** Romanian at the root (`/downloads/`), English under `/en/` (`/en/downloads/`); the slugs are English words in both. Translated slugs (`/descarcari/`) are possible later |
 | D5 | Does the site pick the language for the visitor? | **Decided by the owner, 2026-11-26:** yes, by location, on the first page of a visit: Romania and Moldova get Romanian, anywhere else English; a pick in the menu always wins. By the browser's time zone; the IP address was put off on 2026-12-08 ([§7.3](#73-picking-the-language-by-location)) |
@@ -2718,6 +2750,7 @@ The plan assumes each default until the owner decides otherwise.
 | D22 | How does each phase run? | **Decided by the owner, 2026-11-26:** [§15.2](#152-how-each-phase-runs) |
 | D23 | If the language is ever picked by IP address, how is the country known, and where is the language decided? | **Decided by the owner, 2026-11-26, and put off with the feature itself on 2026-12-08:** a same-origin `/country` endpoint from Caddy with a GeoIP module, asked by the same script, so there is no cookie and one set of rules. Whoever builds it picks the database: DB-IP Lite Country (CC BY 4.0, no key) or MaxMind GeoLite2 (a free key) ([§7.3](#73-picking-the-language-by-location)) |
 | D24 | Which of the desktop client's two Linux files does the site offer? | **Decided by the owner, 2026-12-01:** both, from a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball (M19, [§6.3](#63-downloads)) |
+| D25 | Where is the game, once the site has its domain? | **Decided by the owner, 2026-12-08:** at `online.ewhist.ro`, right after the site is released. `play.` and `game.` lead to it in English, `joaca.` and `joc.` in Romanian, by a redirect that asks for the language (`?lang=`); `whist.akdscloud.eu` leads to it too. The site's Play Online links then ask for the page's language ([§14.4](#144-hosting)) |
 
 ---
 
@@ -2760,7 +2793,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server.
+outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server and the site got its domain.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2807,6 +2840,7 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | What | Left by | When |
 |---|---|---|
 | The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About | Phases 4 and 5 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it. The client was at v2.6.0 on 2026-12-06 |
+| Play Online goes to `whist.akdscloud.eu`, in one address for both languages. The game is to move to `online.ewhist.ro` (D25) | The owner's decision of 2026-12-08 | When the game has moved: an address for each language in `links.ts`, in a small release ([Later](#later-when-there-is-a-reason)) |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
 | About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
 
