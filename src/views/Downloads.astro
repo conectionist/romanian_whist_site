@@ -107,7 +107,7 @@ const cards = [
         </Fragment>
         <p class="more">{page.browser.more}</p>
         <div class="foot">
-          <Button href={links.game} variant="outline" block {...newTab}>
+          <Button href={links.game[lang]} variant="outline" block {...newTab}>
             {page.browser.play}
             <Icon name="arrow-up-right" size={18} />
             <NewTab lang={lang} />

@@ -2,7 +2,11 @@
 const github = "https://github.com/conectionist";
 
 export const links = {
-  game: "https://whist.akdscloud.eu",
+  // The game is another origin, which the site cannot hand its language to, so each address names the page's own.
+  game: {
+    ro: "https://online.ewhist.ro/?lang=ro",
+    en: "https://online.ewhist.ro/?lang=en",
+  },
   repos: {
     engine: `${github}/romanian_whist_engine`,
     desktop: `${github}/romanian_whist_desktop`,

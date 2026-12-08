@@ -17,6 +17,10 @@ export function address(lang: Lang, path: string): string {
   return lang === "en" ? `/en${path}` : path;
 }
 
+/** The game as a page of each language links to it: the language goes in the address, since the game is another origin. */
+export const gameAddress = { ro: "https://online.ewhist.ro/?lang=ro", en: "https://online.ewhist.ro/?lang=en" } as const;
+export const gameHost = "online.ewhist.ro";
+
 export const notFound = { ro: "/no-such-page/", en: "/en/404/" } as const;
 
 /** Every page of the site, the two 404 pages included. */

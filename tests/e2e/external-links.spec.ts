@@ -1,6 +1,6 @@
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
-import { address, answerOutsiders, everyPage, expect, langs, test } from "./support/site";
+import { address, answerOutsiders, everyPage, expect, gameAddress, gameHost, langs, test } from "./support/site";
 
 const dictionaries = { en, ro };
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -9,6 +9,16 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const AWAY = { home: 11, downloads: 12, screenshots: 9, about: 18, notFound: 9 } as const;
 // The download links of the Downloads page: a file's button and each row of its list, for every system.
 const DOWNLOADS = 11;
+// The links to the game: the header's two (the bar's and the phone menu's) and the footer's, and Home's two and Downloads' one.
+const GAME_LINKS = { home: 5, downloads: 4, screenshots: 3, about: 3, notFound: 3 } as const;
+
+for (const { lang, id, url } of everyPage) {
+  test(`${url}: every link to the game is its address in the page's language`, async ({ page }) => {
+    await page.goto(url);
+    const hrefs = await page.locator(`a[href*="${gameHost}"]`).evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+    expect(hrefs).toEqual(Array(GAME_LINKS[id]).fill(gameAddress[lang]));
+  });
+}
 
 for (const { lang, id, url } of everyPage) {
   const phrase = dictionaries[lang].newTab;
@@ -55,7 +65,7 @@ for (const lang of langs) {
       const header = page.locator(".nav-links").getByRole("link", { name: text.header.play });
       const engine = page.locator(".site-footer").getByRole("link", { name: text.footer.engine });
       for (const [link, opened] of [
-        [header, "https://whist.akdscloud.eu/"],
+        [header, gameAddress[lang]],
         [engine, "https://github.com/conectionist/romanian_whist_engine"],
       ] as const) {
         const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);

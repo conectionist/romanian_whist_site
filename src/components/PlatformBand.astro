@@ -24,7 +24,7 @@ const downloads = localizedPath(lang, pagePaths.downloads);
   <div class="chips">
     <a class="chip" href={downloads}><Icon name="monitor" size={20} />{text.bandDesktop}</a>
     <a class="chip" href={downloads}><Icon name="terminal" size={20} />{text.bandTerminal}</a>
-    <a class="chip" href={links.game} {...newTab}><Icon name="globe" size={20} />{text.bandBrowser}<NewTab lang={lang} /></a>
+    <a class="chip" href={links.game[lang]} {...newTab}><Icon name="globe" size={20} />{text.bandBrowser}<NewTab lang={lang} /></a>
     <span class="chip soon"><Icon name="android" size={20} />{text.bandAndroid}</span>
   </div>
 </section>

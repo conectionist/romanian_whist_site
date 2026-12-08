@@ -17,7 +17,7 @@ const { lang, current } = Astro.props;
 const site = Astro.site?.origin ?? null;
 const text = t(lang).header;
 const items = [
-  { label: text.play, href: links.game, current: false },
+  { label: text.play, href: links.game[lang], current: false },
   ...(["downloads", "screenshots", "about"] as const).map((id) => ({
     label: text[id],
     href: localizedPath(lang, pagePaths[id]),

@@ -27,7 +27,7 @@ export function videoGame(lang: Lang, at: Addresses) {
     isAccessibleForFree: true,
     license: [...new Set(repos.map((repo) => links.licences[repo.licence]))],
     downloadUrl: at.downloads,
-    potentialAction: { "@type": "PlayAction", target: links.game },
+    potentialAction: { "@type": "PlayAction", target: links.game[lang] },
   };
 }
 

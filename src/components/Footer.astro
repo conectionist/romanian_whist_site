@@ -21,7 +21,7 @@ const columns = [
     id: "footer-play",
     title: text.play,
     items: [
-      { label: text.playOnline, href: links.game },
+      { label: text.playOnline, href: links.game[lang] },
       { label: text.downloads, href: to(pagePaths.downloads) },
       { label: text.screenshots, href: to(pagePaths.screenshots) },
       { label: text.rules, href: to(`${pagePaths.about}#rules`) },

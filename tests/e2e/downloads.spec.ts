@@ -3,14 +3,13 @@ import { formatDate, formatSize } from "../../src/i18n/format";
 import { ro } from "../../src/i18n/ro";
 import { WIDE } from "./support/mockup";
 import { platforms, stubPlatform, type PlatformName } from "./support/platform";
-import { address, expect, langs, test } from "./support/site";
+import { address, expect, gameAddress, langs, test } from "./support/site";
 import type { Locator, Page } from "@playwright/test";
 
 // The expected text is the dictionaries'; the files are the release's, which the page was built
 // from, so what is checked is that the page is consistent and has the right kind of file for each
 // system. That they are the latest release's is tools/check_downloads.mjs's job.
 const dictionaries = { en, ro };
-const GAME = "https://whist.akdscloud.eu";
 
 type Client = "desktop" | "terminal";
 type System = "windows" | "linux" | "macos";
@@ -355,7 +354,7 @@ for (const lang of langs) {
       await expect(picture).toHaveAttribute("src", /\/browser-sheet-online\./);
       await expect(picture).toHaveAttribute("loading", "lazy");
       const button = on.getByRole("link", { name: page_.browser.play });
-      await expect(button).toHaveAttribute("href", GAME);
+      await expect(button).toHaveAttribute("href", gameAddress[lang]);
       await expect(on.getByRole("link")).toHaveCount(1);
       expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
     });
