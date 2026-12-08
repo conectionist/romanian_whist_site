@@ -242,8 +242,10 @@ describe("GitHub failing", () => {
     expect(names(releases, "desktop")).toHaveLength(4);
     expect(releases.terminal.source).toBe("live");
     expect(out.warn.join("\n")).toMatch(why);
-    expect(out.warn.join("\n")).toContain("desktop v2.3.0 (2026-12-01) from releases.fallback.json: 4 of 4 files");
-    expect(out.summary.join("\n")).toMatch(/\| desktop \| v2\.3\.0 \| 2026-12-01 \| releases\.fallback\.json \| 4 of 4 \|/);
+    // The committed file's own release, which a refresh of it changes.
+    const day = fallback.desktop.published_at.slice(0, 10);
+    expect(out.warn.join("\n")).toContain(`desktop ${fallback.desktop.tag_name} (${day}) from releases.fallback.json: 4 of 4 files`);
+    expect(out.summary.join("\n")).toContain(`| desktop | ${fallback.desktop.tag_name} | ${day} | releases.fallback.json | 4 of 4 |`);
     expect(out.summary.join("\n")).toMatch(/\| terminal \| v2\.5\.7 \| 2026-11-24 \| GitHub \| 3 of 3 \|/);
   });
 
