@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
-import { positionText, stepIndex, swipeStep } from "../../src/scripts/viewer-steps";
+import { ZOOMED_FROM, isZoomedIn, positionText, stepIndex, swipeStep } from "../../src/scripts/viewer-steps";
 
 describe("stepIndex", () => {
   it("steps forward and back", () => {
@@ -49,5 +49,25 @@ describe("swipeStep", () => {
     expect(swipeStep(-80, 90)).toBe(0);
     expect(swipeStep(-80, 50)).toBe(1);
     expect(swipeStep(-80, 60)).toBe(0);
+  });
+});
+
+describe("isZoomedIn", () => {
+  it("is not a page at 1 or a few percent over, which a visitor cannot see", () => {
+    for (const scale of [1, 1.01, 1.06, 1.14]) {
+      expect(isZoomedIn(scale), String(scale)).toBe(false);
+    }
+  });
+
+  it("is a page from 1.15 up, which a visitor can see and would pan", () => {
+    for (const scale of [ZOOMED_FROM, 1.150001, 1.5, 3]) {
+      expect(isZoomedIn(scale), String(scale)).toBe(true);
+    }
+    expect(ZOOMED_FROM).toBe(1.15);
+  });
+
+  it("is not a page with no scale to read", () => {
+    expect(isZoomedIn(undefined)).toBe(false);
+    expect(isZoomedIn(Number.NaN)).toBe(false);
   });
 });

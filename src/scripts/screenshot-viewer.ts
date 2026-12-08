@@ -1,7 +1,7 @@
 // Takes over a plain click on a screenshot's link and shows the same picture in the page's <dialog>.
 // The link still works without this script, and for a modified or middle click. The viewer goes
 // through the tiles that are showing, in their order, so it follows the filter.
-import { DRAG_SLOP, positionText, stepIndex, swipeStep } from "./viewer-steps";
+import { DRAG_SLOP, isZoomedIn, positionText, stepIndex, swipeStep } from "./viewer-steps";
 
 const dialog = document.querySelector<HTMLDialogElement>("#screenshot-viewer");
 
@@ -128,7 +128,7 @@ if (dialog && image && client && caption && position && typeof dialog.showModal 
   // A visitor who has zoomed in pans the picture with a sideways drag, and the browser needs the dialog's
   // touch-action to allow it before the gesture begins, so the state is on the dialog as soon as the zoom changes.
   const visual = window.visualViewport;
-  const zoomed = (): boolean => (visual?.scale ?? 1) > 1.01;
+  const zoomed = (): boolean => isZoomedIn(visual?.scale);
   const markZoom = (): void => {
     dialog.toggleAttribute("data-zoomed", zoomed());
   };

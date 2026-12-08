@@ -1123,6 +1123,59 @@ for (const lang of langs) {
       await page.context().close();
     });
 
+    // A brush of a second finger leaves the page zoomed by a few percent, which the eye does not see and the viewer must not take for a zoom.
+    test("a zoom too slight to see leaves the swipes on, and a zoom that can be seen turns them off", async ({ browser, browserName }) => {
+      test.skip(browserName !== "chromium", "a touch is sent through Chromium's protocol");
+      const page = await phone(browser, lang);
+      await tiles(page).first().tap();
+      await expect(viewer(page)).toHaveJSProperty("open", true);
+      const touch = await page.context().newCDPSession(page);
+      // Two fingers whose distance goes through `spans`, half of it on each side of the middle. Chromium ignores the first
+      // part of a pinch, so out to 130 and back to 99.5 leaves the page at about 1.065.
+      const pinch = async (...spans: number[]) => {
+        const at = (half: number) => [
+          { x: 195 - half, y: 400, id: 1 },
+          { x: 195 + half, y: 400, id: 2 },
+        ];
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(spans[0]) });
+        for (let leg = 1; leg < spans.length; leg += 1) {
+          for (let step = 1; step <= 10; step += 1) {
+            await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(spans[leg - 1] + ((spans[leg] - spans[leg - 1]) * step) / 10) });
+          }
+        }
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      const drag = async (from: number, to: number, y: number) => {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y, id: 1 }] });
+        for (let step = 1; step <= 8; step += 1) {
+          await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + ((to - from) * step) / 8, y, id: 1 }] });
+        }
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      const scale = () => page.evaluate(() => visualViewport!.scale);
+      const touchAction = () => viewer(page).evaluate((dialog) => getComputedStyle(dialog).touchAction);
+
+      await pinch(100, 130, 99.5);
+      await expect.poll(scale).toBeGreaterThan(1.03);
+      expect(await scale(), "a zoom of a few percent").toBeLessThan(1.14);
+      await expect(viewer(page)).not.toHaveAttribute("data-zoomed");
+      expect(await touchAction()).toBe("pan-y pinch-zoom");
+      const image = (await viewer(page).locator("img").boundingBox())!;
+      await drag(300, 90, image.y + image.height / 2);
+      await expect.poll(async () => (await shownIn(page)).position).toBe(position(lang, 2, 18));
+
+      // Zoomed on to a size that can be seen, the sideways drag is the browser's to pan with, and moves nothing.
+      await pinch(60, 120);
+      await expect.poll(scale).toBeGreaterThan(1.4);
+      await expect(viewer(page)).toHaveAttribute("data-zoomed", "");
+      expect(await touchAction()).toBe("manipulation");
+      const left = await page.evaluate(() => visualViewport!.offsetLeft);
+      await (left > 150 ? drag(120, 300, 400) : drag(300, 120, 400));
+      await page.waitForTimeout(300);
+      expect((await shownIn(page)).position).toBe(position(lang, 2, 18));
+      await page.context().close();
+    });
+
     test("opens already zoomed in when the page was, with the sideways drag left to the browser", async ({ browser, browserName }) => {
       test.skip(browserName !== "chromium", "a touch is sent through Chromium's protocol");
       const page = await phone(browser, lang);
