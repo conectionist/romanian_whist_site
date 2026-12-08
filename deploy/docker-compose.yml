@@ -10,21 +10,15 @@ services:
   site:
     image: ghcr.io/conectionist/romanian_whist_site:${SITE_TAG:?set SITE_TAG in .env, such as 1.0}
     restart: unless-stopped
-    # The proxy holds the ports and the certificates, so the site serves plain HTTP on the network and
-    # needs no volume, no port and no right to bind one. Caddy writes only to /tmp, /data and /config.
+    # The proxy holds ports 80 and 443 and the certificates, so the site serves plain HTTP and needs no
+    # volume and no right to bind a low port. Caddy writes only to /tmp, /data and /config.
     read_only: true
     tmpfs: [/tmp, /data, /config]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
       SITE_ADDRESS: ":80"
-    # The proxy reaches the site by this name, whatever the project's or the container's name is.
-    networks:
-      proxy: { aliases: [whist-site] }
+    # On the loopback address only: the proxy runs on the machine's own network and reaches the site
+    # there, and nothing else can.
+    ports: ["${SITE_LISTEN:-127.0.0.1:8081}:80"]
     logging: *logging
-
-# The network the proxy is on, which another project made.
-networks:
-  proxy:
-    name: ${SITE_PROXY_NETWORK:?set SITE_PROXY_NETWORK in .env to the Docker network your proxy is on}
-    external: true

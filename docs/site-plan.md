@@ -1510,13 +1510,14 @@ As the server and the browser client do:
 pinned tag, `restart: unless-stopped`, the same hardening with `NET_BIND_SERVICE`, ports 80 and
 443 (and 443/udp), `SITE_ADDRESS` from `.env` (refusing to start without it), Caddy's two volumes,
 and log rotation. **`deploy/.env.example`** names the settings. **On the owner's VPS the
-game's Caddy already holds ports 80 and 443** (a Caddy with CrowdSec, from Docker Compose: said by
-the owner, 2026-12-08), so the site's container does not publish them. It joins that Caddy, as the
-server's README describes for its own image: the game's Caddy answers for `ewhist.ro`, holds its
-certificate and passes each request to the site's container, whose own Caddy serves the pages on
-plain HTTP, with their headers, their caching and their 404 pages. Phase 7 gives
-`deploy/docker-compose.yml` that form, and writes the block for the game's Caddyfile, which is
-outside this repository.
+game's Caddy already holds ports 80 and 443** (a Caddy with CrowdSec, from Docker Compose), and it
+runs on the machine's own network, not on a Docker network: it reaches the game's server at
+`127.0.0.1:8080` (seen on the server, 2026-12-08). So the site's container listens on the loopback
+address too, `127.0.0.1:8081` unless `SITE_LISTEN` says otherwise, where only that Caddy reaches
+it. The game's Caddy answers for `ewhist.ro`, holds its certificate and passes each request there;
+the site's own Caddy serves the pages on plain HTTP, with their headers, their caching and their
+404 pages. The block for the game's Caddyfile is outside this repository; the lines it needs are in
+`deploy/examples/ewhist.caddy`, and CI runs the image behind a second Caddy with them.
 
 **Putting it on the VPS is phase 7** (D3).
 
@@ -2658,7 +2659,7 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
   - the fallback release data, `releases.fallback.json`, brought up to the clients' latest;
   - `CHANGELOG.md` with `1.0.0`; `package.json` at `1.0.0`;
   - **the site beside the game's server, behind the game's Caddy,** which holds ports 80 and 443
-    ([§14.3](#143-docker)): `deploy/docker-compose.yml` in a form that publishes no port; the
+    ([§14.3](#143-docker)): `deploy/docker-compose.yml` in a form that listens on the loopback address only; the
     block for the game's Caddyfile, with `www.ewhist.ro` leading to `ewhist.ro`; HTTPS by the
     game's Caddy; the site's headers, caching and 404 pages arriving whole through it, which the
     smoke test of the live site shows; whether an access log is kept

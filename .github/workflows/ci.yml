@@ -168,7 +168,7 @@ jobs:
         run: |
           docker compose config -q
           docker compose --profile dev config -q
-          SITE_TAG=ci SITE_PROXY_NETWORK=ci docker compose -f deploy/docker-compose.yml config -q
+          SITE_TAG=ci docker compose -f deploy/docker-compose.yml config -q
 
       - uses: docker/setup-buildx-action@v4
 
@@ -239,27 +239,25 @@ jobs:
           node tools/smoke.mjs --url http://127.0.0.1:8000
           node tools/check_downloads.mjs --url http://127.0.0.1:8000
 
-      # On the owner's server another Caddy holds the ports, so the site's container publishes none and is reached by its
-      # network alias. The outer Caddy is the Dockerfile's own image, with the lines deploy/examples/ewhist.caddy gives it.
+      # On the owner's server another Caddy holds the ports, on the machine's own network, so the site listens on the
+      # loopback address and that Caddy passes requests there. The outer Caddy here is the Dockerfile's own image, and
+      # does what such a proxy does besides: it compresses, adds a header of its own and proxies inside a route.
       - name: The image behind another Caddy, which holds the ports
         env:
           SITE_TAG: ci
-          SITE_PROXY_NETWORK: proxy-test
         run: |
           caddy=$(sed -n 's/^FROM \(caddy:[^ ]*\).*/\1/p' Dockerfile)
           docker tag romanian_whist_site:local "$IMAGE:ci"
-          docker network create proxy-test
           docker compose -f deploy/docker-compose.yml up -d --pull never
-          test -z "$(docker port whist-site-site-1)"
-          printf ':8080 {\n\timport /etc/caddy/ewhist.caddy\n}\n' > "$RUNNER_TEMP/Caddyfile"
-          docker run -d --name outer --network proxy-test -p 127.0.0.1:8080:8080 \
+          test "$(docker port whist-site-site-1 80/tcp)" = "127.0.0.1:8081"
+          printf ':8080 {\n\theader Strict-Transport-Security "max-age=31536000"\n\tencode zstd gzip\n\troute {\n\t\timport /etc/caddy/ewhist.caddy\n\t}\n}\n' > "$RUNNER_TEMP/Caddyfile"
+          docker run -d --name outer --network host \
               -v "$RUNNER_TEMP/Caddyfile:/etc/caddy/Caddyfile:ro" \
               -v "$PWD/deploy/examples/ewhist.caddy:/etc/caddy/ewhist.caddy:ro" "$caddy"
           curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
           node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs outer; exit 1; }
           docker rm -f outer
           docker compose -f deploy/docker-compose.yml down
-          docker network rm proxy-test
 
       # Before npm ci, so the checkout has no node_modules, as a new clone has none. The runner's
       # user is not 1000, so the container is told who it is.
