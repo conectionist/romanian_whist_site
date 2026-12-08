@@ -209,6 +209,16 @@ jobs:
           # The line the check itself printed. The log also quotes the Dockerfile's line, which holds the same words.
           grep -qE '^#[0-9]+ [0-9.]+ SITE_URL is not set' "$RUNNER_TEMP/no-url.log" || { cat "$RUNNER_TEMP/no-url.log"; exit 1; }
 
+      # A closed port stands for GitHub out of reach: the build would have only the fallback, which a strict build refuses.
+      - name: A strict build fails when GitHub cannot be asked
+        run: |
+          if docker build --progress=plain --target build --build-arg SITE_URL=http://127.0.0.1:8000 \
+              --build-arg RELEASES_STRICT=1 --build-arg RELEASES_API_URL=http://127.0.0.1:59999 . > "$RUNNER_TEMP/strict.log" 2>&1; then
+            echo "A strict build passed with GitHub out of reach."
+            exit 1
+          fi
+          grep -q 'RELEASES_STRICT is set and the release data is not whole' "$RUNNER_TEMP/strict.log" || { cat "$RUNNER_TEMP/strict.log"; exit 1; }
+
       - uses: actions/setup-node@v7
         with:
           node-version: 26

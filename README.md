@@ -146,6 +146,10 @@ seconds.
 | `RELEASES_STRICT=1` | Makes the build fail when it had to use the fallback or a file is missing, instead of publishing a page that sends visitors to GitHub's releases page. The published image's build sets it |
 | `RELEASES_API_URL` | Another address for the API. A closed port makes the build use the fallback, which is how that is tested |
 
+The image's build takes `RELEASES_STRICT` and `RELEASES_API_URL` as build arguments, beside
+`RELEASES_REFRESH`. CI builds the image's first stage strictly with a closed port as the API, and
+that build must fail.
+
 When GitHub can't be asked, or answers badly, the build uses `src/data/releases.fallback.json`, the
 last good answer, for that client, says so in its log and in a CI job's summary, and marks the
 cards (`data-release-source="fallback"`). A file the release doesn't have leaves its system's
