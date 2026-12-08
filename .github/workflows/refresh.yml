@@ -1,9 +1,8 @@
 name: Refresh the image
 
 # The release data is read when the image is built, so a client's new release reaches the site in a new
-# image. Once a day this looks at the published image of the newest version, and builds that version
-# again if a client has released since. The server takes the new image by hand, with docker compose
-# pull and docker compose up -d in the site's folder.
+# image. Once a day this builds the newest version's image again if a client has released since; the
+# server then takes it by hand, with docker compose pull and docker compose up -d.
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -32,16 +31,24 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # The queue of ci.yml's publish job, so that neither moves a version's tag under the other.
+    # The group of ci.yml's publish job: its jobs run one at a time, in order, and none is dropped,
+    # so neither moves a version's tag under the other.
     concurrency:
       group: publish-image
       cancel-in-progress: false
+      queue: max
 
     steps:
+      # The one green case is a repository with no version tag yet. A lookup that fails fails the step; the token
+      # is sent as checkout sends it, in case the repository is private, and is not echoed.
       - name: Find the newest version
         id: version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag=$(git ls-remote --tags --refs --sort=-v:refname "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          refs=$(git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote --tags --refs --sort=-v:refname "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
+          tag=$(printf '%s\n' "$refs" | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
           if [ -z "$tag" ]; then
             echo "No version is released yet, so there is no image to refresh." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
@@ -83,33 +90,29 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if ! docker pull "$IMAGE:$VERSION"; then
+            echo "::error title=The image of $VERSION cannot be pulled::The version's own CI run publishes its image. If that run is still going, this is nothing; if it failed, it has to be run again. Until then the image of $VERSION is not refreshed."
+            exit 1
+          fi
+          docker run -d --name published -p 127.0.0.1:8080:80 "$IMAGE:$VERSION"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          if GITHUB_STEP_SUMMARY=/dev/null node tools/check_downloads.mjs --url http://127.0.0.1:8080; then
+            current=true
+          else
+            current=false
+          fi
+          docker rm -f published
           rebuild=false
           live=false
-          if ! docker pull "$IMAGE:$VERSION"; then
-            if [ "$FORCE" = true ]; then
-              echo "::error title=There is no image to build again::No image of $VERSION is published. The tag's own CI run publishes one first."
-              exit 1
-            fi
-            echo "No image of $VERSION is published yet. The tag's own CI run publishes it, and this refreshes it from then on." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$current" = false ]; then
+            rebuild=true
+            echo "A client has released since the image of $VERSION was built, so it is built again." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$FORCE" = true ]; then
+            rebuild=true
+            echo "The image of $VERSION is current, and is built again because the run asked for it." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            docker run -d --name published -p 127.0.0.1:8080:80 "$IMAGE:$VERSION"
-            curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
-            if GITHUB_STEP_SUMMARY=/dev/null node tools/check_downloads.mjs --url http://127.0.0.1:8080; then
-              current=true
-            else
-              current=false
-            fi
-            docker rm -f published
-            if [ "$current" = false ]; then
-              rebuild=true
-              echo "A client has released since the image of $VERSION was built, so it is built again." | tee -a "$GITHUB_STEP_SUMMARY"
-            elif [ "$FORCE" = true ]; then
-              rebuild=true
-              echo "The image of $VERSION is current, and is built again because the run asked for it." | tee -a "$GITHUB_STEP_SUMMARY"
-            else
-              live=true
-              echo "The image of $VERSION is current. The live site is looked at next." | tee -a "$GITHUB_STEP_SUMMARY"
-            fi
+            live=true
+            echo "The image of $VERSION is current. The live site is looked at next." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           {
             echo "rebuild=$rebuild"

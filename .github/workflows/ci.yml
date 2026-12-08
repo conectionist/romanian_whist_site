@@ -318,10 +318,12 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # One publish at a time, in the same queue as the daily refresh, so that neither moves a version's tag under the other.
+    # The group of refresh.yml's job: its jobs run one at a time, in order, and none is dropped,
+    # so neither moves a version's tag under the other.
     concurrency:
       group: publish-image
       cancel-in-progress: false
+      queue: max
 
     steps:
       - uses: actions/checkout@v7
