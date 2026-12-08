@@ -39,9 +39,8 @@ export function pageFacts(html) {
 
 /**
  * What the pages get wrong against the releases, as lines: `problems`, and `unchecked` for an answer that says
- * nothing of the file: no answer, a refusal, a server error, or no Content-Length. Only a 404 or 410, or a length
- * that is not GitHub's size, is a finding. `pages` are { name, html }; `releases` is each client's release as
- * release-fetch.ts trims it; `head` answers { status, size } for a file's address, with a size of null for no header.
+ * nothing of the file: none, a refusal, a server error, or no Content-Length. Only a 404 or 410, or a length that
+ * is not GitHub's size, is a finding, so that GitHub turning a request away is not read as a wrong link.
  */
 export async function problemsOf({ pages, releases, head }) {
   const problems = [];
