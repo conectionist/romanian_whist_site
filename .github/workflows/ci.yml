@@ -255,6 +255,7 @@ jobs:
           docker run -d --name outer --network proxy-test -p 127.0.0.1:8080:8080 \
               -v "$RUNNER_TEMP/Caddyfile:/etc/caddy/Caddyfile:ro" \
               -v "$PWD/deploy/examples/ewhist.caddy:/etc/caddy/ewhist.caddy:ro" "$caddy"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
           node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs outer; exit 1; }
           docker rm -f outer
           docker compose -f deploy/docker-compose.yml down
