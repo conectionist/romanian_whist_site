@@ -2850,6 +2850,7 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | In the viewer, a full-size screenshot that fails to load shows its caption and no picture, with no sign of the failure. The viewer never had a failed state, and with M24 it lost the alternative text that Chromium and Firefox drew in the picture's place | Phase 6 | Leave it, or a short line where the picture would be, which needs the owner's words in both languages |
 | In Firefox, after Enter on the phone menu's Play Online, the Menu button has the focus and no ring: the new tab has the focus when the script moves it. Chromium and WebKit draw the ring | Phase 6 | Leave it, or have the script tell a key press from a touch |
 | There is no web manifest, and the 192 and 512 px icons in `public/` are linked from nowhere | Phase 6 | Leave them, add a manifest that names them, or take the two icons out |
+| CI downloads Chromium and its system packages on every run, in both jobs that run the browser tests (`npx playwright install --with-deps chromium`). When Ubuntu's mirror is slow the job passes its 20 minutes and is cancelled with every test passing: it happened once, when the download took 15 minutes. The tests themselves took between 6 and 11 minutes on the day of the release | Phase 7 | Keep the browser and its packages in CI's cache, or run the tests in Playwright's own image. Until then, run a cancelled job again |
 
 ### Not tested, or not traced
 
