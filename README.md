@@ -59,8 +59,36 @@ Nothing but Docker is needed. Build one image at a time.
   Docker keeps the build's layer, which nothing in the checkout shows to be out of date after a new
   release: `RELEASES_REFRESH=$(date +%s) docker compose build site` makes it read them again.
 
-`deploy/docker-compose.yml` runs the published image with automatic HTTPS, with the settings named
-in `deploy/.env.example`. No image is published yet.
+### On a server
+
+The published image, `ghcr.io/conectionist/romanian_whist_site`, runs behind a proxy that holds ports
+80 and 443 and the HTTPS certificates, as another Caddy does on the owner's server. The site's
+container publishes no port: it joins the proxy's Docker network, where the proxy reaches it as
+`whist-site`. In the site's own folder on the server, put `deploy/docker-compose.yml` and a `.env`
+made from `deploy/.env.example`, which names the two settings:
+
+- `SITE_TAG`, the image to run. `1.0` follows the 1.0.x releases and the image's daily refresh, so
+  `.env` does not change for them;
+- `SITE_PROXY_NETWORK`, the name of the network the proxy is on (`docker network ls`).
+
+Then `docker compose pull && docker compose up -d`, and the same two commands each time the image is
+new. The proxy's Caddyfile gets two blocks. The lines the first needs are in
+`deploy/examples/ewhist.caddy`, which CI runs a stock Caddy with, in front of the image:
+
+```
+ewhist.ro {
+	header -Via
+	reverse_proxy whist-site:80
+}
+
+www.ewhist.ro {
+	redir https://ewhist.ro{uri} permanent
+}
+```
+
+`header -Via` is there because a Caddy that proxies adds `Via: 1.1 Caddy` to every answer, and the
+site says nothing of what serves it. The site sends its own headers, so the proxy adds no other.
+Check it with `node tools/smoke.mjs --url https://ewhist.ro`.
 
 ### With Node
 

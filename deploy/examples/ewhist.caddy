@@ -1,0 +1,5 @@
+# The lines a Caddy that proxies to the site needs inside its site block. Such a Caddy adds
+# "Via: 1.1 Caddy" to every answer, and the site says nothing of what serves it. It adds no other
+# header, since the site sends its own.
+header -Via
+reverse_proxy whist-site:80

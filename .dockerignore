@@ -17,6 +17,7 @@ tests
 *.md
 compose.yaml
 deploy/docker-compose.yml
+deploy/examples
 Dockerfile
 .dockerignore
 # The build runs tools/astro.mjs and tools/check_links.mjs, and the configuration imports
