@@ -157,6 +157,13 @@ jobs:
           test -n "$version"
           test "$TAG" = "v$version"
 
+      # .dockerignore leaves *.md out of the image's context, so this reads the checkout.
+      - name: The changelog has a section for the version in package.json
+        run: |
+          version=$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' package.json)
+          test -n "$version"
+          grep -qx "## $version" CHANGELOG.md || { echo "CHANGELOG.md has no section '## $version'."; exit 1; }
+
       - name: Check the compose files
         run: |
           docker compose config -q

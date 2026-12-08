@@ -8,11 +8,11 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
-**Status:** being built. The base is in place: the project, the look, the header and footer, both
-languages and the choice between them, the tests, Docker and CI. The four pages are built and
-finished: Home, Downloads, Screenshots and About, with their sharing pictures and tags,
-`robots.txt`, structured data and the content-security-policy in every page, and walked by keyboard,
-with reduced motion and at six widths. What is left is the release.
+**Status:** released, as version 1.0.0, at <https://ewhist.ro/>. The four pages are built and
+finished: Home, Downloads, Screenshots and About, in both languages and the choice between them,
+with their sharing pictures and tags, `robots.txt`, structured data and the content-security-policy
+in every page, and walked by keyboard, with reduced motion and at six widths.
+[`CHANGELOG.md`](CHANGELOG.md) says what each version brought.
 
 - [`docs/site-plan.md`](docs/site-plan.md) is the plan: the technology, every page, and the phases
   that build it.
@@ -20,7 +20,7 @@ with reduced motion and at six widths. What is left is the release.
   picture of every page in both languages.
 
 It is a static site, built with [Astro](https://astro.build/) and TypeScript, for wide windows and
-phones alike. It runs in Docker, as Caddy serving the built pages, with Docker Compose, and will be
+phones alike. It runs in Docker, as Caddy serving the built pages, with Docker Compose, and is
 published from the owner's server, at `ewhist.ro`.
 
 The game is called Romanian Whist in English and Whist in Romanian. The site's Romanian pages are at
@@ -112,6 +112,18 @@ The job's summary says which of these happened, and lists every file of both rel
 before the repository variable `SITE_URL` is set, or before the first version is released. GitHub
 turns a scheduled workflow off after 60 days with no activity in the repository: a push now and then
 keeps it on, and once it is off the Actions tab has a button that turns it back on.
+
+### After a client's release
+
+The Downloads page shows the latest release of the desktop and the terminal client, as it was when
+the image was built, and nothing in this repository changes for a new one.
+
+1. The daily refresh builds the image again by itself, or **Run workflow** on the refresh in the
+   Actions tab does it at once. A failed run says why: a strict build refuses a release that lacks
+   a file the page expects, or names one differently, and the mapping to change is in
+   `src/data/release-files.ts`.
+2. On the server, in the site's folder: `docker compose pull && docker compose up -d`.
+3. Check the live site: `node tools/check_downloads.mjs --url https://ewhist.ro`.
 
 ### With Node
 
