@@ -1,0 +1,275 @@
+---
+import { Image, Picture } from "astro:assets";
+import aceOfHearts from "../assets/cards/AH.webp";
+import cardBack from "../assets/cards/back.svg";
+import browserSheetOnline from "../assets/screenshots/browser-sheet-online.png";
+import desktopBidding from "../assets/screenshots/desktop-bidding.png";
+import desktopRoBidding from "../assets/screenshots/desktop-ro-bidding.png";
+import terminalYourTurn from "../assets/screenshots/terminal-your-turn.png";
+import Button from "../components/Button.astro";
+import DownloadCard from "../components/DownloadCard.astro";
+import Icon from "../components/Icon.astro";
+import MottoBand from "../components/MottoBand.astro";
+import NewTab from "../components/NewTab.astro";
+import Ornament from "../components/Ornament.astro";
+import OsSwitch from "../components/OsSwitch.astro";
+import ReleaseFacts from "../components/ReleaseFacts.astro";
+import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
+import { systems } from "../data/release-files";
+import { getReleases, type ClientRelease, type ReleaseFile, type System } from "../data/releases";
+import Base from "../layouts/Base.astro";
+import { formatDate } from "../i18n/format";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang);
+const page = text.downloads;
+const releases = await getReleases();
+
+interface PanelData {
+  system: System;
+  panel: string;
+  file: ReleaseFile | null;
+  siblings: { file: ReleaseFile; panel: string }[];
+}
+
+/** One panel for each file of a release, and one with no file for a system that has none. */
+function panelsOf(release: ClientRelease): PanelData[] {
+  return systems.flatMap((system): PanelData[] => {
+    const siblings = release.files[system].map((file, index) => ({ file, panel: index === 0 ? system : `${system}-${index + 1}` }));
+    return siblings.length === 0 ? [{ system, panel: system, file: null, siblings }] : siblings.map((sibling) => ({ system, ...sibling, siblings }));
+  });
+}
+
+const badge = (release: ClientRelease) => ({ tag: release.tag, iso: release.publishedAt, date: formatDate(release.publishedAt, lang) });
+// The pictures fill their card's width (the screenshots), or stand as high as the card's picture box is (the terminal's, which is square).
+const fullWidth = "(max-width: 600px) calc(100vw - 34px), (max-width: 999px) calc(100vw - 98px), (max-width: 1180px) calc((100vw - 122px) / 2), 528px";
+const boxHeight = "(max-width: 600px) calc((100vw - 34px) / 2), (max-width: 999px) calc((100vw - 98px) / 2), (max-width: 1180px) calc((100vw - 122px) / 4), 264px";
+const cards = [
+  { client: "desktop", icon: "monitor", picture: lang === "en" ? desktopBidding : desktopRoBidding, widths: [480, 720, 1056], sizes: fullWidth },
+  { client: "terminal", icon: "terminal", picture: terminalYourTurn, widths: [270, 400, 540, 812], sizes: boxHeight },
+] as const;
+---
+
+<Base lang={lang} page="downloads">
+  <section class="page-top" aria-labelledby="page-title">
+    <div class="deco" aria-hidden="true"><Icon name="spade" size={230} /></div>
+    <h1 id="page-title" class="gold-title">{page.title}</h1>
+    <p class="page-tagline">{page.subtitle}</p>
+    <div class="mark"><Ornament /></div>
+  </section>
+
+  <section class="versions" aria-label={page.versionsLabel}>
+    <ul class="cards" role="list">
+      {
+        cards.map(({ client, icon, picture, widths, sizes }) => {
+          const release = releases[client];
+          return (
+            <DownloadCard
+              icon={icon}
+              title={text.clients[client]}
+              line={page[client].line}
+              badge={badge(release)}
+              media={client}
+              data-release-card
+              data-client={client}
+              data-release-source={release.source}
+            >
+              <Fragment slot="media">
+                <Picture src={picture} alt={page[client].alt} formats={["avif", "webp"]} fallbackFormat="webp" widths={[...widths]} sizes={sizes} loading="eager" decoding="async" />
+              </Fragment>
+              <OsSwitch lang={lang} label={page[client].osLabel} />
+              {panelsOf(release).map((panel) => (
+                <ReleaseFacts lang={lang} client={client} system={panel.system} panel={panel.panel} file={panel.file} siblings={panel.siblings} releasesUrl={release.releasesUrl} />
+              ))}
+            </DownloadCard>
+          );
+        })
+      }
+
+      <DownloadCard icon="globe" title={text.clients.browser} line={page.browser.line} badge={{ text: page.browser.badge, good: true }} media="browser">
+        <Fragment slot="media">
+          <Picture
+            src={browserSheetOnline}
+            alt={page.browser.alt}
+            formats={["avif", "webp"]}
+            fallbackFormat="webp"
+            widths={[480, 720, 1056]}
+            sizes={fullWidth}
+            loading="lazy"
+            decoding="async"
+          />
+        </Fragment>
+        <p class="more">{page.browser.more}</p>
+        <div class="foot">
+          <Button href={links.game} variant="outline" block {...newTab}>
+            {page.browser.play}
+            <Icon name="arrow-up-right" size={18} />
+            <NewTab lang={lang} />
+          </Button>
+        </div>
+      </DownloadCard>
+
+      <DownloadCard icon="android" title={page.android.title} media="soon" tone="soon">
+        <div slot="media" class="phone" aria-hidden="true">
+          <Image class="back" src={cardBack} alt="" width={52} />
+          <Image class="face" src={aceOfHearts} alt="" width={52} densities={[1, 2]} format="webp" loading="lazy" decoding="async" />
+        </div>
+        <span class="soon-tag"><Icon name="soon" size={18} stroke={1.8} />{page.android.comingSoon}</span>
+      </DownloadCard>
+    </ul>
+  </section>
+
+  <section class="notes" aria-label={page.notesLabel}>
+    <div class="note">
+      <Icon name="shield" size={24} />
+      <p>{page.notes.unsigned}</p>
+    </div>
+    <div class="note">
+      <Icon name="code" size={24} />
+      <p>
+        {page.notes.olderBefore}<a class="link-inline" href={links.releases.desktop} {...newTab}>{page.notes.olderDesktop}<NewTab lang={lang} /></a>{page.notes.olderAnd}<a class="link-inline" href={links.releases.terminal} {...newTab}>{page.notes.olderTerminal}<NewTab lang={lang} /></a>{page.notes.olderEnd}
+      </p>
+    </div>
+  </section>
+
+  <MottoBand lang={lang} />
+</Base>
+
+<script>
+  import "../scripts/os-switch.ts";
+</script>
+
+<style>
+  /* The page's title and tagline sit over the big faint spade. */
+  .deco {
+    position: absolute;
+    right: 40px;
+    top: 30px;
+    opacity: 0.1;
+    color: var(--spade-faint);
+  }
+
+  h1,
+  .page-tagline {
+    position: relative;
+  }
+
+  .mark {
+    margin-top: 4px;
+  }
+
+  .versions {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 16px var(--gutter) 48px;
+  }
+
+  .cards {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 24px;
+  }
+
+  .more {
+    color: var(--ink-soft);
+  }
+
+  .foot {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .phone {
+    box-sizing: content-box;
+    width: 120px;
+    height: 210px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    border: 2px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    background: color-mix(in srgb, var(--felt-shade) 66.7%, transparent);
+  }
+
+  .phone :global(img) {
+    flex: none;
+    width: 52px;
+    height: auto;
+  }
+
+  /* The design's card back is 52 x 150: an SVG with no intrinsic ratio is as high as the browser's default object size, and the pictures were drawn so. */
+  .phone :global(.back) {
+    height: 150px;
+    transform: rotate(-10deg) translateX(8px);
+  }
+
+  .phone :global(.face) {
+    transform: rotate(8deg) translateX(-8px);
+  }
+
+  /* The design's 52 px is inside the border, which makes the tag 55 px high. */
+  .soon-tag {
+    box-sizing: content-box;
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--soon-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink-soft);
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .notes {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 0 var(--gutter) 40px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  .note {
+    display: flex;
+    gap: 14px;
+    padding: 20px 22px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  .note :global(svg) {
+    flex: none;
+    color: var(--gold);
+  }
+
+  .note p {
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 600px) {
+    .cards,
+    .notes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .deco {
+      display: none;
+    }
+  }
+</style>

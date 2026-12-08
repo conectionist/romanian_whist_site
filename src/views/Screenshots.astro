@@ -1,0 +1,207 @@
+---
+import { getImage } from "astro:assets";
+import Clip from "../components/Clip.astro";
+import ScreenshotGrid, { type Tile } from "../components/ScreenshotGrid.astro";
+import ScreenshotViewer from "../components/ScreenshotViewer.astro";
+import { clientOrder, clips, screenshots } from "../data/screenshots";
+import Base from "../layouts/Base.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang);
+const page = text.screenshots;
+
+// A tile's picture is as wide as its box: one column up to 721 px, two up to 1047, then three, none wider than 376 px.
+// A terminal picture stands whole in the 16:10 box, so it is as wide as the box is high: 0.632 of that.
+const coverSizes =
+  "(max-width: 600px) calc(100vw - 34px), (max-width: 721px) calc(100vw - 98px), (max-width: 1047px) calc((100vw - 124px) / 2), (max-width: 1279px) calc((100vw - 150px) / 3), 376px";
+const wholeSizes =
+  "(max-width: 600px) calc((100vw - 34px) * 0.632), (max-width: 721px) calc((100vw - 98px) * 0.632), (max-width: 1047px) calc((100vw - 124px) * 0.316), (max-width: 1279px) calc((100vw - 150px) * 0.2107), 238px";
+const coverWidths = [400, 600, 900, 1200];
+const wholeWidths = [240, 360, 540, 812];
+// The first row is what the visitor sees without scrolling.
+const eagerCount = 3;
+
+const tiles: Tile[] = await Promise.all(
+  screenshots.map(async (shot, index) => {
+    const whole = shot.client === "terminal";
+    const thumbnail = { src: shot.picture, widths: whole ? wholeWidths : coverWidths, sizes: whole ? wholeSizes : coverSizes };
+    const [avif, webp, full] = await Promise.all([
+      getImage({ ...thumbnail, format: "avif" }),
+      getImage({ ...thumbnail, format: "webp" }),
+      // The one full-size picture: the tile's link and the viewer's picture.
+      getImage({ src: shot.picture, format: "webp" }),
+    ]);
+    return {
+      id: shot.id,
+      client: shot.client,
+      caption: page.captions[shot.caption],
+      foreign: lang === "en" ? shot.foreign : undefined,
+      href: full.src,
+      avifSet: avif.srcSet.attribute,
+      webpSet: webp.srcSet.attribute,
+      fallback: webp.srcSet.values[webp.srcSet.values.length - 1].url,
+      sizes: thumbnail.sizes,
+      width: shot.picture.width,
+      height: shot.picture.height,
+      eager: index < eagerCount,
+    };
+  }),
+);
+
+const filters = [
+  { id: "all", label: page.all, count: screenshots.length },
+  ...clientOrder.map((client) => ({ id: client, label: text.clients[client], count: screenshots.filter((shot) => shot.client === client).length })),
+];
+---
+
+<Base lang={lang} page="screenshots">
+  <section class="page-top" aria-labelledby="page-title">
+    <h1 id="page-title" class="gold-title">{page.title}</h1>
+    <p class="page-tagline">{page.subtitle}</p>
+    <div class="filters" role="group" aria-label={page.filterLabel}>
+      {
+        filters.map((filter) => (
+          <button class="chip" type="button" data-filter={filter.id} aria-pressed={filter.id === "all" ? "true" : "false"}>
+            {filter.label}{" "}
+            <span class="count">{filter.count}</span>
+          </button>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="gallery" aria-label={page.gridLabel}>
+    <ScreenshotGrid lang={lang} tiles={tiles} />
+  </section>
+
+  <section class="motion" aria-labelledby="motion-title">
+    <div class="title">
+      <span class="rule" aria-hidden="true"></span>
+      <h2 id="motion-title">{page.motion}</h2>
+      <span class="rule end" aria-hidden="true"></span>
+    </div>
+    <div class="clips">
+      {clips[lang].map((clip) => <Clip lang={lang} client={clip.client} webm={clip.webm} mp4={clip.mp4} poster={clip.poster} caption={page.clips[clip.client]} />)}
+    </div>
+  </section>
+
+  <ScreenshotViewer lang={lang} />
+</Base>
+
+<script>
+  import "../scripts/screenshot-filter.ts";
+  import "../scripts/screenshot-viewer.ts";
+  import "../scripts/clips.ts";
+</script>
+
+<style>
+  .page-top {
+    padding-bottom: 28px;
+  }
+
+  /* Shown only once the script in <head> has run: without it every picture is there and there is nothing to pick. */
+  .filters {
+    display: none;
+    margin-top: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 5px;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  :global(html[data-os]) .filters {
+    display: flex;
+  }
+
+  .chip {
+    min-height: var(--target);
+    padding: 0 22px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    cursor: pointer;
+    background: transparent;
+    color: var(--ink-soft);
+  }
+
+  .chip[aria-pressed="true"] {
+    background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+    color: var(--button-ink);
+  }
+
+  .chip:not([aria-pressed="true"]):hover {
+    color: var(--ink-strong);
+  }
+
+  /* A lighter weight, and 80% of its filter's colour: at the design's 75% it is under 4.5:1 on the felt behind the filters. */
+  .count {
+    font-weight: 400;
+    color: color-mix(in srgb, currentcolor 80%, transparent);
+  }
+
+  .gallery {
+    max-width: var(--width-wide);
+    margin: 0 auto;
+    padding: 24px var(--gutter) 56px;
+  }
+
+  .motion {
+    max-width: var(--width-wide);
+    margin: 0 auto;
+    padding: 16px var(--gutter) 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 70%, transparent));
+  }
+
+  .rule.end {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 70%, transparent), transparent);
+  }
+
+  h2 {
+    font-family: var(--font-script);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 34px;
+    color: var(--ink-tagline);
+  }
+
+  .clips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px;
+  }
+
+  @media (max-width: 600px) {
+    :global(html[data-os]) .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      border-radius: 24px;
+    }
+
+    .chip {
+      padding: 0 10px;
+    }
+  }
+</style>

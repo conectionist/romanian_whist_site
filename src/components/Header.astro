@@ -1,0 +1,267 @@
+---
+import Icon from "./Icon.astro";
+import LanguageMenu from "./LanguageMenu.astro";
+import NewTab from "./NewTab.astro";
+import { links } from "../data/links";
+import { leavesSite, newTab } from "../data/new-tab";
+import { pagePaths, type PageId } from "../data/pages";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** The page shown, or none on a 404 page. */
+  current: PageId | null;
+}
+
+const { lang, current } = Astro.props;
+const site = Astro.site?.origin ?? null;
+const text = t(lang).header;
+const items = [
+  { label: text.play, href: links.game, current: false },
+  ...(["downloads", "screenshots", "about"] as const).map((id) => ({
+    label: text[id],
+    href: localizedPath(lang, pagePaths[id]),
+    current: id === current,
+  })),
+];
+---
+
+<header class="site-header">
+  <a class="brand" href={localizedPath(lang, pagePaths.home)}>
+    <Icon name="spade" size={34} />
+    <span class="brand-name">{t(lang).brand}</span>
+  </a>
+  <nav class="nav" aria-label={text.navLabel}>
+    <ul class="nav-links" role="list">
+      {
+        items.map((item) => (
+          <li>
+            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
+              {item.label}
+              {leavesSite(item.href, site) && <NewTab lang={lang} />}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <LanguageMenu lang={lang} path={current ? pagePaths[current] : pagePaths.home} />
+    <div class="menu">
+      <button class="menu-button" type="button" hidden aria-expanded="false" aria-controls="site-menu" data-disclosure>
+        <Icon name="menu" size={20} class="when-closed" />
+        <Icon name="close" size={20} class="when-open" />
+        <span class="menu-label">{text.menu}</span>
+      </button>
+      <details name="site-header">
+        <summary class="menu-button">
+          <Icon name="menu" size={20} class="when-closed" />
+          <Icon name="close" size={20} class="when-open" />
+          <span class="menu-label">{text.menu}</span>
+        </summary>
+        <div class="menu-panel" id="site-menu">
+          <ul role="list">
+            {
+              items.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
+                    {item.label}
+                    {leavesSite(item.href, site) && <NewTab lang={lang} />}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </details>
+    </div>
+  </nav>
+</header>
+
+<script>
+  import "../scripts/disclosure.ts";
+</script>
+
+<style>
+  .site-header {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    min-height: var(--header-height);
+    padding: 10px var(--gutter);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 24px;
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    background: var(--header-bg);
+    color: var(--ink-strong);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--target);
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .brand :global(svg) {
+    color: var(--gold);
+  }
+
+  .brand-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 23px;
+    white-space: nowrap;
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 4px 24px;
+  }
+
+  .nav-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 30px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nav-link {
+    display: block;
+    padding: 10px 0 8px;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .nav-link:hover {
+    color: var(--gold-text);
+  }
+
+  .nav-link[aria-current] {
+    color: var(--gold-text);
+    border-bottom-color: var(--gold);
+  }
+
+  .menu {
+    display: none;
+  }
+
+  .menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: var(--target);
+    min-height: var(--target);
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-strong);
+    font-size: 16px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .menu-button::-webkit-details-marker {
+    display: none;
+  }
+
+  .menu-button :global(.when-open),
+  .menu-button[aria-expanded="true"] :global(.when-closed),
+  details[open] > .menu-button :global(.when-closed) {
+    display: none;
+  }
+
+  .menu-button[aria-expanded="true"] :global(.when-open),
+  details[open] > .menu-button :global(.when-open) {
+    display: block;
+  }
+
+  .menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    padding: 6px 16px 14px;
+    background: var(--menu-phone-bg);
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    box-shadow: 0 18px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .menu-panel ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .menu-panel a {
+    display: flex;
+    align-items: center;
+    /* The design's rows are 52 px and the rule under each is one more. */
+    box-sizing: content-box;
+    min-height: 52px;
+    padding: 0 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 15%, transparent);
+    color: var(--ink-strong);
+    font-size: 18px;
+    text-decoration: none;
+  }
+
+  .menu-panel li:last-child a {
+    border-bottom: 0;
+  }
+
+  .menu-panel a[aria-current] {
+    color: var(--gold-text);
+  }
+
+  @media (max-width: 880px) {
+    .nav-links {
+      display: none;
+    }
+
+    .menu {
+      display: block;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .brand {
+      gap: 8px;
+    }
+
+    .brand :global(svg) {
+      width: 28px;
+      height: 28px;
+    }
+
+    .brand-name {
+      font-size: 20px;
+    }
+
+    .nav {
+      gap: 6px;
+    }
+
+    .menu-button {
+      padding: 0;
+    }
+
+    .menu-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>

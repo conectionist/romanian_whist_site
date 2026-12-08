@@ -1,0 +1,42 @@
+---
+interface Props {
+  as?: "div" | "section" | "article" | "li";
+  class?: string;
+  /** The Android card is muted: no shadow, a grey border and a darker ground. */
+  tone?: "default" | "soon";
+  /** Stacks what is inside from top to bottom, and fills the height of the row it is in. */
+  column?: boolean;
+  /** A box that holds a list which opens over its edge must not clip it. */
+  overflow?: "hidden" | "visible";
+}
+
+const { as: Tag = "div", class: className, tone = "default", column = false, overflow = "hidden", ...rest } = Astro.props;
+---
+
+<Tag class:list={["panel", { soon: tone === "soon", column, visible: overflow === "visible" }, className]} {...rest}><slot /></Tag>
+
+<style>
+  .panel {
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .visible {
+    overflow: visible;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The grey of the "soon" border at 78%, which is the design's 0.35. */
+  .soon {
+    border-color: color-mix(in srgb, var(--soon-border) 78%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--android-top) 80%, transparent), color-mix(in srgb, var(--android-bottom) 90%, transparent));
+    box-shadow: none;
+  }
+</style>

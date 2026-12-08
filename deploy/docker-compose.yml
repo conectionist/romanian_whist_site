@@ -1,0 +1,24 @@
+# The Romanian Whist website from its published image, behind the proxy that holds ports 80 and 443.
+# Put this file beside a .env made from .env.example, then: docker compose pull && docker compose up -d
+name: whist-site
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  site:
+    image: ghcr.io/conectionist/romanian_whist_site:${SITE_TAG:?set SITE_TAG in .env, such as 1.0}
+    restart: unless-stopped
+    # The proxy holds ports 80 and 443 and the certificates, so the site serves plain HTTP and needs no
+    # volume and no right to bind a low port. Caddy writes only to /tmp, /data and /config.
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SITE_ADDRESS: ":80"
+    # On the loopback address only: the proxy runs on the machine's own network and reaches the site
+    # there, and nothing else can.
+    ports: ["${SITE_LISTEN:-127.0.0.1:8081}:80"]
+    logging: *logging

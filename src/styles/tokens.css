@@ -1,0 +1,81 @@
+:root {
+  --felt: #0b2a1e;
+  --felt-glow: rgba(46, 120, 78, 0.5);
+  --felt-glow-home: rgba(46, 120, 78, 0.55);
+  --felt-shade-top: #061811;
+  --felt-shade: rgba(5, 20, 14, 0.9);
+
+  --gold: #e2b65a;
+  --gold-text: #f0cd7a;
+  --gold-hover: #ffe3a3;
+  --gold-pale: #f8e1a0;
+  /* Lighter than the design's #b98a33, which is under 3:1 on the felt behind the titles. */
+  --gold-deep: #d6ab52;
+  --gold-warm: #c8963b;
+  --button-top: #f6da8f;
+  --button-bottom: #d4a347;
+  --button-ink: #1d1a0e;
+
+  --ink-strong: #f3ead6;
+  --ink: #e9e1cd;
+  --ink-tagline: #efe4c8;
+  --ink-soft: #c3cdbd;
+  --ink-muted: #b9c4b3;
+  /* Lighter than the design's #a9b5a6, which is under 4.5:1 on the felt behind the text. */
+  --ink-faint: #b1bdae;
+  --ink-warm: #d9cfb8;
+  --ink-motto: #e2d6b8;
+  --ink-dim: #e3dccb;
+  --good: #9fdcb3;
+  --bad: #f2a58e;
+
+  --panel-top: #143426;
+  --panel-bottom: #081c14;
+  --panel: linear-gradient(180deg, rgba(20, 52, 38, 0.88), rgba(8, 28, 20, 0.94));
+  --panel-border: rgba(226, 182, 90, 0.42);
+  --soon-border: rgba(169, 181, 166, 0.45);
+  --header-bg: rgba(5, 20, 14, 0.72);
+  --footer-bg: rgba(4, 16, 11, 0.85);
+  --menu-bg: #0d2c20;
+  --menu-phone-bg: #08201a;
+  --terminal-bg: #161b22;
+  --thumb-bg: #0a1f16;
+  --spade-faint: #7fcf9a;
+  --android: #3ddc84;
+  --android-top: #10281e;
+  --android-bottom: #081812;
+  --motto-top: #18281e;
+  --motto-bottom: #0a1610;
+  --backdrop: #030c08;
+  --fan-glow: #f4d68c;
+  --warn: #f5b971;
+  --warn-title: #f8cf9a;
+  --warn-text: #e9dcc6;
+  --focus: #f8e1a0;
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-script: "Cormorant Garamond", Georgia, serif;
+  --font-body: "Alegreya Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+
+  --width-content: 1180px;
+  --width-wide: 1280px;
+  --gutter: 48px;
+  --header-height: 76px;
+  --target: 44px;
+
+  --radius-pill: 999px;
+  --radius-panel: 18px;
+  --radius-note: 12px;
+  --radius-picture: 10px;
+  --shadow-card: 0 22px 44px rgba(0, 0, 0, 0.35);
+  --shadow-frame: 0 28px 60px rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 16px 30px rgba(0, 0, 0, 0.45);
+  --shadow-hero-card: 0 16px 22px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 600px) {
+  :root {
+    --gutter: 16px;
+  }
+}

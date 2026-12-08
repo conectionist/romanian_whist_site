@@ -1,0 +1,87 @@
+---
+import NewTab from "./NewTab.astro";
+import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const credits = t(lang).about.credits;
+// The names of the work and its licences, and Google's sentence, are English, on the Romanian page too.
+const foreign = lang === "ro" ? "en" : undefined;
+---
+
+<dl class="credits">
+  <div class="row">
+    <dt>{credits.cards.label}</dt>
+    <dd><a class="link-inline" href={links.credits.cards} hreflang="en" lang={foreign} {...newTab}>{credits.cards.link}<NewTab lang={lang} /></a>{credits.cards.after}</dd>
+  </div>
+  <div class="row">
+    <dt>{credits.fonts.label}</dt>
+    <dd>{credits.fonts.before}<a class="link-inline" href={links.credits.fonts} hreflang="en" lang={foreign} {...newTab}>{credits.fonts.link}<NewTab lang={lang} /></a>{credits.fonts.after}</dd>
+  </div>
+  <div class="row">
+    <dt>{credits.portraits.label}</dt>
+    <dd>{credits.portraits.text}</dd>
+  </div>
+  <div class="row">
+    <dt>{credits.android.label}</dt>
+    <dd lang={foreign}>{credits.android.before}<a class="link-inline" href={links.credits.android} hreflang="en" {...newTab}>{credits.android.link}<NewTab lang={lang} /></a>{credits.android.after}</dd>
+  </div>
+</dl>
+
+<style>
+  .credits {
+    container-type: inline-size;
+    margin: 0;
+    padding: 4px 22px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 6px 22px;
+    padding: 16px 0;
+  }
+
+  .row + .row {
+    border-top: 1px solid color-mix(in srgb, var(--gold) 15%, transparent);
+  }
+
+  dt {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  /*
+   * A label beside its sentence leaves the sentence 262 px less than the box, so below 620 px of box the label goes above it.
+   * The media query does the same for a phone in a browser that has no container queries.
+   */
+  @container (width < 620px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

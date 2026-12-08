@@ -1,0 +1,161 @@
+---
+import Icon from "./Icon.astro";
+import { formatSize } from "../i18n/format";
+import { t, type Lang } from "../i18n";
+import type { ReleaseFile } from "../data/releases";
+
+interface Row {
+  file: ReleaseFile;
+  /** The panel that describes this file, as os-switch.ts names it. */
+  panel: string;
+}
+
+interface Props {
+  lang: Lang;
+  /** The list's id: the arrow controls it. */
+  id: string;
+  /** The system's name, for the arrow's label. */
+  system: string;
+  /** The file this button downloads. */
+  file: ReleaseFile;
+  rows: Row[];
+}
+
+const { lang, id, system, file, rows } = Astro.props;
+const text = t(lang).downloads;
+const facts = (of: ReleaseFile) => ({ "data-file": of.name, "data-size": of.size, "data-sha256": of.sha256 ?? undefined });
+---
+
+<div class="split">
+  <div class="pill">
+    <a class="main" href={file.url} {...facts(file)}>
+      <Icon name="download" size={20} />
+      <slot />
+    </a>
+    <button class="arrow" type="button" aria-expanded="false" aria-controls={id} aria-label={text.otherDownloads.replace("{os}", system)} data-disclosure>
+      <Icon name="chevron-down" size={18} />
+    </button>
+  </div>
+  <ul class="list" id={id} data-split-list role="list" hidden>
+    {
+      rows.map((row) => (
+        <li>
+          <a class="row" href={row.file.url} data-panel={row.panel} aria-current={row.file === file ? "true" : undefined} {...facts(row.file)}>
+            <span class="format">{text.formats[row.file.format as "appimage" | "tarball"] ?? row.file.name}</span>
+            <span class="size">{formatSize(row.file.size, lang)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .split {
+    position: relative;
+  }
+
+  /* The pill's radius is half its height of 52 px, not 999 px: a label that wraps grows it into a rounded box instead of cutting its lines' corners. */
+  .pill {
+    display: flex;
+    border-radius: 26px;
+    background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
+    color: var(--button-ink);
+    box-shadow:
+      0 8px 22px color-mix(in srgb, var(--button-bottom) 25%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .pill:hover {
+    filter: brightness(1.07);
+  }
+
+  .main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 12px 20px;
+    border-radius: 26px;
+    color: var(--button-ink);
+    font-weight: 700;
+    font-size: 18px;
+    text-decoration: none;
+  }
+
+  .main:hover {
+    color: var(--button-ink);
+  }
+
+  /* The arrow is the end of the pill, and exists only once the script in <head> has run: without it the files are listed one by one. */
+  .arrow {
+    display: none;
+    flex: none;
+    width: 52px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid color-mix(in srgb, var(--button-ink) 25%, transparent);
+    border-radius: 0 26px 26px 0;
+    background: transparent;
+    color: var(--button-ink);
+    cursor: pointer;
+  }
+
+  :global(html[data-os]) .arrow {
+    display: flex;
+  }
+
+  :global(html[data-os]) .main {
+    border-radius: 26px 0 0 26px;
+  }
+
+  .arrow[aria-expanded="true"] :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .list {
+    position: absolute;
+    z-index: 4;
+    left: 0;
+    right: 0;
+    top: calc(100% + 8px);
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    background: var(--menu-bg);
+    box-shadow: var(--shadow-menu);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 10px;
+    color: var(--ink-strong);
+    text-decoration: none;
+  }
+
+  .row:hover,
+  .row[aria-current] {
+    color: var(--ink-strong);
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+  }
+
+  .format {
+    font-weight: 700;
+  }
+
+  .size {
+    font-size: 15px;
+    color: var(--ink-muted);
+  }
+</style>

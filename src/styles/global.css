@@ -1,0 +1,161 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--felt);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+ * The felt: a glow near the top, a darkening towards the foot, and the texture, over the base. The
+ * glow's height is a length: a share of a tall phone page would reach down behind the text.
+ */
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  background-color: var(--felt);
+  background-image:
+    radial-gradient(ellipse 70% 600px at 50% 100px, var(--felt-glow), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--felt-shade-top) 25%, transparent), var(--felt-shade)),
+    url("../assets/textures/felt.webp");
+  background-size: auto, auto, 420px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+body.glow-home {
+  background-image:
+    radial-gradient(ellipse 70% 600px at 70% 100px, var(--felt-glow-home), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--felt-shade-top) 25%, transparent), var(--felt-shade)),
+    url("../assets/textures/felt.webp");
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+/* A display set by a class would otherwise show an element that has the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--gold-text);
+}
+
+a:hover {
+  color: var(--gold-hover);
+}
+
+/* A link whose box is as high as its line is a 44 px target; the equal negative margin keeps the text where the design has it. */
+.link-target {
+  padding-block: calc((var(--target) - 1lh) / 2);
+  margin-block: calc((var(--target) - 1lh) / -2);
+}
+
+/*
+ * A link inside a sentence is an inline box, as high as its letters (1em in this font) and not as the
+ * line, so the padding that makes it a 44 px target is measured from the letters.
+ */
+.link-inline {
+  padding-block: calc((var(--target) - 1em) / 2);
+  margin-block: calc((var(--target) - 1em) / -2);
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The gold of the headings: a gradient clipped to the letters, over a plain gold for a browser that can't clip. */
+.gold-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(48px, 6vw, 76px);
+  line-height: 1.05;
+  color: var(--gold);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .gold-title {
+    background: linear-gradient(180deg, var(--gold-pale) 0%, var(--gold) var(--gold-middle, 55%), var(--gold-deep) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.page-top {
+  position: relative;
+  max-width: var(--width-content);
+  margin: 0 auto;
+  padding: 72px var(--gutter) 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .page-top {
+    padding-top: 44px;
+  }
+}
+
+/* The line under a page's title. */
+.page-tagline {
+  font-family: var(--font-script);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 30px;
+  color: var(--ink-tagline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

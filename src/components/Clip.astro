@@ -1,0 +1,120 @@
+---
+import Icon from "./Icon.astro";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** Which of the two sets the clip's width: the desktop one is the wider. */
+  client: "desktop" | "terminal";
+  webm: string;
+  mp4: string;
+  poster: ImageMetadata;
+  caption: string;
+}
+
+const { lang, client, webm, mp4, poster, caption } = Astro.props;
+const text = t(lang).screenshots;
+const captionId = `clip-${client}-caption`;
+const stateId = `clip-${client}-state`;
+---
+
+<figure class:list={["clip", client]}>
+  <div class="stage">
+    {/* The controls are the browser's until the script has its own button: without it, they are all there is. */}
+    <video
+      muted
+      loop
+      playsinline
+      preload="none"
+      controls
+      poster={poster.src}
+      width={poster.width}
+      height={poster.height}
+      aria-labelledby={captionId}
+      data-clip
+    >
+      <source src={webm} type="video/webm" />
+      <source src={mp4} type="video/mp4" />
+    </video>
+    <button
+      class="pause"
+      type="button"
+      hidden
+      aria-labelledby={`${stateId} ${captionId}`}
+      data-clip-button
+      data-label-pause={text.clipPause}
+      data-label-play={text.clipPlay}
+    >
+      <span id={stateId} class="visually-hidden" data-clip-state>{text.clipPause}</span>
+      <Icon class="to-pause" name="pause" size={18} />
+      <Icon class="to-play" name="play" size={18} />
+    </button>
+  </div>
+  <figcaption id={captionId}>{caption}</figcaption>
+</figure>
+
+<style>
+  /* The design's 520 and 340 px are the widths inside the padding and the border. */
+  .clip {
+    box-sizing: content-box;
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    background: color-mix(in srgb, var(--panel-bottom) 90%, transparent);
+  }
+
+  .desktop {
+    flex: 1.6 1 520px;
+  }
+
+  .terminal {
+    flex: 1 1 340px;
+  }
+
+  .stage {
+    position: relative;
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-picture);
+  }
+
+  /* Drawn like the viewer's round buttons: the design's 44 px is inside the 1 px border. */
+  .pause {
+    box-sizing: content-box;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--ink-strong);
+    cursor: pointer;
+  }
+
+  .pause :global(.to-play),
+  .pause[data-paused] :global(.to-pause) {
+    display: none;
+  }
+
+  .pause[data-paused] :global(.to-play) {
+    display: block;
+  }
+
+  figcaption {
+    padding: 12px 6px 4px;
+    font-size: 15px;
+    color: var(--ink-muted);
+  }
+</style>

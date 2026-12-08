@@ -1,0 +1,237 @@
+---
+import { getImage } from "astro:assets";
+import foreheadRound from "../assets/screenshots/desktop-forehead-round.png";
+import Credits from "../components/Credits.astro";
+import NewTab from "../components/NewTab.astro";
+import PlayerTable from "../components/PlayerTable.astro";
+import RepoList from "../components/RepoList.astro";
+import RulesSteps from "../components/RulesSteps.astro";
+import ScoreTable from "../components/ScoreTable.astro";
+import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
+import { pagePaths } from "../data/pages";
+import Base from "../layouts/Base.astro";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const page = t(lang).about;
+const to = (section: string) => localizedPath(lang, `${pagePaths.about}#${section}`);
+
+const chips = [
+  { section: "game", label: page.game.title },
+  { section: "rules", label: page.rules.title },
+  { section: "opponents", label: page.players.toc },
+  { section: "source", label: page.source.title },
+];
+
+// The picture is as wide as the frame's inside: about half the row where the text sits beside it,
+// and the whole row, less the frame's padding and border, where it doesn't.
+const sizes = "(max-width: 600px) calc(100vw - 50px), (max-width: 1033px) calc(100vw - 114px), (max-width: 1179px) calc(50vw - 37px), 553px";
+// The picture is drawn up to 919 px wide, which a screen of three times the density asks 2757 px of: the widths go up to the source's own 1920 px, no further.
+const widths = [480, 720, 1106, 1440, 1920];
+const [avif, webp] = await Promise.all([
+  getImage({ src: foreheadRound, widths, sizes, format: "avif" }),
+  getImage({ src: foreheadRound, widths, sizes, format: "webp" }),
+]);
+const fallback = webp.srcSet.values[webp.srcSet.values.length - 1].url;
+---
+
+<Base lang={lang} page="about">
+  <section class="page-top" aria-labelledby="page-title">
+    <h1 id="page-title" class="gold-title">{page.title}</h1>
+    <p class="page-tagline">{page.subtitle}</p>
+    <nav class="toc" aria-label={page.tocLabel}>
+      {chips.map((chip) => <a class="chip" href={to(chip.section)}>{chip.label}</a>)}
+    </nav>
+  </section>
+
+  <section id="game" class="block game" aria-labelledby="game-title">
+    <div class="text">
+      <h2 id="game-title">{page.game.title}</h2>
+      {page.game.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+    </div>
+    <figure class="frame">
+      <picture>
+        <source type="image/avif" srcset={avif.srcSet.attribute} sizes={sizes} />
+        <source type="image/webp" srcset={webp.srcSet.attribute} sizes={sizes} />
+        <img src={fallback} alt={page.game.alt} width={foreheadRound.width} height={foreheadRound.height} loading="eager" decoding="async" />
+      </picture>
+      <figcaption>{page.game.caption}</figcaption>
+    </figure>
+  </section>
+
+  <section id="rules" class="block rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">{page.rules.title}</h2>
+    <div class="columns">
+      <RulesSteps lang={lang} />
+      <ScoreTable lang={lang} />
+    </div>
+    <p class="detail">{page.rules.detail.before}<a class="link-inline" href={links.rules} hreflang="en" {...newTab}>{page.rules.detail.link}<NewTab lang={lang} /></a>{page.rules.detail.after}</p>
+  </section>
+
+  {/* The table's box is the region this heading names, and two regions with one name fail axe, so the section has no name of its own. */}
+  <section id="opponents" class="block stack">
+    <div class="heading">
+      <h2 id="opponents-title">{page.players.title}</h2>
+      <p class="sub">{page.players.subtitle}</p>
+    </div>
+    <PlayerTable lang={lang} labelledby="opponents-title" />
+  </section>
+
+  <section id="source" class="block stack" aria-labelledby="source-title">
+    <div class="heading">
+      <h2 id="source-title">{page.source.title}</h2>
+      <p class="sub wide">{page.source.subtitle}</p>
+    </div>
+    <RepoList lang={lang} />
+  </section>
+
+  <section id="credits" class="block stack last" aria-labelledby="credits-title">
+    <h2 id="credits-title">{page.credits.title}</h2>
+    <Credits lang={lang} />
+  </section>
+</Base>
+
+<style>
+  /* The design's line height for this page's text; the title and the tagline set their own. */
+  section {
+    line-height: 1.55;
+  }
+
+  .page-top {
+    padding-bottom: 24px;
+  }
+
+  .page-tagline {
+    max-width: 760px;
+    line-height: 1.25;
+  }
+
+  .toc {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  /* The design's 44 px is inside the border. */
+  .chip {
+    box-sizing: content-box;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target);
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .chip:hover {
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+  }
+
+  .block {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 48px var(--gutter);
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* The last section is the page's foot. */
+  .last {
+    padding-bottom: 88px;
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 38px;
+    color: var(--ink-strong);
+  }
+
+  .heading {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sub {
+    color: var(--ink-soft);
+  }
+
+  .sub.wide {
+    max-width: 760px;
+  }
+
+  .game {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 40px;
+  }
+
+  .text {
+    flex: 1 1 400px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .text p {
+    color: var(--ink-soft);
+  }
+
+  /* The design's 480 px is inside the padding and the border. */
+  .frame {
+    box-sizing: content-box;
+    flex: 1 1 480px;
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    background: color-mix(in srgb, var(--panel-bottom) 90%, transparent);
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.4);
+  }
+
+  .frame img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-picture);
+  }
+
+  figcaption {
+    padding: 10px 6px 2px;
+    font-size: 14px;
+    color: var(--ink-faint);
+  }
+
+  .rules {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .detail {
+    font-size: 15px;
+    color: var(--ink-faint);
+  }
+</style>

@@ -1,0 +1,58 @@
+{
+  "desktop": {
+    "tag_name": "v2.6.0",
+    "published_at": "2026-12-06T22:10:32Z",
+    "html_url": "https://github.com/conectionist/romanian_whist_desktop/releases/tag/v2.6.0",
+    "assets": [
+      {
+        "name": "romanian_whist_desktop-2.6.0-linux-x86_64.AppImage",
+        "size": 38578680,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.6.0/romanian_whist_desktop-2.6.0-linux-x86_64.AppImage",
+        "digest": "sha256:ed8beb4315113768087d32f89b3230e1096d263ad0c486e391f1cbd5fe60a36e"
+      },
+      {
+        "name": "romanian_whist_desktop-2.6.0-linux.tar.gz",
+        "size": 39903017,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.6.0/romanian_whist_desktop-2.6.0-linux.tar.gz",
+        "digest": "sha256:98dbb2869d533c1f69480c87a3c66c7a4702aa76e155dac1a75f5b18686d3252"
+      },
+      {
+        "name": "romanian_whist_desktop-2.6.0-macos.tar.gz",
+        "size": 35482452,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.6.0/romanian_whist_desktop-2.6.0-macos.tar.gz",
+        "digest": "sha256:db970907d5c37c6dff8d33dc19b156478131b3be66c6c806abc3cd1326d6894c"
+      },
+      {
+        "name": "romanian_whist_desktop-2.6.0-windows.zip",
+        "size": 26849573,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.6.0/romanian_whist_desktop-2.6.0-windows.zip",
+        "digest": "sha256:78f637075a7b8ad4afa1e5944f2ec6a6fdb2bdbb1e2720aee868a90ac240ae7c"
+      }
+    ]
+  },
+  "terminal": {
+    "tag_name": "v2.5.7",
+    "published_at": "2026-11-24T11:21:49Z",
+    "html_url": "https://github.com/conectionist/romanian_whist_terminal/releases/tag/v2.5.7",
+    "assets": [
+      {
+        "name": "terminal_romanian_whist-2.5.7-linux",
+        "size": 612760,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_terminal/releases/download/v2.5.7/terminal_romanian_whist-2.5.7-linux",
+        "digest": "sha256:3a3b7e3aa507d0dee6baf860b6bd6b0db3d38518b3dadcb29ea40d2b80e2805d"
+      },
+      {
+        "name": "terminal_romanian_whist-2.5.7-macos",
+        "size": 449120,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_terminal/releases/download/v2.5.7/terminal_romanian_whist-2.5.7-macos",
+        "digest": "sha256:38cf42296e165963aa53222817cba88b5a2859ff4b01ccc674c09f7ab988f286"
+      },
+      {
+        "name": "terminal_romanian_whist-2.5.7-windows.exe",
+        "size": 331776,
+        "browser_download_url": "https://github.com/conectionist/romanian_whist_terminal/releases/download/v2.5.7/terminal_romanian_whist-2.5.7-windows.exe",
+        "digest": "sha256:c4292821ab79f1a1d2efd6bd638555558062f94f722ba209504331a97e98546f"
+      }
+    ]
+  }
+}

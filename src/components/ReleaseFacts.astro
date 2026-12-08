@@ -1,0 +1,171 @@
+---
+import Button from "./Button.astro";
+import Icon from "./Icon.astro";
+import NewTab from "./NewTab.astro";
+import SplitButton from "./SplitButton.astro";
+import { newTab } from "../data/new-tab";
+import { formatSize } from "../i18n/format";
+import { t, type Lang } from "../i18n";
+import type { Client, ReleaseFile, System } from "../data/releases";
+
+interface Props {
+  lang: Lang;
+  client: Client;
+  system: System;
+  /** The panel's name: the system, with "-2" for its second file. */
+  panel: string;
+  /** The file this panel is for; none when the release has no file for the system. */
+  file: ReleaseFile | null;
+  /** Every file of the system, each with its panel's name. */
+  siblings: { file: ReleaseFile; panel: string }[];
+  /** Where a system with no file sends the visitor. */
+  releasesUrl: string;
+}
+
+const { lang, client, system, panel, file, siblings, releasesUrl } = Astro.props;
+const text = t(lang).downloads;
+const osName = text.os[system];
+const several = siblings.length > 1;
+const named = file !== null && several && file.format !== "other" ? text.formats[file.format] : null;
+// The first of a system's files is the button's; a second is told apart by its format.
+const first = siblings[0]?.file === file;
+
+const label = text.downloadFor.replace("{os}", osName) + (system === "macos" ? ` ${text.experimental}` : "");
+const startKey = client === "desktop" ? (system === "linux" ? (file?.format === "tarball" ? "tarball" : "appimage") : system) : system;
+const start = client === "desktop" ? text.desktop.starts[startKey as keyof typeof text.desktop.starts] : text.terminal.starts[system];
+const warning = client === "desktop" ? text.desktop.mac : text.terminal.mac;
+const facts = file ? { "data-file": file.name, "data-size": file.size, "data-sha256": file.sha256 ?? undefined } : {};
+---
+
+<div class="download" data-panel={panel} data-system={system}>
+  {
+    system === "macos" && (
+      <div class="warning" role="note">
+        <Icon name="warning" size={22} stroke={1.8} />
+        <div class="words">
+          <strong>{text.macTitle}</strong>
+          <span>{warning}</span>
+        </div>
+      </div>
+    )
+  }
+  {
+    file === null ? (
+      <Button block href={releasesUrl} {...newTab}>
+        <Icon name="download" size={20} slot="icon" />
+        {text.fromGitHub}
+        <NewTab lang={lang} />
+      </Button>
+    ) : several ? (
+      <SplitButton lang={lang} id={`more-${client}-${panel}`} system={osName} file={file} rows={siblings}>
+        <span>
+          {label}
+          {named && <span class:list={["format", { alone: first }]}>{` · ${named}`}</span>}
+        </span>
+      </SplitButton>
+    ) : (
+      <Button block href={file.url} {...facts}>
+        <Icon name="download" size={20} slot="icon" />
+        {label}
+      </Button>
+    )
+  }
+  {
+    file && (
+      <dl class="facts">
+        <dt>{text.file}</dt>
+        <dd class="file">
+          <span class="name">{file.name}</span>
+          <span class="size">{` · ${formatSize(file.size, lang)}`}</span>
+        </dd>
+        {file.sha256 && (
+          <>
+            <dt>{text.sha256}</dt>
+            <dd class="sha">{file.sha256}</dd>
+          </>
+        )}
+        <dt>{text.start}</dt>
+        <dd>{start}</dd>
+      </dl>
+    )
+  }
+</div>
+
+<style>
+  .download {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .warning {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--radius-note);
+    border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+    background: color-mix(in srgb, var(--warn) 9%, transparent);
+  }
+
+  .warning :global(svg) {
+    flex: none;
+    margin-top: 2px;
+    color: var(--warn);
+  }
+
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  strong {
+    font-size: 15px;
+    color: var(--warn-title);
+  }
+
+  .words span {
+    font-size: 14px;
+    color: var(--warn-text);
+  }
+
+  .facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  dt {
+    color: var(--gold);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .name {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  /* The size follows the name onto a new line whole, not split between its number and its unit. */
+  .size {
+    white-space: nowrap;
+  }
+
+  .sha {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* With no script every file is listed on its own, and the format tells two of a system apart. */
+  :global(html[data-os]) .format.alone {
+    display: none;
+  }
+</style>

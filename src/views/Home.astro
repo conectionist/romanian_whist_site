@@ -1,0 +1,248 @@
+---
+import { Picture } from "astro:assets";
+import desktopRoBidding from "../assets/screenshots/desktop-ro-bidding.png";
+import desktopYourTurn from "../assets/screenshots/desktop-your-turn.png";
+import Button from "../components/Button.astro";
+import CardFan from "../components/CardFan.astro";
+import FeatureList from "../components/FeatureList.astro";
+import HowToPlay from "../components/HowToPlay.astro";
+import Icon from "../components/Icon.astro";
+import NewTab from "../components/NewTab.astro";
+import Ornament from "../components/Ornament.astro";
+import PlatformBand from "../components/PlatformBand.astro";
+import { links } from "../data/links";
+import { newTab } from "../data/new-tab";
+import { pagePaths } from "../data/pages";
+import Base from "../layouts/Base.astro";
+import { localizedPath, t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang);
+const home = text.home;
+const lines = home.titleLines;
+const clients = [
+  { icon: "monitor", label: text.clients.desktop },
+  { icon: "terminal", label: text.clients.terminal },
+  { icon: "globe", label: text.clients.browser },
+] as const;
+const screenshot = lang === "en" ? desktopYourTurn : desktopRoBidding;
+---
+
+<Base lang={lang} page="home">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="intro">
+      <h1 id="hero-title" class="gold-title">
+        {
+          lines.map((line, index) => (
+            <>
+              <span>{line}</span>
+              {index < lines.length - 1 ? " " : ""}
+            </>
+          ))
+        }
+      </h1>
+      <Ornament size="large" />
+      <p class="tagline">{home.tagline}</p>
+      <p class="lead">{home.intro}</p>
+      <div class="actions">
+        <Button href={links.game} {...newTab}><Icon name="play" size={18} slot="icon" />{home.playOnline}<NewTab lang={lang} /></Button>
+        <Button href={localizedPath(lang, pagePaths.downloads)} variant="outline"><Icon name="download" size={20} slot="icon" />{home.download}</Button>
+      </div>
+      <ul class="clients" role="list" aria-label={home.availableAs}>
+        {
+          clients.map((client) => (
+            <li>
+              <Icon name={client.icon} size={20} />
+              {client.label}
+            </li>
+          ))
+        }
+        <li class="soon">
+          <Icon name="android" size={20} />
+          {home.androidSoon}
+        </li>
+      </ul>
+    </div>
+    <CardFan />
+  </section>
+
+  <FeatureList lang={lang} />
+
+  <section class="look" aria-labelledby="look-title">
+    <h2 id="look-title">{home.lookTitle}</h2>
+    <figure class="frame">
+      <Picture
+        src={screenshot}
+        alt={home.lookAlt}
+        formats={["avif", "webp"]}
+        fallbackFormat="webp"
+        widths={[480, 720, 1062, 1440, 1920]}
+        sizes="(max-width: 600px) calc(100vw - 54px), (max-width: 1180px) calc(100vw - 118px), 1062px"
+        loading="lazy"
+        decoding="async"
+      />
+      <figcaption>
+        <span>{home.lookCaption}</span>
+        <a class="link-target" href={localizedPath(lang, pagePaths.screenshots)}>{home.moreShots}<Icon name="arrow-right" size={16} /></a>
+      </figcaption>
+    </figure>
+  </section>
+
+  <HowToPlay lang={lang} />
+  <PlatformBand lang={lang} />
+</Base>
+
+<style>
+  .hero {
+    max-width: var(--width-wide);
+    margin: 0 auto;
+    padding: 72px var(--gutter) 56px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 40px;
+  }
+
+  .intro {
+    flex: 1 1 460px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 22px;
+  }
+
+  .gold-title {
+    font-size: clamp(60px, 7.4vw, 108px);
+    line-height: 0.98;
+    letter-spacing: -0.5px;
+    --gold-middle: 52%;
+  }
+
+  /* One word a line, as the design breaks it. */
+  .gold-title span {
+    display: block;
+  }
+
+  .tagline {
+    font-family: var(--font-script);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 36px;
+    line-height: 1.15;
+    color: var(--ink-tagline);
+  }
+
+  .lead {
+    max-width: 470px;
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 6px;
+  }
+
+  .clients {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 26px;
+    font-size: 14px;
+    color: var(--ink-warm);
+  }
+
+  .clients li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .clients :global(svg) {
+    color: var(--gold);
+  }
+
+  /* The robot is a client to come: muted like the other text of its kind. */
+  .clients .soon {
+    color: var(--ink-faint);
+  }
+
+  .clients .soon :global(svg) {
+    color: inherit;
+  }
+
+  .look {
+    max-width: var(--width-content);
+    margin: 0 auto;
+    padding: 24px var(--gutter) 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .look h2 {
+    font-family: var(--font-script);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 34px;
+    text-align: center;
+    color: var(--ink-tagline);
+  }
+
+  .frame {
+    margin: 0;
+    width: 100%;
+    padding: 10px;
+    border-radius: var(--radius-panel);
+    border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--panel-top) 90%, transparent), color-mix(in srgb, var(--panel-bottom) 95%, transparent));
+    box-shadow: var(--shadow-frame);
+  }
+
+  .frame :global(picture) {
+    display: block;
+  }
+
+  .frame :global(img) {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-picture);
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 14px 8px 4px;
+    font-size: 15px;
+    color: var(--ink-muted);
+  }
+
+  figcaption a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (max-width: 600px) {
+    .hero {
+      padding-top: 44px;
+    }
+  }
+</style>

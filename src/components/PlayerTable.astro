@@ -1,0 +1,139 @@
+---
+import { computerPlayers, inTwoLines } from "../data/computer-players";
+import { t, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  /** The id of the heading that names the box. */
+  labelledby: string;
+}
+
+const { lang, labelledby } = Astro.props;
+const { columns, rows } = t(lang).about.players;
+// The box is focusable, so that the keyboard can scroll it where its table is wider than it is.
+---
+
+<div class="box" role="region" aria-labelledby={labelledby} tabindex="0" data-scroll-x>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{columns.name}</th>
+        <th scope="col">{columns.how}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        computerPlayers.map((player) => {
+          const { name, how } = rows[player.id];
+          const lines = player.nameInTwoLines ? inTwoLines(name) : null;
+          return (
+            <tr>
+              <th scope="row">
+                {lines ? (
+                  <>
+                    <span class="first">{lines[0]}</span>{" "}
+                    <span class="rest">{lines[1]}</span>
+                  </>
+                ) : (
+                  name
+                )}
+              </th>
+              <td>{how}</td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .box {
+    --line: color-mix(in srgb, var(--gold) 15%, transparent);
+    /* The table's layout follows the room the box has, not the window's width, so it is asked of the box. */
+    container-type: inline-size;
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+  }
+
+  table {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+
+  thead tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  }
+
+  /* The last row keeps a line of the same height, so that the box is as high as the design's. */
+  tbody tr {
+    border-bottom: 1px solid var(--line);
+  }
+
+  tbody tr:last-child {
+    border-bottom-color: transparent;
+  }
+
+  th {
+    padding: 12px 22px;
+    text-align: left;
+    color: var(--ink-strong);
+  }
+
+  td {
+    padding: 12px 22px;
+    color: var(--ink-soft);
+  }
+
+  /* The design's 240 px is inside the cell's padding. */
+  thead th {
+    box-sizing: content-box;
+    padding: 14px 22px;
+    font-size: 13px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  thead th:first-child {
+    width: 240px;
+  }
+
+  /* The line between the columns is drawn inside the second column's cells, so that it takes no room: a border would move them. */
+  thead th:last-child,
+  td {
+    box-shadow: inset 1px 0 0 var(--line);
+  }
+
+  /*
+   * Where the box is narrower than the 620 px the table asks for, the table fits it instead of scrolling: the first column is as
+   * wide as its longest name, the grouped name is in two lines, and the descriptions wrap. Enlarged text scrolls the box.
+   */
+  @container (width < 620px) {
+    table {
+      min-width: 0;
+    }
+
+    thead th:first-child {
+      width: 1px;
+    }
+
+    thead th,
+    tbody th,
+    td {
+      padding-inline: 16px;
+    }
+
+    tbody th {
+      white-space: nowrap;
+    }
+
+    .rest {
+      display: block;
+    }
+  }
+</style>
