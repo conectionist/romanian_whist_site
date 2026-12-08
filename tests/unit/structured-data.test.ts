@@ -23,7 +23,7 @@ describe("the structured data of Home", () => {
       isAccessibleForFree: true,
       license: ["https://www.gnu.org/licenses/agpl-3.0.html", "https://www.gnu.org/licenses/gpl-3.0.html"],
       downloadUrl: "https://example.test/site/en/downloads/",
-      potentialAction: { "@type": "PlayAction", target: "https://whist.akdscloud.eu" },
+      potentialAction: { "@type": "PlayAction", target: "https://online.ewhist.ro/?lang=en" },
     });
   });
 
@@ -42,7 +42,7 @@ describe("the structured data of Home", () => {
       isAccessibleForFree: true,
       license: ["https://www.gnu.org/licenses/agpl-3.0.html", "https://www.gnu.org/licenses/gpl-3.0.html"],
       downloadUrl: "https://example.test/site/downloads/",
-      potentialAction: { "@type": "PlayAction", target: links.game },
+      potentialAction: { "@type": "PlayAction", target: "https://online.ewhist.ro/?lang=ro" },
     });
   });
 

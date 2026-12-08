@@ -1,12 +1,11 @@
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { PHONE, WIDE } from "./support/mockup";
-import { address, expect, langs, test } from "./support/site";
+import { address, expect, gameAddress, langs, test } from "./support/site";
 import type { Page } from "@playwright/test";
 
 // The expected text is the dictionaries', so a changed word is changed once.
 const dictionaries = { en, ro };
-const GAME = "https://whist.akdscloud.eu";
 
 const screenshots = { en: "desktop-your-turn", ro: "desktop-ro-bidding" } as const;
 
@@ -40,7 +39,7 @@ for (const lang of langs) {
       await expect(hero.getByText(home.tagline, { exact: true })).toBeVisible();
       await expect(hero.getByText(home.intro, { exact: true })).toBeVisible();
       // The game opens in a new tab, and the link says so after its text.
-      await expect(hero.getByRole("link", { name: `${home.playOnline} ${dictionaries[lang].newTab}`, exact: true })).toHaveAttribute("href", GAME);
+      await expect(hero.getByRole("link", { name: `${home.playOnline} ${dictionaries[lang].newTab}`, exact: true })).toHaveAttribute("href", gameAddress[lang]);
       await expect(hero.getByRole("link", { name: home.download, exact: true })).toHaveAttribute("href", address(lang, "/downloads/"));
     });
 
@@ -53,7 +52,7 @@ for (const lang of langs) {
       expect(data.name).toBe(text.brand);
       expect(data.url).toBe(await page.locator('link[rel="canonical"]').getAttribute("href"));
       expect(data.downloadUrl).toBe(new URL(address(lang, "/downloads/"), data.url).href);
-      expect(data.potentialAction).toEqual({ "@type": "PlayAction", target: GAME });
+      expect(data.potentialAction).toEqual({ "@type": "PlayAction", target: gameAddress[lang] });
       expect(new URL(data.image).pathname).toBe(`/og/${lang}.jpg`);
     });
 
@@ -116,7 +115,7 @@ for (const lang of langs) {
       await expect(band.getByRole("heading", { level: 2 })).toHaveText(home.bandTitle);
       await expect(band.getByRole("link", { name: home.bandDesktop })).toHaveAttribute("href", address(lang, "/downloads/"));
       await expect(band.getByRole("link", { name: home.bandTerminal })).toHaveAttribute("href", address(lang, "/downloads/"));
-      await expect(band.getByRole("link", { name: home.bandBrowser })).toHaveAttribute("href", GAME);
+      await expect(band.getByRole("link", { name: home.bandBrowser })).toHaveAttribute("href", gameAddress[lang]);
       await expect(band.getByRole("link")).toHaveCount(3);
       const android = band.getByText(home.bandAndroid, { exact: true });
       await expect(android).toBeVisible();

@@ -49,7 +49,7 @@ const screenshot = lang === "en" ? desktopYourTurn : desktopRoBidding;
       <p class="tagline">{home.tagline}</p>
       <p class="lead">{home.intro}</p>
       <div class="actions">
-        <Button href={links.game} {...newTab}><Icon name="play" size={18} slot="icon" />{home.playOnline}<NewTab lang={lang} /></Button>
+        <Button href={links.game[lang]} {...newTab}><Icon name="play" size={18} slot="icon" />{home.playOnline}<NewTab lang={lang} /></Button>
         <Button href={localizedPath(lang, pagePaths.downloads)} variant="outline"><Icon name="download" size={20} slot="icon" />{home.download}</Button>
       </div>
       <ul class="clients" role="list" aria-label={home.availableAs}>

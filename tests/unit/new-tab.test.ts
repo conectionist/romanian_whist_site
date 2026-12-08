@@ -7,6 +7,7 @@ describe("leavesSite", () => {
   it.each([
     ["an https address on another origin", "https://github.com/o/r", SITE, true],
     ["an http address on another origin", "http://github.com/o/r", SITE, true],
+    ["an address on another origin with a query, as the game's is", "https://online.example/?lang=ro", SITE, true],
     ["a protocol-relative address on another origin", "//github.com/o/r", SITE, true],
     ["an address on the same host with another port", "https://whist.example:8443/", SITE, true],
     ["an address on the same host with another scheme", "http://whist.example/", SITE, true],

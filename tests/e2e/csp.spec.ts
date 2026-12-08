@@ -3,7 +3,7 @@ import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { tags } from "../../tools/check_links.mjs";
 import { expectInlineCodeRefused } from "./support/csp";
-import { address, answerOutsiders, everyPage, expect, langs, test } from "./support/site";
+import { address, answerOutsiders, everyPage, expect, gameAddress, gameHost, langs, test } from "./support/site";
 
 // The preview server sends no header, so what a page says in its own <meta> is the only policy these pages have.
 for (const { url } of everyPage) {
@@ -35,7 +35,7 @@ for (const lang of langs) {
     const asked: { url: string; headers: Record<string, string> }[] = [];
     // Tried before the route that answers outsiders, which it hands each request on to.
     await context.route(
-      (url) => url.hostname === "whist.akdscloud.eu",
+      (url) => url.hostname === gameHost,
       async (route) => {
         asked.push({ url: route.request().url(), headers: await route.request().allHeaders() });
         await route.fallback();
@@ -45,8 +45,8 @@ for (const lang of langs) {
     for (const link of [page.locator(".nav-links").getByRole("link", { name: text.header.play }), page.locator("section.hero").getByRole("link", { name: text.home.playOnline })]) {
       asked.length = 0;
       const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);
-      await expect(popup).toHaveURL("https://whist.akdscloud.eu/");
-      expect(asked.map((request) => request.url)).toEqual(["https://whist.akdscloud.eu/"]);
+      await expect(popup).toHaveURL(gameAddress[lang]);
+      expect(asked.map((request) => request.url)).toEqual([gameAddress[lang]]);
       expect(asked[0].headers.referer, "the Referer header").toBeUndefined();
       expect(asked[0].headers["user-agent"], "the headers are the whole request's").toBeDefined();
       await popup.close();

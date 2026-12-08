@@ -17,6 +17,17 @@ export const SWIPE_DISTANCE = 48;
 export const DRAG_SLOP = 10;
 
 /**
+ * The page counts as zoomed in from this scale, a zoom a visitor can see and would pan. A brush of a second
+ * finger leaves a few percent, which is no zoom, and must not turn the swipes off.
+ */
+export const ZOOMED_FROM = 1.15;
+
+/** Whether a page at the visual viewport's `scale`, or at none when the browser has no such viewport, is zoomed in. */
+export function isZoomedIn(scale: number | undefined): boolean {
+  return scale !== undefined && scale >= ZOOMED_FROM;
+}
+
+/**
  * Which picture a touch that moved by (dx, dy) leads to: a swipe to the left shows the next one,
  * a swipe to the right the previous one. A short one, or one that is more up and down than
  * sideways, as a scroll is, leads nowhere.

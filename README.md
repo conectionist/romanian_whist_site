@@ -221,7 +221,7 @@ Each client is its own repository, and all of them are built on one engine:
 | [`romanian_whist_desktop`](https://github.com/conectionist/romanian_whist_desktop) | The desktop client, for Windows, Linux and macOS |
 | [`romanian_whist_terminal`](https://github.com/conectionist/romanian_whist_terminal) | The terminal client |
 | [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server) | The game server for online tables |
-| [`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web) | The browser client, played at <https://whist.akdscloud.eu> |
+| [`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web) | The browser client, played at <https://online.ewhist.ro> |
 
 ## License
 

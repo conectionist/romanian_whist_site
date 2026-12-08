@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { en } from "../../src/i18n/en";
 import { PHONE } from "./support/mockup";
-import { PICK_KEY, address, answerOutsiders, expect, langs, pages, test } from "./support/site";
+import { PICK_KEY, address, answerOutsiders, expect, gameAddress, langs, pages, test } from "./support/site";
 
 const words = {
   ro: { nav: "Principal", language: "Limba: română", menu: "Meniu", links: { downloads: "Descărcări", screenshots: "Imagini", about: "Despre" }, play: "Joacă online" },
@@ -35,7 +35,7 @@ for (const lang of langs) {
       for (const [key, label] of Object.entries(words[lang].links)) {
         await expect(nav.locator(".nav-links").getByRole("link", { name: label })).toHaveAttribute("href", address(lang, `/${key}/`));
       }
-      await expect(nav.locator(".nav-links").getByRole("link", { name: words[lang].play })).toHaveAttribute("href", "https://whist.akdscloud.eu");
+      await expect(nav.locator(".nav-links").getByRole("link", { name: words[lang].play })).toHaveAttribute("href", gameAddress[lang]);
       await expect(page.locator(".site-header .brand")).toHaveAttribute("href", address(lang, "/"));
       await expect(nav.locator(".lang-button:not([hidden]) .code")).toHaveText(lang.toUpperCase());
     });
@@ -209,7 +209,7 @@ test.describe("at 390 px", () => {
 
   for (const lang of langs) {
     const { play, menu: menuName, nav } = words[lang];
-    const game = "https://whist.akdscloud.eu/";
+    const game = gameAddress[lang];
 
     test(`${address(lang, "/")}: Enter on the menu's Play Online opens a new tab, shuts the menu and gives the button the focus`, async ({ page, context, baseURL, browserName }) => {
       test.skip(browserName === "firefox", "Firefox does not draw a keyboard ring on a button that script focuses while the tab it opened has the focus");
@@ -260,7 +260,7 @@ test.describe("at 390 px", () => {
         const before = page.url();
 
         const [popup] = await Promise.all([context.waitForEvent("page"), tap(page, panel.getByRole("link", { name: play }))]);
-        await expect(popup).toHaveURL("https://whist.akdscloud.eu/");
+        await expect(popup).toHaveURL(gameAddress[lang]);
         await expect(menu).toHaveAttribute("aria-expanded", "false");
         await expect(panel).toBeHidden();
         expect(page.url()).toBe(before);
