@@ -100,15 +100,16 @@ Actions tab, where **force** builds even when nothing is new:
 
 1. It finds the newest version tag, `v1.0.0` and so on, and takes that tag's code.
 2. It runs the published image of that version and runs `tools/check_downloads.mjs` against it,
-   which exits 0 when every link is the latest release's and 1 when a link or a file is wrong, as
-   the links are when a client has released since the image was built. It exits 2 when it could not
-   check, because a page, GitHub or a file did not answer, and then the run fails and builds nothing.
-3. On 1, the version's image is built again, strictly (`RELEASES_STRICT=1`), tried with the smoke
+   which exits 0 when every link is the latest release's and 20 when a link or a file is wrong, as
+   the links are when a client has released since the image was built. Any other code means it could
+   not check (a page, GitHub or a file gave no answer that says anything, or the tool itself failed),
+   and then the run fails and builds nothing.
+3. On 20, the version's image is built again, strictly (`RELEASES_STRICT=1`), tried with the smoke
    script and the download check, and only then pushed as `X.Y.Z` and `X.Y`, both of the newest
    version. An older version is not refreshed any more.
-4. On 0, it looks at the live site with the same tool. Exit 1 fails the run with the reminder to
-   update the server, since GitHub writes to the owner about a failed run, and exit 2 fails it with
-   a message that the site could not be checked, which does not say it is behind.
+4. On 0, it looks at the live site with the same tool. Exit 20 fails the run with the reminder to
+   update the server, since GitHub writes to the owner about a failed run, and any other code fails
+   it with a message that the site could not be checked, which does not say it is behind.
 
 The server does not update itself. After a refresh, in the site's folder on the server:
 `docker compose pull && docker compose up -d`.
@@ -145,7 +146,7 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
 | `node tools/make_og.mjs` | Takes the two sharing pictures, `public/og/ro.jpg` and `public/og/en.jpg`, from two pages that only the dev server has, `src/og/`. It starts and stops the dev server, and needs Chromium. Run it again, and commit the pictures, when Home's title or tagline changes |
 | `npm run releases:update` | Refreshes `src/data/releases.fallback.json`, the answer the build uses when GitHub can't be asked |
-| `npm run check:downloads` | Checks the built Downloads pages against GitHub: every download link is a file of the latest release, with its size and digest, and answers. It needs the network. `node tools/check_downloads.mjs --url http://127.0.0.1:8000` checks a running site. It exits 0 when all is right, 1 when a link or a file is wrong, and 2 when it could not check (a page, GitHub or a file did not answer) |
+| `npm run check:downloads` | Checks the built Downloads pages against GitHub: every download link is a file of the latest release, with its size and digest, and answers. It needs the network. `node tools/check_downloads.mjs --url http://127.0.0.1:8000` checks a running site. It exits 0 when all is right and 20 when a link or a file is wrong (a file that answers 404 or 410, or with another length); any other code means it could not check, as when GitHub refuses a request |
 
 Every script runs Astro through `tools/astro.mjs`, which caps the image step at two threads, so a
 build doesn't take every core, and gives the build a local address (`SITE_URL`,

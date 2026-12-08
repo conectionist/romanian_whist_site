@@ -81,7 +81,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The published image, run as the server runs it. If a client has released since it was built, its download
-      # links are no longer the latest release's and the check exits 1. Any other failure is no verdict on the image.
+      # links are no longer the latest release's and the check exits 20. Any other code is no verdict on the image.
       # The files go into the summary from the steps below, once.
       - name: Is the published image current?
         id: gate
@@ -101,11 +101,11 @@ jobs:
           docker rm -f published
           rebuild=false
           live=false
-          if [ "$code" = 1 ]; then
+          if [ "$code" = 20 ]; then
             rebuild=true
             echo "A client has released since the image of $VERSION was built, so it is built again." | tee -a "$GITHUB_STEP_SUMMARY"
           elif [ "$code" != 0 ]; then
-            echo "::error title=The published image could not be checked::tools/check_downloads.mjs exited $code: it could not read a page, ask GitHub or reach a file. That says nothing of whether the image of $VERSION is current, so nothing was built."
+            echo "::error title=The published image could not be checked::tools/check_downloads.mjs exited $code, which is not its verdict that links are wrong: it could not read a page, ask GitHub or reach a file, or it failed. That says nothing of whether the image of $VERSION is current, so nothing was built."
             exit 1
           elif [ "$FORCE" = true ]; then
             rebuild=true
@@ -193,7 +193,7 @@ jobs:
           cache-from: type=gha,scope=site
 
       # The image is current, so the server is what can be behind. The failure is the owner's reminder: GitHub
-      # writes to them when a scheduled run fails. Exit 1 is the site behind; any other failure is no verdict on it.
+      # writes to them when a scheduled run fails. Exit 20 is the site behind; any other code is no verdict on it.
       - name: Is the live site on the published image?
         if: steps.gate.outputs.live == 'true'
         env:
@@ -202,7 +202,7 @@ jobs:
         run: |
           code=0
           node tools/check_downloads.mjs --url "$SITE_URL" || code=$?
-          if [ "$code" = 1 ]; then
+          if [ "$code" = 20 ]; then
             echo "::error title=The live site is behind the published image::$SITE_URL does not show the latest releases, though the published image does. On the server, in the site's folder, run docker compose pull, then docker compose up -d (after a new minor version, set SITE_TAG in .env to its line, such as 1.1, first)."
             exit 1
           elif [ "$code" != 0 ]; then

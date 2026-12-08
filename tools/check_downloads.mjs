@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks the Downloads pages against the latest releases on GitHub: node tools/check_downloads.mjs [DIR | --url BASE].
 // Every download link must be a file of its release, with its name, address, size and digest, and must answer.
-// Exits 0 when all is right, 1 when a link or a file is wrong, 2 when it could not check. GITHUB_TOKEN raises GitHub's limit.
+// Exit 0: all right. 20: a link or a file is wrong. Any other code: it could not check. GITHUB_TOKEN raises GitHub's limit.
 
 import { appendFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -38,9 +38,10 @@ export function pageFacts(html) {
 }
 
 /**
- * What the pages get wrong against the releases, as lines: `problems`, and `unchecked` for a file whose address
- * did not answer at all, which says nothing of the file. `pages` are { name, html }; `releases` is each
- * client's release as release-fetch.ts trims it; `head` answers { status, size } for a file's address.
+ * What the pages get wrong against the releases, as lines: `problems`, and `unchecked` for an answer that says
+ * nothing of the file: no answer, a refusal, a server error, or no Content-Length. Only a 404 or 410, or a length
+ * that is not GitHub's size, is a finding. `pages` are { name, html }; `releases` is each client's release as
+ * release-fetch.ts trims it; `head` answers { status, size } for a file's address, with a size of null for no header.
  */
 export async function problemsOf({ pages, releases, head }) {
   const problems = [];
@@ -109,8 +110,12 @@ export async function problemsOf({ pages, releases, head }) {
       unchecked.push(`${file.name} did not answer: ${error.message}`);
       continue;
     }
-    if (answer.status !== 200) {
+    if (answer.status === 404 || answer.status === 410) {
       problems.push(`${file.name} answers ${answer.status}`);
+    } else if (answer.status !== 200) {
+      unchecked.push(`${file.name} answers ${answer.status}, which says nothing of the file`);
+    } else if (answer.size === null) {
+      unchecked.push(`${file.name} answers with no Content-Length`);
     } else if (answer.size !== file.size) {
       problems.push(`${file.name} answers with ${answer.size} bytes, GitHub says ${file.size}`);
     }
@@ -118,9 +123,12 @@ export async function problemsOf({ pages, releases, head }) {
   return { problems, unchecked };
 }
 
-/** A wrong link or file is a finding even when another file could not be reached; only a clean run with a gap is not a verdict. */
+/**
+ * 20 for a wrong link or file, even when another file could not be reached; 2 for a clean run with a gap, which is no verdict.
+ * Node exits 1 itself when the script fails before main runs, so 1 is not a finding.
+ */
 export function exitCodeOf({ problems, unchecked }) {
-  return problems.length > 0 ? 1 : unchecked.length > 0 ? 2 : 0;
+  return problems.length > 0 ? 20 : unchecked.length > 0 ? 2 : 0;
 }
 
 /** Every file of both releases, one row each, as a Markdown table: client, release, file name, size and digest. */
@@ -131,9 +139,11 @@ export function releaseFiles(releases) {
   return ["| Client | Release | File | Bytes | Digest |", "|---|---|---|---|---|", ...rows].join("\n");
 }
 
-async function headOf(url) {
+/** What a HEAD request to a file says: its status, and its length, or null when the answer names none. */
+export async function headOf(url) {
   const response = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(30_000) });
-  return { status: response.status, size: Number(response.headers.get("content-length")) };
+  const length = response.headers.get("content-length");
+  return { status: response.status, size: length === null ? null : Number(length) };
 }
 
 async function main() {
@@ -192,9 +202,9 @@ async function main() {
   console.log(
     code === 0
       ? `Every download link of the ${pages.length} pages is a file of the latest release, and the files answer.`
-      : code === 1
+      : code === 20
         ? `${result.problems.length} problems.`
-        : `${result.unchecked.length} files could not be reached, so the check is no verdict.`,
+        : `${result.unchecked.length} files gave no answer that says anything of them, so the check is no verdict.`,
   );
   return code;
 }

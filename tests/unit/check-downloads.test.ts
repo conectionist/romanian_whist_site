@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { exitCodeOf, pageFacts, problemsOf, releaseFiles } from "../../tools/check_downloads.mjs";
+import { createServer } from "node:http";
+import { exitCodeOf, headOf, pageFacts, problemsOf, releaseFiles } from "../../tools/check_downloads.mjs";
 import { trimRelease, type Release } from "../../src/data/release-fetch";
 import { mapFiles, systems, type Client } from "../../src/data/release-files";
 
@@ -28,7 +29,7 @@ function page(change: (html: string) => string = (html) => html, from = releases
 }
 
 /** Every file answers with its size, unless a test says otherwise. */
-const answering = (change: (url: string) => { status: number; size: number } | undefined = () => undefined) => async (url: string) => {
+const answering = (change: (url: string) => { status: number; size: number | null } | undefined = () => undefined) => async (url: string) => {
   const size = Object.values(releases).flatMap((one) => one.assets).find((asset) => asset.browser_download_url === url)?.size ?? 0;
   return change(url) ?? { status: 200, size };
 };
@@ -56,35 +57,84 @@ describe("pageFacts", () => {
   });
 });
 
+describe("what a file's answer says", () => {
+  const windows = "romanian_whist_desktop-2.3.0-windows.zip";
+  const only = (answer: { status: number; size: number | null }) => answering((address) => (address.endsWith(windows) ? answer : undefined));
+
+  it.each([404, 410])("takes a %i as a finding: the file is gone", async (status) => {
+    const result = await found(page(), only({ status, size: 0 }));
+    expect(result.problems).toEqual([`${windows} answers ${status}`]);
+    expect(result.unchecked).toEqual([]);
+    expect(exitCodeOf(result)).toBe(20);
+  });
+
+  it("takes a 200 with another length than GitHub's as a finding", async () => {
+    const result = await found(page(), only({ status: 200, size: 5 }));
+    expect(result.problems).toEqual([`${windows} answers with 5 bytes, GitHub says 30934012`]);
+    expect(exitCodeOf(result)).toBe(20);
+  });
+
+  it.each([403, 429, 500, 503])("takes a %i as no verdict: GitHub refused, which says nothing of the file", async (status) => {
+    const result = await found(page(), only({ status, size: 0 }));
+    expect(result.problems).toEqual([]);
+    expect(result.unchecked).toEqual([`${windows} answers ${status}, which says nothing of the file`]);
+    expect(exitCodeOf(result)).toBe(2);
+  });
+
+  it("takes a 200 with no Content-Length as no verdict, not as a file of no bytes", async () => {
+    const result = await found(page(), only({ status: 200, size: null }));
+    expect(result.problems).toEqual([]);
+    expect(result.unchecked).toEqual([`${windows} answers with no Content-Length`]);
+    expect(exitCodeOf(result)).toBe(2);
+  });
+
+  it("takes a request that threw or timed out as no verdict", async () => {
+    const hangsUp = async (address: string) => {
+      if (address.endsWith(windows)) {
+        throw new Error("timed out");
+      }
+      return answering()(address);
+    };
+    expect(exitCodeOf(await found(page(), hangsUp))).toBe(2);
+  });
+});
+
+describe("headOf", () => {
+  it("tells an answer with no Content-Length from one of 0 bytes", async () => {
+    const server = createServer((request, response) => {
+      response.writeHead(request.url === "/empty" ? 200 : 503, request.url === "/empty" ? { "content-length": "0" } : {});
+      response.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    try {
+      expect(await headOf(`${origin}/empty`)).toEqual({ status: 200, size: 0 });
+      expect(await headOf(`${origin}/none`)).toEqual({ status: 503, size: null });
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe("exitCodeOf", () => {
   const windows = "romanian_whist_desktop-2.3.0-windows.zip";
-  const unreachable = async (address: string) => {
-    if (address.endsWith(windows)) {
-      throw new Error("timed out");
-    }
-    return answering()(address);
-  };
+  const refused = answering((address) => (address.endsWith(windows) ? { status: 429, size: 0 } : undefined));
   const older = { ...releases, desktop: { ...releases.desktop, tag_name: "v2.1.2", published_at: "2026-11-25T00:00:00Z" } };
 
   it("is 0 when every link is the latest release's and every file answers", async () => {
     expect(exitCodeOf(await found(page()))).toBe(0);
   });
 
-  it("is 1 when the pages' links are not the latest release's, as the image of a version that a client has since released over", async () => {
-    expect(exitCodeOf(await found(page(), answering(), older))).toBe(1);
+  it("is 20, a code Node never uses itself, when the pages' links are not the latest release's, as the image of a version that a client has since released over", async () => {
+    expect(exitCodeOf(await found(page(), answering(), older))).toBe(20);
   });
 
-  it("is 1 for a file that answers with a wrong status or another size", async () => {
-    expect(exitCodeOf(await found(page(), answering((address) => (address.endsWith(windows) ? { status: 404, size: 0 } : undefined))))).toBe(1);
-    expect(exitCodeOf(await found(page(), answering((address) => (address.endsWith(windows) ? { status: 200, size: 5 } : undefined))))).toBe(1);
+  it("is 2 when only a file's answer said nothing, so that the check is no verdict on the pages", async () => {
+    expect(exitCodeOf(await found(page(), refused))).toBe(2);
   });
 
-  it("is 2 when a file could not be reached and nothing else is wrong, which says nothing of the pages", async () => {
-    expect(exitCodeOf(await found(page(), unreachable))).toBe(2);
-  });
-
-  it("is 1 when the links are wrong, whether or not a file could be reached", async () => {
-    expect(exitCodeOf(await found(page(), unreachable, older))).toBe(1);
+  it("is 20 when the links are wrong, whether or not a file's answer said anything", async () => {
+    expect(exitCodeOf(await found(page(), refused, older))).toBe(20);
   });
 });
 
