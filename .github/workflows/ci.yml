@@ -307,13 +307,21 @@ jobs:
       ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')))
       || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+    # One publish at a time, in the same queue as the daily refresh, so that neither moves a version's tag under the other.
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
 
       - uses: docker/setup-buildx-action@v4
 
@@ -323,7 +331,36 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push the image
+      # Built here and run before anything is pushed. The push below takes the same inputs, so every layer comes from the
+      # builder's cache: what is pushed is what was tried.
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ needs.docker.outputs.tags }}
+          labels: ${{ needs.docker.outputs.labels }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            SITE_COMMIT=${{ needs.docker.outputs.commit }}
+            RELEASES_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            RELEASES_STRICT=1
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha,scope=site
+
+      - name: Try the image before it is pushed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ needs.docker.outputs.tags }}
+        run: |
+          docker run -d --name candidate -p 127.0.0.1:8080:80 "$(printf '%s\n' "$TAGS" | head -n1)"
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
+          node tools/smoke.mjs --url http://127.0.0.1:8080 || { docker logs candidate; exit 1; }
+          node tools/check_downloads.mjs --url http://127.0.0.1:8080
+          docker rm -f candidate
+
+      - name: Push the image
         uses: docker/build-push-action@v7
         with:
           context: .

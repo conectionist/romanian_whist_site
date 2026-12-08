@@ -90,6 +90,29 @@ www.ewhist.ro {
 site says nothing of what serves it. The site sends its own headers, so the proxy adds no other.
 Check it with `node tools/smoke.mjs --url https://ewhist.ro`.
 
+### The daily refresh
+
+The release data is read when the image is built, so a client's new release reaches the site only in
+a new image. `.github/workflows/refresh.yml` runs once a day, at 03:17 UTC, and by hand from the
+Actions tab, where **force** builds even when nothing is new:
+
+1. It finds the newest version tag, `v1.0.0` and so on, and takes that tag's code.
+2. It runs the published image of that version and runs `tools/check_downloads.mjs` against it. If a
+   client has released since the image was built, the links on its Downloads page are no longer the
+   latest release's, and the check fails.
+3. If the check fails, the version's image is built again, strictly (`RELEASES_STRICT=1`), tried
+   with the smoke script and the download check, and only then pushed as `X.Y.Z` and `X.Y`.
+4. If it passes, it looks at the live site instead, and fails if the site is behind the image.
+   GitHub writes to the owner about a failed run, which is the reminder to update the server.
+
+The server does not update itself. After a refresh, in the site's folder on the server:
+`docker compose pull && docker compose up -d`.
+
+The job's summary says which of these happened, and lists every file of both releases. Nothing runs
+before the repository variable `SITE_URL` is set, or before the first version is released. GitHub
+turns a scheduled workflow off after 60 days with no activity in the repository: a push now and then
+keeps it on, and once it is off the Actions tab has a button that turns it back on.
+
 ### With Node
 
 Node 22.23.4 or later (CI and the image use 26), then `npm ci`.

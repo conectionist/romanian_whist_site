@@ -3,6 +3,7 @@
 // Every download link must be a file of its release, with its name, address, size and digest, and must answer.
 // It needs the network, so it is no part of the build; GITHUB_TOKEN raises GitHub's limit of requests.
 
+import { appendFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -116,6 +117,14 @@ export async function problemsOf({ pages, releases, head }) {
   return problems;
 }
 
+/** Every file of both releases, one row each, as a Markdown table: client, release, file name, size and digest. */
+export function releaseFiles(releases) {
+  const rows = clients.flatMap((client) =>
+    releases[client].assets.map((asset) => `| ${client} | ${releases[client].tag_name} | ${asset.name} | ${asset.size.toLocaleString("en-US")} | ${asset.digest ?? "none"} |`),
+  );
+  return ["| Client | Release | File | Bytes | Digest |", "|---|---|---|---|---|", ...rows].join("\n");
+}
+
 async function headOf(url) {
   const response = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(30_000) });
   return { status: response.status, size: Number(response.headers.get("content-length")) };
@@ -156,6 +165,12 @@ async function main() {
   const problems = await problemsOf({ pages, releases, head: headOf });
   for (const problem of problems) {
     console.error(`FAIL   ${problem}`);
+  }
+  // The files are named whether the pages are right or not, so that a run says what GitHub has.
+  const table = releaseFiles(releases);
+  console.log(`\nThe files of the latest releases:\n\n${table}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### The latest releases on GitHub\n\n${table}\n\n`);
   }
   console.log(problems.length === 0 ? `Every download link of the ${pages.length} pages is a file of the latest release, and the files answer.` : `${problems.length} problems.`);
   process.exit(problems.length === 0 ? 0 : 1);

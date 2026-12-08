@@ -8,6 +8,7 @@ export interface PageFacts {
 }
 
 export function pageFacts(html: string): PageFacts;
+export function releaseFiles(releases: Record<"desktop" | "terminal", Release>): string;
 export function problemsOf(input: {
   pages: { name: string; html: string }[];
   releases: Record<"desktop" | "terminal", Release>;

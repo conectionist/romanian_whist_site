@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pageFacts, problemsOf } from "../../tools/check_downloads.mjs";
+import { pageFacts, problemsOf, releaseFiles } from "../../tools/check_downloads.mjs";
 import { trimRelease, type Release } from "../../src/data/release-fetch";
 import { mapFiles, systems, type Client } from "../../src/data/release-files";
 
@@ -52,6 +52,23 @@ describe("pageFacts", () => {
 
   it("takes a link with no digest as having none", () => {
     expect(pageFacts('<a href="/x" data-file="x" data-size="1">x</a>').downloads).toEqual([{ href: "/x", file: "x", size: "1", sha256: null }]);
+  });
+});
+
+describe("releaseFiles", () => {
+  it("names every file of both releases", () => {
+    const rows = releaseFiles(releases).split("\n");
+    expect(rows.slice(0, 2)).toEqual(["| Client | Release | File | Bytes | Digest |", "|---|---|---|---|---|"]);
+    const wanted = (["desktop", "terminal"] as const).flatMap((client) => releases[client].assets.map((asset) => ({ client, asset })));
+    expect(rows).toHaveLength(2 + wanted.length);
+    expect(wanted.length).toBeGreaterThanOrEqual(7);
+    wanted.forEach(({ client, asset }, index) => {
+      expect(rows[2 + index]).toBe(`| ${client} | ${releases[client].tag_name} | ${asset.name} | ${asset.size.toLocaleString("en-US")} | ${asset.digest} |`);
+    });
+    expect(rows).toContain("| desktop | v2.3.0 | romanian_whist_desktop-2.3.0-windows.zip | 30,934,012 | sha256:c32344a2d19d90f5760e48b027e476188136b2b3da1871048f5c20226b50e0db |");
+    // A file GitHub gives no digest for is still named.
+    const bare = { ...releases, terminal: { ...releases.terminal, assets: releases.terminal.assets.map((asset) => ({ ...asset, digest: null })) } };
+    expect(releaseFiles(bare).split("\n").pop()).toMatch(/ \| none \|$/);
   });
 });
 
