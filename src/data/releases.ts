@@ -113,7 +113,7 @@ export async function loadReleases(dependencies: Dependencies = {}): Promise<Rel
   for (const problem of problems) {
     warn(`[releases] ${problem}`);
   }
-  // A job builds the site more than once (the build, then the one made with GitHub out of reach), and each table says which.
+  // The heading names the folder the table is about, since OUT_DIR sends a build to another one.
   const summary = [
     `### Release data for \`${env.OUT_DIR || "dist"}\``,
     "",
