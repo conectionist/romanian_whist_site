@@ -148,6 +148,7 @@ components and data files.
 | M22 | The computer players' table is 620 px wide at least, with a 240 px first column, and scrolls sideways in its box on a phone; its two columns have no line between them | Where the box is narrower than 620 px, the first column is as wide as its longest text, the grouped row's name is on two lines, and the table fits without scrolling; a thin line parts the two columns at every width; the box still scrolls when the text is enlarged | Decided by the owner, 2026-12-02, after trying the page on a phone: a phone should not need a sideways scroll ([§6.5](#65-about), [§10.2](#102-phones-and-narrow-windows)) |
 | M23 | Every link opens in the same tab | Every link that leaves the site opens in a new tab, Play Online included, and says so to a screen reader with a phrase hidden from sight; a link that downloads a file does not | Decided by the owner, 2026-12-02: a visitor expects a link to another site not to take the page away ([§12](#12-security-and-privacy), [§10.1](#101-accessible-as-built)) |
 | M24 | In the viewer, the picture's alternative text is its caption, which is also written under it | The viewer's picture has an empty alternative text, and the caption under it is its text | The caption is in a live region, so a screen reader would say it twice; the tiles already do it this way, with an empty `alt` and the caption as text ([§6.4](#64-screenshots), [§10.1](#101-accessible-as-built)) |
+| M25 | The desktop client's pictures and clips are the ones of its README of 2026-10-27, 1920 by 1043 px, with the menu bar of before its v2.3.0 | They are the ones the client retook on 2026-12-07, 1920 by 1080 px, and its two clips are shorter. Two captions follow what the new pictures show: Round history, and the desktop clip | The client changed, and the site shows it as it is. Where a picture sets a box's height, the box is a little taller than the mock-up's. The mock-up keeps its pictures |
 
 Anything else the build wants to change is asked of the owner first, with the mock-up's picture and
 the proposed one side by side.
@@ -933,19 +934,20 @@ digest. The AppImage is new in `v2.3.0`.
   in its log and in the CI job's summary, which names the releases it found either way;
 - a missing system's button falls back to that client's releases page; when only the AppImage is
   missing, the tarball is the button, with no arrow;
-- a deploy build from `master` fails instead, unless it is the scheduled rebuild, so a broken
-  mapping is noticed rather than published (the scheduled one keeps the site up). The deploy
-  workflow asks for that with `RELEASES_STRICT=1`. The published image's build asks for it too.
+- an image that is published is never built that way. Its build is strict
+  (`RELEASES_STRICT=1`) and fails instead, on a tag, on `master` and in the daily refresh alike, so
+  a broken mapping is noticed and not published, and the server keeps the image it has.
 
 `RELEASES_API_URL` names another address for the API, which is how a test builds the site with
 GitHub out of reach. The request gives up after ten seconds.
 
 `npm run releases:update` refreshes the fallback file by hand.
 
-**Keeping it current** (D9): the deploy workflow runs on every push to `master`, by hand, and once a
-day on a schedule, so a new release reaches the site within a day. Later, the desktop and terminal
-release workflows could trigger the site's deploy at once (a `repository_dispatch` with a token
-that can reach this repository); that is a change in those repositories, and the owner's call.
+**Keeping it current** (D9): a daily job, `refresh.yml`, publishes the site's image again when a
+client has released since it was built ([§14.6](#146-ci-and-automation)), and the owner then
+updates the server by hand. Later, the desktop and terminal release workflows could start that job
+at once (a `repository_dispatch` with a token that can reach this repository); that is a change
+in those repositories, and the owner's call.
 
 The mapping and the fallback are unit-tested with a recorded answer of each API call
 (`tests/unit/fixtures/`).
@@ -1445,9 +1447,12 @@ As the server and the browser client do:
   (`SITE_URL`); the `publish` job runs only when that variable is set
   ([§14.6](#146-ci-and-automation)). From then on, a tag publishes the image to
   `ghcr.io/conectionist/romanian_whist_site`, as `1.0.0` and `1.0` (the version and `major.minor`);
-  each push to `master` publishes `latest`; every build is also `sha-<commit>`. The VPS pins a
-  version. **Phase 7's tag, `v1.0.0`, publishes the first image,** and the owner's server takes
-  that one.
+  each push to `master` publishes `latest`; every build is also `sha-<commit>`. The VPS follows
+  `1.0`, so a patch release and a refreshed image reach it with the same two commands. **The merge
+  into `master` publishes the first image, `latest`,** which the owner's server runs first, so that
+  a fault of the server's setup is found before the release is tagged; **phase 7's tag, `v1.0.0`,
+  then publishes `1.0.0` and `1.0`,** and the server moves to `1.0`. An image is tested before it
+  is pushed: the `publish` job runs it, with the smoke script and the check of the downloads.
 - **`CHANGELOG.md`** starts at `1.0.0`, in the clients' style: a section per version, with
   "Added", "Changed" and "Fixed".
 - The footer shows the version, with the build's short commit in its `title` (M11).
@@ -1585,12 +1590,22 @@ to `master` and the feature branch, on version tags (`v*.*.*`), and by hand; `pa
 **`.github/workflows/deploy.yml`** was written for GitHub Pages, runs by hand only, and has never
 run. Phase 7 takes it out ([§14.4](#144-hosting)).
 
-**The daily refresh of the release data** ([§8](#8-release-data)) is built in phase 7: a new
-release of a client must reach the site within a day, with nothing for the owner to do. On the
-server that means the image is built again once a day and the server takes the new one. Phase 7's
-own plan chooses how: a scheduled job of CI that publishes the image again and a daily pull on
-the server, or a timer on the server that builds it there. Whichever it is says which releases it
-found, and a rebuild that can't reach GitHub keeps the site up with the data it has.
+**The daily refresh of the release data** ([§8](#8-release-data)) is built in phase 7, as
+`.github/workflows/refresh.yml`, which runs once a day and by hand:
+
+- it takes the code of the newest version tag, runs the image published for it, and checks that
+  image's Downloads pages against GitHub with `tools/check_downloads.mjs`. It asks the published
+  image and not the live site, so it needs nothing of the server;
+- when a client has released since, or when it is asked to, it builds that tag's image again,
+  **strictly**, tests it as the `publish` job does, and publishes it under the same version. A
+  build that cannot read whole data publishes nothing, and the server keeps the image it has;
+- its summary names both releases, with every file;
+- **the owner updates the server by hand** (decided by the owner, 2026-12-08): `docker compose pull`
+  and `docker compose up -d` in the site's folder. Nothing on the server does it. When the
+  published image is current, the job looks at the live site, and fails when that is behind the
+  image, so that GitHub writes to the owner. If the server's CrowdSec turns GitHub's runners away,
+  that one step goes;
+- it shares a queue with the `publish` job, so that neither moves a version's tag under the other.
 
 **`.github/dependabot.yml`**: npm, GitHub Actions, Docker (the two base images in the `Dockerfile`)
 and docker-compose, monthly, each grouped into one pull request, as the terminal client does for its
@@ -2636,6 +2651,11 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
     [§6.6](#66-the-404-pages), [§7.3](#73-picking-the-language-by-location),
     [§8](#8-release-data), [§12](#12-security-and-privacy), [§13](#13-testing) and
     [§14](#14-building-running-and-deploying) up to date, and the README;
+  - **the desktop client's pictures and clips, refreshed** (M25): the client retook them on
+    2026-12-07. `tools/import_assets.py`, then `--clips`; the one test that holds a picture's
+    height; the two captions that no longer said what their pictures show, in both languages.
+    None of the README's four new pictures is added (decided by the owner, 2026-12-08);
+  - the fallback release data, `releases.fallback.json`, brought up to the clients' latest;
   - `CHANGELOG.md` with `1.0.0`; `package.json` at `1.0.0`;
   - **the site beside the game's server, behind the game's Caddy,** which holds ports 80 and 443
     ([§14.3](#143-docker)): `deploy/docker-compose.yml` in a form that publishes no port; the
@@ -2645,17 +2665,22 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
     ([§12](#12-security-and-privacy));
   - **the daily refresh of the release data** ([§14.6](#146-ci-and-automation)), with three
     things to see once it runs:
-    - its summary or its log names both releases as read from GitHub, with every file;
-    - a published release is never built from data that is not whole (`RELEASES_STRICT=1`). Try
-      it once on purpose, with GitHub out of reach (`RELEASES_API_URL` pointed at a closed port):
-      the build must fail, and nothing must be published;
-    - the daily rebuild is not strict, so it keeps the site up with the data it has;
-  - the feature branch's pull request into `master`; once the owner has approved and it is
-    merged, the tag `v1.0.0`, which **publishes the image for the first time**
-    ([§14.2](#142-versions-tags-and-the-changelog)). The `publish` job has never run. The
-    Dockerfile asks for `SITE_URL` above `npm ci`, so that a missing address fails at once; the
-    cost is that the install runs again whenever the address differs, as it does in the `publish`
-    job. Weigh the two here: the check in a stage of its own, or the seconds accepted;
+    - its summary names both releases as read from GitHub, with every file;
+    - an image is never published from data that is not whole (`RELEASES_STRICT=1`). CI shows it
+      on every run: a strict build with GitHub out of reach (`RELEASES_API_URL` pointed at a
+      closed port) must fail;
+    - a refresh that cannot read whole data publishes nothing, so the server keeps the image it
+      has. Run by hand it says the published image is current; run with `force` it builds, tests
+      and publishes; and it has run once by itself;
+  - the feature branch's pull request into `master`. Once the owner has approved and it is
+    merged, **`master`'s build publishes the image for the first time, as `latest`**
+    ([§14.2](#142-versions-tags-and-the-changelog)), and the server runs that one first. The
+    `publish` job has never run, and it tests the image before it pushes it. Then, with the site
+    seen working on the server, the tag `v1.0.0`, which publishes `1.0.0` and `1.0`, and the
+    server moves to `1.0`. The Dockerfile asks for `SITE_URL` above `npm ci`, so that a missing
+    address fails at once; the cost is that the install runs again whenever the address differs,
+    as it does in the `publish` job. Weigh the two here: the check in a stage of its own, or the
+    seconds accepted;
   - the site live at its domain; a smoke test against it (`tools/smoke.mjs` with the site's
     address: every page, both 404 pages, the headers and the caching; and `npm run
     check:downloads -- --url` with it finds every download right);
@@ -2669,8 +2694,8 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
     `.github/dependabot.yml`,** so that Dependabot's updates go to `master` once the feature
     branch is merged ([§14.6](#146-ci-and-automation)).
 - **Done when:** the site is served from the owner's server at `https://ewhist.ro/`, with its headers; the
-  image is published; the release data has been seen to work in the three ways above, and the
-  daily refresh has run once by itself; the sitemap is submitted; and the owner approves.
+  image is published; the release data has been seen to work in the three ways above; the sitemap
+  is submitted; and the owner approves.
 
 ### Later, when there is a reason
 
@@ -2702,7 +2727,7 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
 | Astro 7's API differs from what this plan assumes | The plan names features, not calls; phase 1 checks each against Astro's documentation and writes any difference in its outcome |
 | The latest version of something breaks something | Each phase updates first, in a commit of its own, and the checks and tests run before the phase's work; a version held back is written in [§3.1](#31-always-the-latest-versions) with its reason |
 | `@astrojs/check` and TypeScript 7 | TypeScript stays on 6.0.x until `@astrojs/check` allows 7 ([§3.1](#31-always-the-latest-versions)) |
-| GitHub's API is down, rate-limited or answers differently at build time | The workflow's token; the committed fallback; a master build fails loudly while the scheduled one keeps the site up; unit tests on recorded answers ([§8](#8-release-data)) |
+| GitHub's API is down, rate-limited or answers differently at build time | The workflow's token; the committed fallback; a build that is published fails loudly and publishes nothing, the daily refresh included, so the server keeps the image it has; unit tests on recorded answers ([§8](#8-release-data)) |
 | The image's build has no network, or no token | The fallback, and the build says so; the token is a BuildKit secret, so it is never in a layer |
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
@@ -2734,7 +2759,7 @@ The plan assumes each default until the owner decides otherwise.
 | D6 | The game's name? | **Decided by the owner, 2026-11-26:** Romanian Whist in English, Whist in Romanian |
 | D7 | Where does a download button go? | To the file of the latest release, from the build's release data; to the releases page when that file is missing |
 | D8 | Which system do the OS switches start on? | **Decided by the owner, 2026-11-26:** Linux for a Linux visitor; Windows for everyone else, a Mac and an iPad included, as the mock-up does. They never start on macOS, so that most people don't install the experimental builds; a Mac user picks it themselves ([§6.3](#63-downloads)) |
-| D9 | How does a new release reach the site? | A daily rebuild of the image, which the server takes, plus by hand ([§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
+| D9 | How does a new release reach the site? | A daily job publishes the image again when a client has released, and the owner then updates the server by hand, with two commands (**decided by the owner, 2026-12-08**; [§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
 | D10 | The GIFs? | Short muted looping videos with a poster, not playing by themselves under reduced motion |
 | D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags ([§15.1](#151-branches-and-tags)) |
@@ -2793,7 +2818,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server and the site got its domain.
+outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server, the site got its domain and phase 7 was planned.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2806,6 +2831,7 @@ says it will not be done. "Left by" names the phase whose outcome has the detail
 |---|---|---|
 | The `publish` job has never run, and `deploy/docker-compose.yml` has never started the site on a server. Nothing refreshes the release data on a server yet | Phases 1 and 3 | Phase 7, whose work lists the three checks of the release data |
 | The build for GitHub Pages, its browser tests and `deploy.yml`, which has never run, are still in the repository, and GitHub Pages is not used | The owner's decision of 2026-12-08 | Phase 7, which takes them out |
+| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About. The client retook its README's pictures and GIFs on 2026-12-07 | Phases 4 and 5 | Phase 7, which refreshes them (M25) |
 | `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
 | The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 7, which weighs it |
 
@@ -2839,7 +2865,6 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 
 | What | Left by | When |
 |---|---|---|
-| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About | Phases 4 and 5 | When the desktop client retakes its README's pictures and GIFs: `tools/import_assets.py`, then `--clips`, refresh them in one small pull request. No issue is open in the client's repository for it. The client was at v2.6.0 on 2026-12-06 |
 | Play Online goes to `whist.akdscloud.eu`, in one address for both languages. The game is to move to `online.ewhist.ro` (D25) | The owner's decision of 2026-12-08 | When the game has moved: an address for each language in `links.ts`, in a small release ([Later](#later-when-there-is-a-reason)) |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
 | About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
