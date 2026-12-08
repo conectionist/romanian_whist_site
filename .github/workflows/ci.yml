@@ -108,13 +108,10 @@ jobs:
             exit 1
           fi
 
-      # The site is built already; the browser tests also need the build for GitHub Pages.
+      # The site is built already.
       - name: Browser tests
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npx playwright install --with-deps chromium
-          npm run build:pages
           npx playwright test
 
       - name: The browser tests' report

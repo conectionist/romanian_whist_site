@@ -12,10 +12,9 @@
     "dev": "node tools/astro.mjs dev",
     "check": "node tools/astro.mjs check",
     "build": "node tools/astro.mjs build && node tools/check_links.mjs && node tools/check_budgets.mjs",
-    "build:pages": "node tools/astro.mjs --pages build && node tools/check_links.mjs --pages && node tools/check_budgets.mjs --pages",
     "preview": "node tools/astro.mjs preview",
     "test": "vitest run",
-    "e2e": "npm run build && npm run build:pages && playwright test",
+    "e2e": "npm run build && playwright test",
     "shots": "npm run build && playwright test --config playwright.look.config.ts && python3 tools/pair_shots.py",
     "releases:update": "node tools/update_releases.mjs",
     "check:downloads": "node tools/check_downloads.mjs"

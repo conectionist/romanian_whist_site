@@ -73,7 +73,7 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm test` | The unit tests |
 | `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language, that nothing is inline, each head (the policy and the referrer policy first, then the sharing tags, and none on a 404 page), `robots.txt` and the structured data, and then each page's weight and each clip's size |
 | `npm run preview` | Serves `dist/` |
-| `npm run e2e` | Builds twice, as served here and as GitHub Pages serves it, then runs the browser tests. `npx playwright install chromium` once first |
+| `npm run e2e` | Builds once, then runs the browser tests. `npx playwright install chromium` once first |
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
 | `node tools/make_og.mjs` | Takes the two sharing pictures, `public/og/ro.jpg` and `public/og/en.jpg`, from two pages that only the dev server has, `src/og/`. It starts and stops the dev server, and needs Chromium. Run it again, and commit the pictures, when Home's title or tagline changes |
 | `npm run releases:update` | Refreshes `src/data/releases.fallback.json`, the answer the build uses when GitHub can't be asked |
@@ -92,8 +92,8 @@ nice -n 19 npx vitest run --maxWorkers=2
 nice -n 19 npm run e2e
 ```
 
-The browser tests start their own servers on ports 4391 and 4392, so they run while the dev server
-is up; `SITE_PORT` and `PAGES_PORT` choose others. To run them against the image instead, with the container up:
+The browser tests start their own server on port 4391, so they run while the dev server
+is up; `SITE_PORT` chooses another. To run them against the image instead, with the container up:
 `SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts`, and
 `node tools/smoke.mjs --url http://127.0.0.1:8000` checks its pages, 404 pages, headers and caching.
 
@@ -115,7 +115,7 @@ seconds.
 | Variable | Does |
 |---|---|
 | `GITHUB_TOKEN` | Raises GitHub's limit of requests an hour from 60. Without it, or empty, the build asks with no token. `GITHUB_TOKEN=$(gh auth token) npm run build` |
-| `RELEASES_STRICT=1` | Makes the build fail when it had to use the fallback or a file is missing, instead of publishing a page that sends visitors to GitHub's releases page. The deploy of `master` sets it |
+| `RELEASES_STRICT=1` | Makes the build fail when it had to use the fallback or a file is missing, instead of publishing a page that sends visitors to GitHub's releases page. The published image's build sets it |
 | `RELEASES_API_URL` | Another address for the API. A closed port makes the build use the fallback, which is how that is tested |
 
 When GitHub can't be asked, or answers badly, the build uses `src/data/releases.fallback.json`, the

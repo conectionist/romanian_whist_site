@@ -123,7 +123,6 @@ describe("the summary", () => {
   it.each([
     [undefined, "dist"],
     ["", "dist"],
-    ["build/pages-dist", "build/pages-dist"],
     ["build/offline-dist", "build/offline-dist"],
   ])("with OUT_DIR %j is of the build in %s", async (OUT_DIR, folder) => {
     const { result, out } = run({ fetch: github().fetch, env: { OUT_DIR } });
@@ -141,11 +140,11 @@ describe("the summary", () => {
       vi.stubEnv("DEV", false);
       const file = join(folder, "build.md");
       await load(file, "dist");
-      await load(file, "build/pages-dist");
+      await load(file, "build/offline-dist");
       const written = readFileSync(file, "utf8");
       expect(written.match(/^### Release data for /gm)).toHaveLength(2);
       expect(written).toContain("### Release data for `dist`");
-      expect(written).toContain("### Release data for `build/pages-dist`");
+      expect(written).toContain("### Release data for `build/offline-dist`");
     });
 
     it("by no dev server", async () => {

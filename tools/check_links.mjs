@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Checks a built site: node tools/check_links.mjs [--pages | --dir DIR --base /path/].
-// --pages checks the build made for GitHub Pages. Each check is something a visitor, a search engine or
-// a sharing service must find in the pages, so a failure fails the build.
+// Checks a built site: node tools/check_links.mjs [--dir DIR --base /path/]. Each check is something a visitor,
+// a search engine or a sharing service must find in the pages, so a failure fails the build.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -11,7 +10,6 @@ import { en } from "../src/i18n/en.ts";
 import { ro } from "../src/i18n/ro.ts";
 import { META_CSP } from "../src/data/csp.ts";
 import { leavesSite } from "../src/data/new-tab.ts";
-import { PAGES_BASE_PATH, PAGES_OUT_DIR } from "./pages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -529,10 +527,10 @@ export function checkSite(dir, base) {
 }
 
 function main() {
-  const { values } = parseArgs({ options: { pages: { type: "boolean" }, dir: { type: "string" }, base: { type: "string" } } });
+  const { values } = parseArgs({ options: { dir: { type: "string" }, base: { type: "string" } } });
   // Without arguments it checks what the build beside it made: the same folder and base path.
-  const dir = resolve(root, values.dir ?? (values.pages ? PAGES_OUT_DIR : process.env.OUT_DIR || "dist"));
-  const given = values.base ?? (values.pages ? PAGES_BASE_PATH : process.env.BASE_PATH || "/");
+  const dir = resolve(root, values.dir ?? (process.env.OUT_DIR || "dist"));
+  const given = values.base ?? (process.env.BASE_PATH || "/");
   const base = given.endsWith("/") ? given : `${given}/`;
   if (!existsSync(dir)) {
     console.error(`There is no ${dir}: build the site first.`);
