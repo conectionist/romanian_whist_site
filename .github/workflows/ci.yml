@@ -162,7 +162,7 @@ jobs:
         run: |
           version=$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' package.json)
           test -n "$version"
-          grep -qx "## $version" CHANGELOG.md || { echo "CHANGELOG.md has no section '## $version'."; exit 1; }
+          grep -qxF "## $version" CHANGELOG.md || { echo "CHANGELOG.md has no section '## $version'."; exit 1; }
 
       - name: Check the compose files
         run: |
