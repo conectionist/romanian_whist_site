@@ -1,6 +1,6 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 6 of 8 are built, 2026-12-07.** Phase 0, the
+> **Status: phases 1 to 6 of 7 are built, 2026-12-07.** Phase 0, the
 > mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
 > is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
 > look, the header and footer, both languages and the language choice, the tests, Docker and CI.
@@ -8,7 +8,10 @@
 > complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). Phase 5,
 > About, is complete (2026-12-02, PR #9). Phase 6, the finish, is complete (2026-12-07, PR #12):
 > all four pages are built and finished, and what is left is the release
-> ([§15](#15-phases)). The owner has settled the decisions marked "decided" in
+> ([§15](#15-phases)). **The release goes straight to the owner's server, at a domain of the
+> owner's own: GitHub Pages is not used, and the language is not picked by IP address** (decided
+> by the owner, 2026-12-08: D2, D3 and D5). Where this plan describes a build for GitHub Pages, it
+> describes code that phase 7 takes out. The owner has settled the decisions marked "decided" in
 > [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
 >
 > **What the finished phases left open is in one list, [§19](#19-left-to-do).** Read it before
@@ -79,17 +82,14 @@ in the menu always wins ([§7.3](#73-picking-the-language-by-location), D5).
 the site stores nothing about them. The one piece of data that changes, the latest release of each
 client, is read from GitHub's API when the site is built ([§8](#8-release-data)). The game's server
 stays the only application backend, and the site only links to it: **Play Online** goes to
-`https://whist.akdscloud.eu`. The one addition is on the VPS (phase 8): Caddy itself answers a small
-`/country` request, which tells the language script where the visitor is
-([§7.3](#73-picking-the-language-by-location)); whether Caddy keeps an access log is settled there
-too ([§12](#12-security-and-privacy)).
+`https://whist.akdscloud.eu`. Whether the site's Caddy keeps an access log is settled when it goes
+on the owner's server, in phase 7 ([§12](#12-security-and-privacy)).
 
 It is built with **Astro**, as static HTML, CSS and a few small scripts, in TypeScript, with no UI
 framework ([§3](#3-technology)). **It runs in Docker:** an image of Caddy serving the built pages,
-started with Docker Compose, which is how it will be deployed on the owner's VPS, beside the game's
-server; the dev server runs in Docker too ([§14.3](#143-docker)). Until the VPS takes it, the site
-is published on GitHub Pages, at `conectionist.github.io/romanian_whist_site`
-([§14.4](#144-hosting), D2 and D3).
+started with Docker Compose, which is how it is deployed on the owner's VPS, beside the game's
+server, at a domain of its own; the dev server runs in Docker too ([§14.3](#143-docker),
+[§14.4](#144-hosting), D2 and D3).
 
 **It works on phones as well as on wide windows.** The mock-up has both layouts
 ([§10.2](#102-phones-and-narrow-windows)).
@@ -695,8 +695,8 @@ and `ro.ts`.
      License." It is Google's wording, kept in English on both pages (in an element with
      `lang="en"` on the Romanian one), with the licence linked.
 
-   If phase 8 uses DB-IP's country database ([§7.3](#73-picking-the-language-by-location)), its
-   credit goes here too.
+   If the language is ever picked by IP address with DB-IP's country database
+   ([§7.3](#73-picking-the-language-by-location)), its credit goes here too.
 
 The section ids are the same in both languages, so `#rules` works from either.
 
@@ -834,8 +834,8 @@ on the link is the way out.
 keeps only its path, so a preview or a mirror stays on its own origin. A page with no such link has
 no twin.
 
-**Now, on GitHub Pages,** there is no server to ask. The script, a few lines loaded blocking in
-`<head>` so the page doesn't flash in the wrong language, reads the browser's time zone with
+**The location is the browser's time zone.** The script, a few lines loaded blocking in
+`<head>` so the page doesn't flash in the wrong language, reads it with
 `Intl.DateTimeFormat().resolvedOptions().timeZone`:
 
 - `Europe/Bucharest`, `Europe/Chisinau` or `Europe/Tiraspol`, which older systems name for
@@ -862,13 +862,20 @@ that prefix the script goes to the English 404 page with `location.replace()`. T
 language choice, so none of the rules above apply to it. Where Caddy serves the site, an `/en/`
 path already gets the English page, and the rule does nothing.
 
-**Later, on the VPS (phase 8),** the country comes from the visitor's IP address, which is better
-than a time zone. It is looked up on the server, in a local country database, with no third party:
+**Not built: the country from the visitor's IP address.** The owner put it off on 2026-12-08: it
+was a thing nice to have, worth a small effort and no more. It would take a Caddy built with a
+third-party module, a country database refreshed every month, the visitor's real address where
+another proxy stands in front, and a wait or a flash on the first page of a visit, since the time
+zone is known at once and a server's answer is not. Its gain is small and cuts both ways: it is
+right where a device's clock is set to another zone or hidden, and wrong behind a VPN and for a
+visitor abroad for a few days. Either way a wrong pick costs one click on the language menu. It
+is under [Later](#later-when-there-is-a-reason), and what follows is how it would be built. The
+country would be looked up on the server, in a local country database, with no third party:
 
 - a Caddy built with a GeoIP module, for example `caddy-maxmind-geolocation`, through `xcaddy`;
   the image gets a build stage for it;
 - a free country database refreshed monthly: **DB-IP Lite Country**, under CC BY 4.0 with no key,
-  or **MaxMind GeoLite2**, with a free key. Which one is a phase 8 question, and DB-IP's credit goes
+  or **MaxMind GeoLite2**, with a free key. Which one is decided then, and DB-IP's credit goes
   in About's credits if it is used.
 
 Where the decision is made had two ways; the owner chose the second (D23):
@@ -883,14 +890,13 @@ one set of tests, whether the answer comes from the IP address or the time zone.
 same bytes for everyone, so a crawler never sees one page for some visitors and a redirect for
 others, and caching is untouched. No cookie is needed, so D11 holds as written: the pick stays in
 `localStorage`. Its cost is a short wait for the answer on the first page of a visit, where Caddy's
-redirect would have none; phase 8 decides whether the page waits for it or moves the visitor once
-it comes.
+redirect would have none; whoever builds it decides whether the page waits for it or moves the
+visitor once it comes.
 
 **Tests** ([§13](#13-testing)): unit tests for the decision (time zone, stored pick, crawler, the
 `sessionStorage` marker), and an end-to-end test that sets Playwright's `timezoneId`
 (`Europe/Bucharest`, then `America/New_York`) and checks where the landing page ends. **What can go
-wrong** is in [§16](#16-risks): a time zone is not a location, search engines and redirects, and
-the IP database ageing.
+wrong** is in [§16](#16-risks): a time zone is not a location, and search engines and redirects.
 
 ---
 
@@ -1107,12 +1113,11 @@ play by themselves.
 - **`sitemap-index.xml`** from `@astrojs/sitemap`, with the language pairs, and **`robots.txt`**
   pointing to it by its whole address, base path included, and letting every crawler in. It is
   written by the build (`src/pages/robots.txt.ts`), since a file in `public/` could not know the
-  address. **On GitHub Pages `robots.txt` is of no use:** it is served at
-  `/romanian_whist_site/robots.txt`, and crawlers read only the root of a host, so they ignore it
-  and don't find the sitemap by it. Until the VPS, the sitemap is submitted by hand, in Google
-  Search Console and Bing Webmaster Tools (a step of phase 7), each with a verified property: for a
-  `github.io` sub-path, a verification `<meta>` tag in Home's `<head>` or a file in `public/`,
-  deployed with the site.
+  address. At the site's own domain it is at the root of the host, where crawlers read it. The
+  sitemap is also submitted by hand, in Google Search Console and Bing Webmaster Tools (a step of
+  phase 7), so that the first crawl doesn't wait to be found. Each asks for a verified property:
+  a DNS record of the domain, which needs nothing in the site, or a verification `<meta>` tag in
+  Home's `<head>` or a file in `public/`.
 - **Open Graph and Twitter tags** on the four pages: the type, the site's name, the title, the
   description, the page's address, the sharing picture of the page's language with its size and
   its alternative text (the brand and the tagline, which is what the picture says), `og:locale`
@@ -1167,14 +1172,14 @@ play by themselves.
   With it, in Caddy: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and no
   `Server` header. These are the browser client's Caddyfile's, with one difference: its
   `form-action` is `'self'`, and the site's is `'none'`, because the site has no forms. **In the
-  Docker image, Caddy sends them as headers** ([§14.3](#143-docker)). GitHub Pages can't set
-  headers, so **every built page carries the policy in a `<meta http-equiv>`**, without
+  Docker image, Caddy sends them as headers** ([§14.3](#143-docker)). **Every built page also
+  carries the policy in a `<meta http-equiv>`**, for a host that sends no headers, such as a
+  preview or a mirror, without
   `frame-ancestors`, which a `<meta>` ignores, and the referrer policy as `<meta name="referrer"
   content="no-referrer">`, both before anything the page loads. They are in the image's pages too,
   where the browser applies the header and the `<meta>`, which say the same; the dev server's
   pages have neither, since Vite's own code is inline. The policy is written once, in
-  `src/data/csp.ts`, and the `<meta>`'s is derived from it. On Pages, until the VPS, the site can
-  be framed by others, which the plan accepts for a site with no logins or forms. Checked three
+  `src/data/csp.ts`, and the `<meta>`'s is derived from it. Checked three
   times: the check over `dist/` fails on any inline script (JSON-LD aside), `<style>`, `style=` or
   `on…=` attribute and any `data:` address, and on a page whose two `<meta>` tags are missing,
   different or after something it loads; a browser test adds an inline script, an inline style
@@ -1182,15 +1187,15 @@ play by themselves.
   build for Pages and on the image; and every page must load with nothing refused.
 - **What the language choice reads** ([§7.3](#73-picking-the-language-by-location)): the browser's
   time zone, read in the browser and sent nowhere; the visitor's own pick and a visit marker, in
-  `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. On the
-  VPS the country comes from the visitor's IP address, looked up on the server in a local database:
-  no third party sees it, and the lookup keeps nothing. Whether Caddy keeps an access log is decided
-  in phase 8 and written here then.
+  `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. The
+  server is asked nothing about the visitor: the country by IP address is not built
+  ([§7.3](#73-picking-the-language-by-location)). Whether Caddy keeps an access log is decided in
+  phase 7 and written here then.
 - **External links** go to known places only (`links.ts`). Every one that is not a download opens
   in a new tab, with `target="_blank"` and `rel="noopener"`, and says so to a screen reader (M23,
   [§10.1](#101-accessible-as-built)); a link inside the site, and a link that downloads a file,
-  opens no tab. Behind Caddy the site sends no referrer, and on GitHub Pages it sends none either,
-  by the referrer policy `<meta>` above, so `noreferrer` is not added to the links. The
+  opens no tab. Behind Caddy the site sends no referrer, and by the referrer policy `<meta>` above
+  it sends none from any other host either, so `noreferrer` is not added to the links. The
   build checks all of it ([§13.3](#133-after-the-build)).
 - **The release data** is read at build time only; the visitor's browser never calls GitHub's API.
 - **Dependencies** are pinned, updated by Dependabot ([§14.6](#146-ci-and-automation)), and `npm
@@ -1418,7 +1423,7 @@ absolute canonical or `hreflang` URLs, so the language script finds no twin
 | `npm run dev`, `build`, `preview`, `e2e` and `shots`, on a machine and in CI's `build` job | `http://localhost:4321` | `/` | the npm scripts, unless the variable is already set |
 | `npm run build:pages`, which `deploy.yml` and `npm run e2e` run, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | `tools/pages.mjs`, the one place that names them |
 | The image built from compose, and CI's `docker` job | `http://127.0.0.1:8000` | `/` | the compose file's build argument |
-| The published image (phase 8) | the VPS address, the repository variable `SITE_URL` | `/` | the `publish` job |
+| The published image (phase 7) | the site's address at the owner's domain, the repository variable `SITE_URL` | `/` | the `publish` job |
 | The image with no argument | none | | the Dockerfile fails |
 
 **Where the check lives:** `astro.config.mjs` throws when `SITE_URL` is unset, so a bare `astro
@@ -1433,17 +1438,16 @@ As the server and the browser client do:
   `1.0.0` when the feature branch is merged into `master` ([§15](#15-phases)).
 - **Each release is a tag on `master`,** `v1.0.0` and so on, and the tag must be the version in
   `package.json`: CI checks it, as the browser client's does.
-- **The image has no address of its own** until the VPS is chosen: its `SITE_URL` build argument
+- **The image has no address of its own:** its `SITE_URL` build argument
   has no default and the Dockerfile fails without it ([§14.1](#141-scripts)), and the canonical
   links, `hreflang`, the sitemap and the sharing tags are built from it. So **publishing the image
-  waits for phase 8**, when the VPS address is set as a repository variable (`SITE_URL`); the
-  `publish` job runs only when that variable is set
+  waits for phase 7**, when the owner sets the site's address as a repository variable
+  (`SITE_URL`); the `publish` job runs only when that variable is set
   ([§14.6](#146-ci-and-automation)). From then on, a tag publishes the image to
   `ghcr.io/conectionist/romanian_whist_site`, as `1.0.0` and `1.0` (the version and `major.minor`);
   each push to `master` publishes `latest`; every build is also `sha-<commit>`. The VPS pins a
-  version. **The merge into `master` deploys GitHub Pages** (`deploy.yml` runs on pushes to
-  `master`, and the `github-pages` environment would refuse a tag); phase 7's tag, `v1.0.0`, only
-  marks the release, and publishes no image.
+  version. **Phase 7's tag, `v1.0.0`, publishes the first image,** and the owner's server takes
+  that one.
 - **`CHANGELOG.md`** starts at `1.0.0`, in the clients' style: a section per version, with
   "Added", "Changed" and "Fixed".
 - The footer shows the version, with the build's short commit in its `title` (M11).
@@ -1502,26 +1506,26 @@ pinned tag, `restart: unless-stopped`, the same hardening with `NET_BIND_SERVICE
 443 (and 443/udp), `SITE_ADDRESS` from `.env` (refusing to start without it), Caddy's two volumes,
 and log rotation. **`deploy/.env.example`** names the settings. If the VPS's Caddy for the game
 already holds ports 80 and 443, the site's container joins that Caddy instead, as the server's
-README describes for its own image; which of the two is a phase 8 question.
+README describes for its own image; which of the two is a phase 7 question.
 
-**Not now:** putting it on the VPS is phase 8, when the owner says so (D3).
+**Putting it on the VPS is phase 7** (D3).
 
 ### 14.4 Hosting
 
-**Until the VPS: GitHub Pages**, at `https://conectionist.github.io/romanian_whist_site/` (D2). It
-is built by `deploy.yml` with `BASE_PATH=/romanian_whist_site/`, and every link already goes through
-`localizedPath` ([§4](#4-code-layout)), so the base path is one setting. Pages has no response
-headers (so the CSP is also a `<meta>`, [§12](#12-security-and-privacy)), no redirects, a `robots.txt`
-that crawlers ignore ([§11](#11-search-engines-sharing-and-speed)), and one `404.html` for the whole
-site ([§6.6](#66-the-404-pages)). **The repository has Pages off today:** before the first deploy,
-in the repository's Settings, Pages, the owner sets Source to "GitHub Actions" (phase 7).
+**The owner's VPS, behind Caddy, at a domain of the owner's own** (D2 and D3, decided by the owner
+on 2026-12-08), from the Docker image and `deploy/docker-compose.yml` ([§14.3](#143-docker)). The
+domain is not the game's: the game keeps `whist.akdscloud.eu`. The site is at the root of its
+host, so `BASE_PATH` is `/`, Caddy sends the headers of [§12](#12-security-and-privacy), each
+language has its own 404 page ([§6.6](#66-the-404-pages)), and crawlers read `robots.txt`
+([§11](#11-search-engines-sharing-and-speed)).
 
-**Later: the owner's VPS, behind Caddy** (D3), from the Docker image and
-`deploy/docker-compose.yml` ([§14.3](#143-docker)), at an address the owner chooses then. **GitHub
-Pages stays on**, serving a redirect-only build instead of the site: each page has a `<meta
-http-equiv="refresh">` to its new address and a `rel="canonical"` link to it (and a plain link, for
-anyone the refresh doesn't move), and the 404 page leads to the new Home. So old links, and search
-engines, are moved to the new address. Pages is not turned off.
+**GitHub Pages is not used.** The plan first had the site on Pages until the VPS took it, with a
+build of redirects left on Pages afterwards. With the domain and the server ready, that would
+have been a second address to set up, to verify with the search engines, to link to from the
+other repositories and then to redirect, for nothing. Phase 7 takes out what was only for Pages:
+the second build (`npm run build:pages`, `tools/pages.mjs`), its browser tests, `deploy.yml`, and
+the rule that sends a missing English address to the English 404 page. `BASE_PATH` stays a
+setting, with its unit tests, for whoever serves the site under a path.
 
 ### 14.5 Branches
 
@@ -1547,19 +1551,21 @@ to `master` and the feature branch, on version tags (`v*.*.*`), and by hand; `pa
   [§13.4](#134-the-image): compose up, the smoke script, the browser tests against the container,
   the size budget; the logs on failure.
 - **`publish`:** after both, on a push to `master` or a tag, or a manual run that asks for it, never
-  a pull request, and **only when the repository variable `SITE_URL` is set**, which is phase 8's
+  a pull request, and **only when the repository variable `SITE_URL` is set**, which is phase 7's
   step: the image to `ghcr.io/conectionist/romanian_whist_site`, built with that variable as its
   `SITE_URL`, with `docker/metadata-action`'s tags (`latest` from `master`, the version and
   `major.minor` from a tag, `sha-<commit>`), with `packages: write`. Until then the job is skipped,
   and the `docker` job builds the image with a local address, to test it.
 
-**`.github/workflows/deploy.yml`** (GitHub Pages, until the VPS): on pushes to `master`, by hand
-(`workflow_dispatch`) and once a day (`schedule`), not on tags, builds with the release data, the
-Pages address (`SITE_URL=https://conectionist.github.io`) and the Pages base path
-(`BASE_PATH=/romanian_whist_site/`) and deploys (`actions/upload-pages-artifact`,
-`actions/deploy-pages`, with `pages: write` and `id-token: write`). The scheduled run says in its
-summary which releases it found. On the VPS, the
-daily refresh becomes a scheduled rebuild of the image, decided in phase 8.
+**`.github/workflows/deploy.yml`** was written for GitHub Pages, runs by hand only, and has never
+run. Phase 7 takes it out ([§14.4](#144-hosting)).
+
+**The daily refresh of the release data** ([§8](#8-release-data)) is built in phase 7: a new
+release of a client must reach the site within a day, with nothing for the owner to do. On the
+server that means the image is built again once a day and the server takes the new one. Phase 7's
+own plan chooses how: a scheduled job of CI that publishes the image again and a daily pull on
+the server, or a timer on the server that builds it there. Whichever it is says which releases it
+found, and a rebuild that can't reach GitHub keeps the site up with the data it has.
 
 **`.github/dependabot.yml`**: npm, GitHub Actions, Docker (the two base images in the `Dockerfile`)
 and docker-compose, monthly, each grouped into one pull request, as the terminal client does for its
@@ -2039,7 +2045,7 @@ Dependabot file by PR #2, merged into `master`):
   - the panel of a missing file has no test of its markup: the real releases have every file, and
     the unit tests don't draw components;
   - `deploy.yml`'s token and its strict mode can't run before phase 7, whose work now lists the
-    checks ([Phase 7](#phase-7-release--s));
+    checks ([Phase 7](#phase-7-release-on-the-owners-server--m));
   - the first note says "tot ce îi trebuie jocului e în arhivă", and the AppImage and the
     terminal's files are not archives. It is the mock-up's sentence;
   - the Rules links, `/about/#rules`, until phase 5.
@@ -2582,66 +2588,67 @@ Dependabot file by PR #2, merged into `master`):
   - the desktop screenshots and clips still show the menu bar from before the client's v2.3.0,
     and the client is now at v2.6.0.
 
-### Phase 7: release — S
+### Phase 7: release, on the owner's server — M
 
+Phases 7 and 8 of the first plan, as one (decided by the owner, 2026-12-08): the site is released
+straight to the owner's VPS, at a domain of the owner's own. GitHub Pages is not used
+([§14.4](#144-hosting)), and the language is not picked by IP address
+([§7.3](#73-picking-the-language-by-location)).
+
+- **The owner's steps,** which the phase's own plan lists in order, with the exact commands:
+  - the domain's name, and its DNS record pointing at the server;
+  - the repository variable `SITE_URL`, set to the site's address;
+  - who may pull the image: the package made public on GitHub, or the server logged in to
+    `ghcr.io`;
+  - the commands on the server, which the agent cannot reach: the owner runs them, or says how
+    the agent may.
 - **Work:**
-  - **an owner step first:** in the repository's Settings, Pages, set Source to "GitHub Actions".
-    Pages is off today, and the first deploy fails without it;
-  - `deploy.yml` turned on; `CHANGELOG.md` with `1.0.0`; `package.json` at `1.0.0`;
-  - the feature branch's pull request into `master`; once the owner has approved, **its merge
-    deploys GitHub Pages** (`deploy.yml` runs on pushes to `master`); then the tag `v1.0.0`, which
-    marks the release. It publishes **no image**: the image has no address until phase 8
-    ([§14.2](#142-versions-tags-and-the-changelog));
-  - **the deploy's release data, which runs here for the first time.** Phase 3 wrote it into
-    `deploy.yml`, and GitHub runs that workflow only from `master`, so nothing has tried it
-    ([§8](#8-release-data)). Three things to see:
-    - the first deploy's job summary names both releases as read from GitHub, with every file, so
-      the workflow's token reached the build;
-    - a deploy by push or by hand stops when the release data is not whole (`RELEASES_STRICT=1`).
-      Try it once by hand, from a branch whose build can't reach GitHub (`RELEASES_API_URL`
-      pointed at a closed port): the build must fail, and nothing must be deployed;
-    - the scheduled rebuild is not strict: its log shows `RELEASES_STRICT` empty;
-  - the site live on GitHub Pages; a smoke test against it (every page answers, and
-    `npm run check:downloads -- --url` with the site's address finds every download right); the
-    sitemap submitted by hand in Google Search Console and Bing Webmaster Tools
-    ([§11](#11-search-engines-sharing-and-speed)). Both need a verified property, and for a
-    `github.io` sub-path that means a verification `<meta>` tag in Home's `<head>` or a file in
-    `public/`, deployed with the site, which the owner generates in each tool first;
-  - then, the owner deciding each, small pull requests in the other repositories that link to the
-    site: the READMEs, and the browser client's About;
+  - **what was only for GitHub Pages is taken out:** `deploy.yml`, `npm run build:pages` and
+    `tools/pages.mjs`, the browser tests of the Pages build and their server, and the rule that
+    sends a missing English address to the English 404 page. `npm run e2e` then builds once.
+    `BASE_PATH` stays a setting, with its unit tests. The outcome brings [§4](#4-code-layout),
+    [§6.6](#66-the-404-pages), [§7.3](#73-picking-the-language-by-location),
+    [§8](#8-release-data), [§12](#12-security-and-privacy), [§13](#13-testing) and
+    [§14](#14-building-running-and-deploying) up to date, and the README;
+  - `CHANGELOG.md` with `1.0.0`; `package.json` at `1.0.0`;
+  - **the site beside the game's server:** from `deploy/docker-compose.yml`, with its own Caddy
+    on ports 80 and 443 or behind the game's, whichever the server allows
+    ([§14.3](#143-docker)); its address; HTTPS; whether Caddy keeps an access log
+    ([§12](#12-security-and-privacy));
+  - **the daily refresh of the release data** ([§14.6](#146-ci-and-automation)), with three
+    things to see once it runs:
+    - its summary or its log names both releases as read from GitHub, with every file;
+    - a published release is never built from data that is not whole (`RELEASES_STRICT=1`). Try
+      it once on purpose, with GitHub out of reach (`RELEASES_API_URL` pointed at a closed port):
+      the build must fail, and nothing must be published;
+    - the daily rebuild is not strict, so it keeps the site up with the data it has;
+  - the feature branch's pull request into `master`; once the owner has approved and it is
+    merged, the tag `v1.0.0`, which **publishes the image for the first time**
+    ([§14.2](#142-versions-tags-and-the-changelog)). The `publish` job has never run. The
+    Dockerfile asks for `SITE_URL` above `npm ci`, so that a missing address fails at once; the
+    cost is that the install runs again whenever the address differs, as it does in the `publish`
+    job. Weigh the two here: the check in a stage of its own, or the seconds accepted;
+  - the site live at its domain; a smoke test against it (`tools/smoke.mjs` with the site's
+    address: every page, both 404 pages, the headers and the caching; and `npm run
+    check:downloads -- --url` with it finds every download right);
+  - on the live site, what [§19](#19-left-to-do) leaves untested and a phone can settle:
+    TalkBack with phase 6's checklist, and the viewer under a real finger;
+  - the sitemap submitted by hand in Google Search Console and Bing Webmaster Tools
+    ([§11](#11-search-engines-sharing-and-speed)), each with a property the owner verifies;
+  - then, the owner deciding each, small pull requests in the other repositories that link to
+    the site: the READMEs, and the browser client's About;
   - **a small pull request against `master` that takes `target-branch: site/v1` out of
     `.github/dependabot.yml`,** so that Dependabot's updates go to `master` once the feature
     branch is merged ([§14.6](#146-ci-and-automation)).
-- **Done when:** the site is live at `conectionist.github.io/romanian_whist_site`, the deploy's
-  release data has been seen to work in the three ways above, the scheduled rebuild has run once
-  by itself, the sitemap is submitted, and the owner approves.
-
-### Phase 8: the VPS — S, when the owner says
-
-- **Work:**
-  - the site on the owner's VPS from `deploy/docker-compose.yml`, beside the game's server: its own
-    Caddy or the game's, its address, HTTPS;
-  - **the repository variable `SITE_URL` set to that address, and the image published** for the
-    first time, so the first image is of this phase's own tag
-    ([§14.2](#142-versions-tags-and-the-changelog)). The Dockerfile asks for `SITE_URL` above
-    `npm ci`, so that a missing address fails at once; the cost is that the install runs again
-    whenever the address differs, as it will in the `publish` job. Weigh the two then: the check in
-    a stage of its own, or the seconds accepted;
-  - **the language by IP address** ([§7.3](#73-picking-the-language-by-location)): the Caddy build
-    with a GeoIP module, the country database (DB-IP Lite Country or MaxMind GeoLite2, the owner
-    choosing) and its monthly refresh, the `/country` endpoint the script asks (D23), the time zone
-    staying as the fallback, DB-IP's credit in About if it is used, and the tests for it;
-  - the daily refresh of the release data there;
-  - **GitHub Pages stays on, serving a redirect-only build** ([§14.4](#144-hosting)): each page a
-    `<meta http-equiv="refresh">` and a canonical link to its new address;
-  - the sitemap submitted again at the new address; the links in the other repositories updated.
-  On a branch off `master`, with a tag of its own.
-- **Done when:** the site is served from the VPS with its headers, the image is published, a visitor
-  from outside Romania and Moldova lands on English by IP address, the old address leads to the new
-  one, and the owner approves.
+- **Done when:** the site is served from the owner's server at its domain, with its headers; the
+  image is published; the release data has been seen to work in the three ways above, and the
+  daily refresh has run once by itself; the sitemap is submitted; and the owner approves.
 
 ### Later, when there is a reason
 
+- **The language by IP address** ([§7.3](#73-picking-the-language-by-location), D23): put off by
+  the owner on 2026-12-08, as worth a small effort and no more. The reason to build it would be
+  visitors seen to land on the wrong language once the site is live.
 - **Android:** when the app is published and its repository is public, its card gets its store
   link, the "(soon)"s go, and About's list gets a sixth card. No link to the repository until then.
 - **A news or changes page**, if the owner wants one: the clients' changelogs, gathered at build
@@ -2668,11 +2675,9 @@ Dependabot file by PR #2, merged into `master`):
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
 | The gold page titles fail 3:1 on the lighter felt, in the mock-up | Measured in phase 1, and the owner accepted a lighter foot stop for the gradient, `#d6ab52` (M17); the check of §13.2 holds every gold title to 3:1 on the felt as rendered ([§5.1](#51-colours)). Home's `--gold-warm` heading is measured in phase 2 |
-| GitHub turns off a scheduled workflow after 60 days with no activity in the repository, so new releases would stop reaching the site | The deploy workflow's summary names the releases it found; the release trigger of §8 removes the need; until then, a push or a manual run re-enables it, and phase 7's outcome says so |
-| GitHub Pages' limits: no headers, a base path, a `robots.txt` that crawlers ignore | The `<meta>` CSP; `localizedPath` for every link, so the base path is one setting; the sitemap submitted by hand ([§11](#11-search-engines-sharing-and-speed)); all go with the VPS |
-| A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address replaces the time zone on the VPS ([§7.3](#73-picking-the-language-by-location)) |
+| If the daily refresh is a scheduled workflow, GitHub turns it off after 60 days with no activity in the repository, so new releases would stop reaching the site | The refresh says which releases it found; the release trigger of §8 removes the need; until then, a push or a manual run re-enables it, and phase 7's outcome says so |
+| A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address would be no better for a Romanian abroad, and is not built ([§7.3](#73-picking-the-language-by-location)) |
 | Search engines and redirects: a crawler moved away from the page it asked for, or both languages mistaken for one | The script skips crawlers by user agent; the pages are the same for everyone; `hreflang` and canonical URLs name both languages ([§11](#11-search-engines-sharing-and-speed)) |
-| The IP database ages, so a country is wrong for a new range | A monthly refresh, an owner's check that it ran, and the time zone as the fallback; a wrong country costs one click on the language menu, and the pick is kept ([§7.3](#73-picking-the-language-by-location)) |
 | Dependabot reads its configuration only from `master`, so a file on the feature branch does nothing | The file goes to `master` first, at the start of phase 1, with `target-branch: site/v1` ([§14.6](#146-ci-and-automation)) |
 | The image's build takes every core of the owner's machine (Astro's image step) | The build script and the Dockerfile cap it (`UV_THREADPOOL_SIZE=2`, `VIPS_CONCURRENCY=1`), and the Docker build runs under `nice` ([§14.3](#143-docker)) |
 | The pages are heavy: 18 screenshots and two clips | The image pipeline's sizes, lazy loading, videos instead of GIFs, and the budgets in CI |
@@ -2689,20 +2694,20 @@ The plan assumes each default until the owner decides otherwise.
 
 | # | Question | Default |
 |---|---|---|
-| D1 | What is the site built with? | **Decided by the owner, 2026-11-26:** Astro, TypeScript and plain CSS, static, no UI framework, no backend of its own (on the VPS, Caddy itself answers `/country`: [§7.3](#73-picking-the-language-by-location), [§12](#12-security-and-privacy)) |
-| D2 | Its address? | **Decided by the owner, 2026-11-26:** `conectionist.github.io/romanian_whist_site` for now. The game keeps `whist.akdscloud.eu` |
-| D3 | Where is it hosted? | **Decided by the owner, 2026-11-26:** eventually the owner's VPS, behind Caddy, from the Docker image with Docker Compose (phase 8, not now); GitHub Pages until then |
+| D1 | What is the site built with? | **Decided by the owner, 2026-11-26:** Astro, TypeScript and plain CSS, static, no UI framework, no backend of its own |
+| D2 | Its address? | **Decided by the owner, 2026-12-08:** a domain of the owner's own, separate from the game's, named at the start of phase 7. The game keeps `whist.akdscloud.eu`. (On 2026-11-26 it was `conectionist.github.io/romanian_whist_site`, for the time being) |
+| D3 | Where is it hosted? | **Decided by the owner, 2026-12-08:** the owner's VPS, behind Caddy, from the Docker image with Docker Compose, from the first release (phase 7). GitHub Pages is not used ([§14.4](#144-hosting)). (On 2026-11-26 it was GitHub Pages until the VPS) |
 | D4 | Which language is at the root, and what are the addresses? | **Decided by the owner, 2026-11-26:** Romanian at the root (`/downloads/`), English under `/en/` (`/en/downloads/`); the slugs are English words in both. Translated slugs (`/descarcari/`) are possible later |
-| D5 | Does the site pick the language for the visitor? | **Decided by the owner, 2026-11-26:** yes, by location, on the first page of a visit: Romania and Moldova get Romanian, anywhere else English; a pick in the menu always wins. The time zone now, the IP address on the VPS ([§7.3](#73-picking-the-language-by-location)) |
+| D5 | Does the site pick the language for the visitor? | **Decided by the owner, 2026-11-26:** yes, by location, on the first page of a visit: Romania and Moldova get Romanian, anywhere else English; a pick in the menu always wins. By the browser's time zone; the IP address was put off on 2026-12-08 ([§7.3](#73-picking-the-language-by-location)) |
 | D6 | The game's name? | **Decided by the owner, 2026-11-26:** Romanian Whist in English, Whist in Romanian |
 | D7 | Where does a download button go? | To the file of the latest release, from the build's release data; to the releases page when that file is missing |
 | D8 | Which system do the OS switches start on? | **Decided by the owner, 2026-11-26:** Linux for a Linux visitor; Windows for everyone else, a Mac and an iPad included, as the mock-up does. They never start on macOS, so that most people don't install the experimental builds; a Mac user picks it themselves ([§6.3](#63-downloads)) |
-| D9 | How does a new release reach the site? | A daily scheduled rebuild, plus by hand. A trigger from the client repositories later, if wanted |
+| D9 | How does a new release reach the site? | A daily rebuild of the image, which the server takes, plus by hand ([§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
 | D10 | The GIFs? | Short muted looping videos with a poster, not playing by themselves under reduced motion |
 | D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
-| D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if phase 8 uses it ([§6.5](#65-about)) |
+| D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if the language is ever picked by IP address with it ([§6.5](#65-about)) |
 | D15 | Versions and releases? | `package.json`'s version, tags on `master` checked against it, the image published per tag, `CHANGELOG.md` from 1.0.0 ([§14.2](#142-versions-tags-and-the-changelog)) |
 | D16 | Where does "Report a problem" go? | The desktop client's issues, as in the mock-up. The alternative is a short page that lists each repository's issues |
 | D17 | macOS? | **Decided by the owner, 2026-11-26:** both clients' macOS builds are labelled experimental, with a warning that also names what they need (Apple Silicon, macOS 26 or later), so that only people who know what they're doing install them ([§6.3](#63-downloads)) |
@@ -2711,7 +2716,7 @@ The plan assumes each default until the owner decides otherwise.
 | D20 | Versions? | **Decided by the owner, 2026-11-26:** the latest of everything, unless there is a good reason, written down ([§3.1](#31-always-the-latest-versions)) |
 | D21 | The feature branch's name? | `site/v1` |
 | D22 | How does each phase run? | **Decided by the owner, 2026-11-26:** [§15.2](#152-how-each-phase-runs) |
-| D23 | On the VPS, how is the country known, and where is the language decided? | **Decided by the owner, 2026-11-26:** a same-origin `/country` endpoint from Caddy with a GeoIP module, asked by the same script, so there is no cookie and one set of rules. Phase 8 picks the database: DB-IP Lite Country (CC BY 4.0, no key) or MaxMind GeoLite2 (a free key) ([§7.3](#73-picking-the-language-by-location)) |
+| D23 | If the language is ever picked by IP address, how is the country known, and where is the language decided? | **Decided by the owner, 2026-11-26, and put off with the feature itself on 2026-12-08:** a same-origin `/country` endpoint from Caddy with a GeoIP module, asked by the same script, so there is no cookie and one set of rules. Whoever builds it picks the database: DB-IP Lite Country (CC BY 4.0, no key) or MaxMind GeoLite2 (a free key) ([§7.3](#73-picking-the-language-by-location)) |
 | D24 | Which of the desktop client's two Linux files does the site offer? | **Decided by the owner, 2026-12-01:** both, from a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball (M19, [§6.3](#63-downloads)) |
 
 ---
@@ -2744,11 +2749,10 @@ The plan assumes each default until the owner decides otherwise.
 - Astro's documentation: internationalisation routing, images (`astro:assets`),
   `build.inlineStylesheets` and how scripts are built, `@astrojs/sitemap`, deploying to GitHub
   Pages.
-- Phase 8: Caddy's `xcaddy` and the `caddy-maxmind-geolocation` module; the DB-IP Lite Country and
+- The language by IP address, if it is built: Caddy's `xcaddy` and the `caddy-maxmind-geolocation` module; the DB-IP Lite Country and
   MaxMind GeoLite2 country databases and their licences.
 - The browser's `Intl.DateTimeFormat().resolvedOptions().timeZone`, which the language script reads.
 - GitHub's REST API: [the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release).
-- GitHub Pages: custom domains, and deploying with Actions.
 - WAI-ARIA Authoring Practices: the disclosure (the menus) and the modal dialog (the viewer).
 
 ---
@@ -2756,7 +2760,7 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-07, after phase 6.
+outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
@@ -2767,9 +2771,10 @@ says it will not be done. "Left by" names the phase whose outcome has the detail
 
 | What | Left by | Where it is dealt with |
 |---|---|---|
-| `deploy.yml` has never run: GitHub runs it only from `master`. Its token and its strict mode are untried | Phases 1 and 3 | Phase 7, whose work lists the three checks |
+| The `publish` job has never run, and `deploy/docker-compose.yml` has never started the site on a server. Nothing refreshes the release data on a server yet | Phases 1 and 3 | Phase 7, whose work lists the three checks of the release data |
+| The build for GitHub Pages, its browser tests and `deploy.yml`, which has never run, are still in the repository, and GitHub Pages is not used | The owner's decision of 2026-12-08 | Phase 7, which takes them out |
 | `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
-| The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 8, which weighs it |
+| The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 7, which weighs it |
 
 ### Waiting for the owner's word
 
