@@ -80,9 +80,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The published image, run as the server runs it. If a client has released since it was built, its
-      # download links are no longer the latest release's, and the check fails. The files go into the
-      # summary from the steps below, once.
+      # The published image, run as the server runs it. If a client has released since it was built, its download
+      # links are no longer the latest release's and the check exits 1. Any other failure is no verdict on the image.
+      # The files go into the summary from the steps below, once.
       - name: Is the published image current?
         id: gate
         if: steps.version.outputs.tag != ''
@@ -96,17 +96,17 @@ jobs:
           fi
           docker run -d --name published -p 127.0.0.1:8080:80 "$IMAGE:$VERSION"
           curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/
-          if GITHUB_STEP_SUMMARY=/dev/null node tools/check_downloads.mjs --url http://127.0.0.1:8080; then
-            current=true
-          else
-            current=false
-          fi
+          code=0
+          GITHUB_STEP_SUMMARY=/dev/null node tools/check_downloads.mjs --url http://127.0.0.1:8080 || code=$?
           docker rm -f published
           rebuild=false
           live=false
-          if [ "$current" = false ]; then
+          if [ "$code" = 1 ]; then
             rebuild=true
             echo "A client has released since the image of $VERSION was built, so it is built again." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" != 0 ]; then
+            echo "::error title=The published image could not be checked::tools/check_downloads.mjs exited $code: it could not read a page, ask GitHub or reach a file. That says nothing of whether the image of $VERSION is current, so nothing was built."
+            exit 1
           elif [ "$FORCE" = true ]; then
             rebuild=true
             echo "The image of $VERSION is current, and is built again because the run asked for it." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -193,14 +193,19 @@ jobs:
           cache-from: type=gha,scope=site
 
       # The image is current, so the server is what can be behind. The failure is the owner's reminder: GitHub
-      # writes to them when a scheduled run fails.
+      # writes to them when a scheduled run fails. Exit 1 is the site behind; any other failure is no verdict on it.
       - name: Is the live site on the published image?
         if: steps.gate.outputs.live == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
-          if ! node tools/check_downloads.mjs --url "$SITE_URL"; then
+          code=0
+          node tools/check_downloads.mjs --url "$SITE_URL" || code=$?
+          if [ "$code" = 1 ]; then
             echo "::error title=The live site is behind the published image::$SITE_URL does not show the latest releases, though the published image does. On the server, in the site's folder, run docker compose pull, then docker compose up -d."
+            exit 1
+          elif [ "$code" != 0 ]; then
+            echo "::error title=The live site could not be checked::tools/check_downloads.mjs exited $code. $SITE_URL may be down, or may have turned the runner away. Nothing says the site is behind the published image."
             exit 1
           fi

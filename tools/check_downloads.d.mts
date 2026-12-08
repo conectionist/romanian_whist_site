@@ -13,4 +13,5 @@ export function problemsOf(input: {
   pages: { name: string; html: string }[];
   releases: Record<"desktop" | "terminal", Release>;
   head: (url: string) => Promise<{ status: number; size: number }>;
-}): Promise<string[]>;
+}): Promise<{ problems: string[]; unchecked: string[] }>;
+export function exitCodeOf(result: { problems: string[]; unchecked: string[] }): 0 | 1 | 2;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pageFacts, problemsOf, releaseFiles } from "../../tools/check_downloads.mjs";
+import { exitCodeOf, pageFacts, problemsOf, releaseFiles } from "../../tools/check_downloads.mjs";
 import { trimRelease, type Release } from "../../src/data/release-fetch";
 import { mapFiles, systems, type Client } from "../../src/data/release-files";
 
@@ -33,7 +33,8 @@ const answering = (change: (url: string) => { status: number; size: number } | u
   return change(url) ?? { status: 200, size };
 };
 
-const check = (html: string, head = answering(), from = releases) => problemsOf({ pages: [{ name: "en", html }], releases: from, head });
+const found = (html: string, head = answering(), from = releases) => problemsOf({ pages: [{ name: "en", html }], releases: from, head });
+const check = async (html: string, head = answering(), from = releases) => (await found(html, head, from)).problems;
 
 describe("pageFacts", () => {
   it("reads each download link's facts, the badges, the days and where the cards came from", () => {
@@ -52,6 +53,38 @@ describe("pageFacts", () => {
 
   it("takes a link with no digest as having none", () => {
     expect(pageFacts('<a href="/x" data-file="x" data-size="1">x</a>').downloads).toEqual([{ href: "/x", file: "x", size: "1", sha256: null }]);
+  });
+});
+
+describe("exitCodeOf", () => {
+  const windows = "romanian_whist_desktop-2.3.0-windows.zip";
+  const unreachable = async (address: string) => {
+    if (address.endsWith(windows)) {
+      throw new Error("timed out");
+    }
+    return answering()(address);
+  };
+  const older = { ...releases, desktop: { ...releases.desktop, tag_name: "v2.1.2", published_at: "2026-11-25T00:00:00Z" } };
+
+  it("is 0 when every link is the latest release's and every file answers", async () => {
+    expect(exitCodeOf(await found(page()))).toBe(0);
+  });
+
+  it("is 1 when the pages' links are not the latest release's, as the image of a version that a client has since released over", async () => {
+    expect(exitCodeOf(await found(page(), answering(), older))).toBe(1);
+  });
+
+  it("is 1 for a file that answers with a wrong status or another size", async () => {
+    expect(exitCodeOf(await found(page(), answering((address) => (address.endsWith(windows) ? { status: 404, size: 0 } : undefined))))).toBe(1);
+    expect(exitCodeOf(await found(page(), answering((address) => (address.endsWith(windows) ? { status: 200, size: 5 } : undefined))))).toBe(1);
+  });
+
+  it("is 2 when a file could not be reached and nothing else is wrong, which says nothing of the pages", async () => {
+    expect(exitCodeOf(await found(page(), unreachable))).toBe(2);
+  });
+
+  it("is 1 when the links are wrong, whether or not a file could be reached", async () => {
+    expect(exitCodeOf(await found(page(), unreachable, older))).toBe(1);
   });
 });
 
@@ -108,21 +141,24 @@ describe("problemsOf", () => {
     expect((await check(noDigest)).join("\n")).toContain("the digest of romanian_whist_desktop-2.3.0-windows.zip is not shown");
   });
 
-  it("fails a file that doesn't answer, answers with an error or answers with another size", async () => {
+  it("fails a file that answers with an error or with another size", async () => {
     const windows = "romanian_whist_desktop-2.3.0-windows.zip";
     const url = (name: string) => `https://github.com/conectionist/romanian_whist_desktop/releases/download/v2.3.0/${name}`;
     expect((await check(page(), answering((address) => (address === url(windows) ? { status: 404, size: 0 } : undefined)))).join("\n")).toContain(`${windows} answers 404`);
     expect((await check(page(), answering((address) => (address === url(windows) ? { status: 200, size: 5 } : undefined)))).join("\n")).toContain(`${windows} answers with 5 bytes, GitHub says 30934012`);
-    expect(
-      (
-        await check(page(), async (address) => {
-          if (address === url(windows)) {
-            throw new Error("socket hang up");
-          }
-          return answering()(address);
-        })
-      ).join("\n"),
-    ).toContain(`${windows} did not answer: socket hang up`);
+  });
+
+  it("keeps a file that did not answer at all apart from the problems, as a file it could not check", async () => {
+    const windows = "romanian_whist_desktop-2.3.0-windows.zip";
+    const hangsUp = async (address: string) => {
+      if (address.endsWith(windows)) {
+        throw new Error("socket hang up");
+      }
+      return answering()(address);
+    };
+    const result = await found(page(), hangsUp);
+    expect(result.problems).toEqual([]);
+    expect(result.unchecked).toEqual([`${windows} did not answer: socket hang up`]);
   });
 
   it("fails a release that has no file for a system", async () => {
@@ -131,7 +167,7 @@ describe("problemsOf", () => {
   });
 
   it("checks every page it is given", async () => {
-    const problems = await problemsOf({ pages: [{ name: "ro", html: page() }, { name: "en", html: page((html) => html.replace(/<li data-release-card="true" data-client="terminal".*<\/li>/, "")) }], releases, head: answering() });
+    const { problems } = await problemsOf({ pages: [{ name: "ro", html: page() }, { name: "en", html: page((html) => html.replace(/<li data-release-card="true" data-client="terminal".*<\/li>/, "")) }], releases, head: answering() });
     expect(problems.every((line) => line.startsWith("en: "))).toBe(true);
     expect(problems.length).toBeGreaterThan(3);
   });
