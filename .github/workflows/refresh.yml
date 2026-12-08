@@ -203,9 +203,9 @@ jobs:
           code=0
           node tools/check_downloads.mjs --url "$SITE_URL" || code=$?
           if [ "$code" = 1 ]; then
-            echo "::error title=The live site is behind the published image::$SITE_URL does not show the latest releases, though the published image does. On the server, in the site's folder, run docker compose pull, then docker compose up -d."
+            echo "::error title=The live site is behind the published image::$SITE_URL does not show the latest releases, though the published image does. On the server, in the site's folder, run docker compose pull, then docker compose up -d (after a new minor version, set SITE_TAG in .env to its line, such as 1.1, first)."
             exit 1
           elif [ "$code" != 0 ]; then
-            echo "::error title=The live site could not be checked::tools/check_downloads.mjs exited $code. $SITE_URL may be down, or may have turned the runner away. Nothing says the site is behind the published image."
+            echo "::error title=The live site could not be checked::tools/check_downloads.mjs exited $code, so it could not check: $SITE_URL may be down or may have turned the runner away, or GitHub did not answer. The log says which. Nothing says the site is behind the published image."
             exit 1
           fi

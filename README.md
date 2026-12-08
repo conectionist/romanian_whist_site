@@ -67,8 +67,10 @@ container publishes no port: it joins the proxy's Docker network, where the prox
 `whist-site`. In the site's own folder on the server, put `deploy/docker-compose.yml` and a `.env`
 made from `deploy/.env.example`, which names the two settings:
 
-- `SITE_TAG`, the image to run. `1.0` follows the 1.0.x releases and the image's daily refresh, so
-  `.env` does not change for them;
+- `SITE_TAG`, the image to run: the line of the newest version, such as `1.0`. It follows that
+  version's patch releases and the image's daily refresh with the same two commands, and `.env` does
+  not change for them. A version that is no longer the newest is not refreshed, so when a new minor
+  version is released (1.1.0), `SITE_TAG` moves to its line (`1.1`);
 - `SITE_PROXY_NETWORK`, the name of the network the proxy is on (`docker network ls`).
 
 Then `docker compose pull && docker compose up -d`, and the same two commands each time the image is
@@ -102,7 +104,8 @@ Actions tab, where **force** builds even when nothing is new:
    the links are when a client has released since the image was built. It exits 2 when it could not
    check, because a page, GitHub or a file did not answer, and then the run fails and builds nothing.
 3. On 1, the version's image is built again, strictly (`RELEASES_STRICT=1`), tried with the smoke
-   script and the download check, and only then pushed as `X.Y.Z` and `X.Y`.
+   script and the download check, and only then pushed as `X.Y.Z` and `X.Y`, both of the newest
+   version. An older version is not refreshed any more.
 4. On 0, it looks at the live site with the same tool. Exit 1 fails the run with the reminder to
    update the server, since GitHub writes to the owner about a failed run, and exit 2 fails it with
    a message that the site could not be checked, which does not say it is behind.
