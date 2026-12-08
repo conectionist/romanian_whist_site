@@ -62,16 +62,17 @@ Nothing but Docker is needed. Build one image at a time.
 ### On a server
 
 The published image, `ghcr.io/conectionist/romanian_whist_site`, runs behind a proxy that holds ports
-80 and 443 and the HTTPS certificates, as another Caddy does on the owner's server. The site's
-container publishes no port: it joins the proxy's Docker network, where the proxy reaches it as
-`whist-site`. In the site's own folder on the server, put `deploy/docker-compose.yml` and a `.env`
-made from `deploy/.env.example`, which names the two settings:
+80 and 443 and the HTTPS certificates, as another Caddy does on the owner's server. That proxy runs
+on the machine's own network, so the site's container listens on the loopback address, where only
+the proxy reaches it. In the site's own folder on the server, put `deploy/docker-compose.yml` and a
+`.env` made from `deploy/.env.example`, which names the two settings:
 
 - `SITE_TAG`, the image to run: the line of the newest version, such as `1.0`. It follows that
   version's patch releases and the image's daily refresh with the same two commands, and `.env` does
   not change for them. A version that is no longer the newest is not refreshed, so when a new minor
   version is released (1.1.0), `SITE_TAG` moves to its line (`1.1`);
-- `SITE_PROXY_NETWORK`, the name of the network the proxy is on (`docker network ls`).
+- `SITE_LISTEN`, the address the site listens on, `127.0.0.1:8081` unless it is set. Keep it on
+  `127.0.0.1`, and change the port if that one is taken.
 
 Then `docker compose pull && docker compose up -d`, and the same two commands each time the image is
 new. The proxy's Caddyfile gets two blocks. The lines the first needs are in
@@ -80,7 +81,7 @@ new. The proxy's Caddyfile gets two blocks. The lines the first needs are in
 ```
 ewhist.ro {
 	header -Via
-	reverse_proxy whist-site:80
+	reverse_proxy 127.0.0.1:8081
 }
 
 www.ewhist.ro {
