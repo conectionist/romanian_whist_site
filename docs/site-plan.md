@@ -1,21 +1,22 @@
 # Romanian Whist website: implementation plan
 
-> **Status: phases 1 to 6 of 7 are built, 2026-12-07.** Phase 0, the
-> mock-up and this plan, is complete (2026-11-26, PR #1, merged into `master`). Phase 1, the base,
-> is complete (2026-11-30, PR #3, merged into the feature branch, `site/v1`): the project, the
-> look, the header and footer, both languages and the language choice, the tests, Docker and CI.
-> Phase 2, Home, is complete (2026-12-01, PR #4). Phase 3, Downloads and the release data, is
-> complete (2026-12-01, PR #5). Phase 4, Screenshots, is complete (2026-12-02, PR #7). Phase 5,
-> About, is complete (2026-12-02, PR #9). Phase 6, the finish, is complete (2026-12-07, PR #12):
-> all four pages are built and finished, and what is left is the release
-> ([§15](#15-phases)). **The release goes straight to the owner's server, at `ewhist.ro`:
-> GitHub Pages is not used, and the language is not picked by IP address** (decided by the owner,
-> 2026-12-08: D2, D3 and D5). The game moves to `online.ewhist.ro` right after it (D25). Where this plan describes a build for GitHub Pages, it
-> describes code that phase 7 takes out. The owner has settled the decisions marked "decided" in
-> [§17](#17-decisions-with-defaults); the plan assumes the defaults of the others.
+> **Status: every phase is complete, and the site is live at `https://ewhist.ro/` as version
+> 1.0.0, since 2026-12-08.** Phase 0, the mock-up and this plan, is complete (2026-11-26, PR #1,
+> merged into `master`). Phase 1, the base, is complete (2026-11-30, PR #3, merged into the feature
+> branch, `site/v1`): the project, the look, the header and footer, both languages and the
+> language choice, the tests, Docker and CI. Phase 2, Home, is complete (2026-12-01, PR #4).
+> Phase 3, Downloads and the release data, is complete (2026-12-01, PR #5). Phase 4, Screenshots,
+> is complete (2026-12-02, PR #7). Phase 5, About, is complete (2026-12-02, PR #9). Phase 6, the
+> finish, is complete (2026-12-07, PR #12). Phase 7, the release, is complete (2026-12-09, PR #16
+> and the pull requests around it): the site is served from the owner's server, GitHub Pages is
+> not used, and the language is not picked by IP address (decided by the owner, 2026-12-08: D2, D3
+> and D5). The game is at `online.ewhist.ro` (D25). The feature branch is merged, and work now goes
+> on a branch off `master` ([§15.1](#151-branches-and-tags)). The owner has settled the decisions
+> marked "decided" in [§17](#17-decisions-with-defaults); the plan assumes the defaults of the
+> others.
 >
 > **What the finished phases left open is in one list, [§19](#19-left-to-do).** Read it before
-> starting a phase.
+> starting any work.
 
 This plan is for whoever builds the website: the owner, or an agent picking the work up cold. It
 says what to build, where each part of it comes from, in what order, and how to tell each phase is
@@ -82,8 +83,9 @@ in the menu always wins ([§7.3](#73-picking-the-language-by-location), D5).
 the site stores nothing about them. The one piece of data that changes, the latest release of each
 client, is read from GitHub's API when the site is built ([§8](#8-release-data)). The game's server
 stays the only application backend, and the site only links to it: **Play Online** goes to
-`https://whist.akdscloud.eu`, and to `online.ewhist.ro` once the game has moved there (D25). Whether the site's Caddy keeps an access log is settled when it goes
-on the owner's server, in phase 7 ([§12](#12-security-and-privacy)).
+`https://online.ewhist.ro`, asking for the page's language (D25). The site's own Caddy keeps no
+access log; on the owner's server the game's Caddy, in front of it, keeps one
+([§12](#12-security-and-privacy)).
 
 It is built with **Astro**, as static HTML, CSS and a few small scripts, in TypeScript, with no UI
 framework ([§3](#3-technology)). **It runs in Docker:** an image of Caddy serving the built pages,
@@ -178,7 +180,7 @@ the proposed one side by side.
 there is a good reason not to, and the reason is written in the table below. Each phase starts by
 checking (`npm outdated`, the actions' and the images' latest tags) and updating, in a commit of its
 own, before its work. Dependabot proposes updates between phases, monthly, as pull requests against
-the feature branch ([§14.6](#146-ci-and-automation)); the phase's own check is still the one that
+`master` ([§14.6](#146-ci-and-automation)); the phase's own check is still the one that
 decides, since it also settles the exceptions below. Versions are pinned exactly in
 `package.json`, `package-lock.json` and the Dockerfile, so a build is the same build tomorrow. The
 actions in the workflows are pinned by their major tag (`@v7`), as the sibling repositories pin
@@ -200,7 +202,7 @@ The latest on 2026-12-08:
 | `@types/node` | 26.6.11 |
 | Node, in CI and the image | 26.14.0 (`node:26.14.0-trixie-slim`) |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
-| The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
+| The actions, by major tag | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `docker/setup-buildx-action@v4`, `docker/build-push-action@v7`, `docker/metadata-action@v6`, `docker/login-action@v4` |
 
 **The exceptions, and why:**
 
@@ -229,8 +231,9 @@ Dockerfile              the build (capped, under nice), then Caddy serving dist/
 compose.yaml            the site from this checkout, and the dev server, on this machine
 deploy/
   Caddyfile             the site's headers, caching and 404 pages
-  docker-compose.yml    the published image, with automatic HTTPS, for the VPS
+  docker-compose.yml    the published image, behind the server's own Caddy, for the VPS
   .env.example
+  examples/ewhist.caddy the lines that Caddy needs in its block for the site (§14.3)
 CHANGELOG.md            from 1.0.0
 public/                 copied as is: favicon set, the sharing pictures (og/)
 src/
@@ -287,7 +290,6 @@ tests/
 tools/
   astro.mjs             runs Astro for every npm script: the build's two caps, and SITE_URL,
                         BASE_PATH and SITE_COMMIT when they are unset (§14.1)
-  pages.mjs             GitHub Pages' address, base path and output folder, in one place
   import_assets.py      copies the art and screenshots from the sibling repositories (§9)
   browser_shots.mjs     takes the browser client's four screenshots from its look page (§9.2)
   update_releases.mjs   refreshes releases.fallback.json (§8)
@@ -304,7 +306,7 @@ docs/
   site-plan.md          this file
   site-mockup/          the mock-up
 .github/
-  workflows/ci.yml  workflows/deploy.yml
+  workflows/ci.yml  workflows/refresh.yml
   dependabot.yml        on master, by its own pull request (§14.6)
 CLAUDE.md  README.md  LICENSE
 ```
@@ -718,11 +720,9 @@ laid out by `build.format`. So `src/pages/404.astro`, Romanian, becomes `dist/40
 `src/pages/en/404.astro`, English, becomes `dist/en/404/index.html`.
 
 **Where each is served.** Caddy answers a missing path under `/en/` with `/en/404/index.html`, and
-any other with `/404.html`, both with status 404 ([§14.3](#143-docker)). GitHub Pages serves only
-the root `404.html`, for every missing path, `/en/…` paths included, so there the Romanian page is
-the only one served, and it links to the English home too, through its language menu. For a path
-under `/en/`, its script sends the visitor on to the English 404 page with `location.replace()`
-([§7.3](#73-picking-the-language-by-location)).
+any other with `/404.html`, both with status 404 ([§14.3](#143-docker)). A host that answers every
+missing path with the root `404.html` would show the Romanian page for a path under `/en/` too;
+the site is not served by one ([§14.4](#144-hosting)).
 
 ---
 
@@ -854,14 +854,6 @@ result to `_astro/language.<hash>.js` (Vite 8 lists esbuild only as an optional 
 be relied on). It is loaded with `<script src>`, like every script of the site
 ([§12](#12-security-and-privacy)); phase 1's outcome has the details
 ([Phase 1](#phase-1-the-base--m--complete)). Without JavaScript the page stays as asked.
-
-**The English 404 page on GitHub Pages.** Pages answers every missing path with the root
-`404.html`, the Romanian page, including paths under `/en/`, which then have no English twin. The
-same script handles it: the Romanian 404 page carries the English prefix and the address of the
-English 404 page in two `data-` attributes (from `localizedPath()`), and when the path is under
-that prefix the script goes to the English 404 page with `location.replace()`. This is not a
-language choice, so none of the rules above apply to it. Where Caddy serves the site, an `/en/`
-path already gets the English page, and the rule does nothing.
 
 **Not built: the country from the visitor's IP address.** The owner put it off on 2026-12-08: it
 was a thing nice to have, worth a small effort and no more. It would take a Caddy built with a
@@ -1116,10 +1108,10 @@ play by themselves.
   pointing to it by its whole address, base path included, and letting every crawler in. It is
   written by the build (`src/pages/robots.txt.ts`), since a file in `public/` could not know the
   address. At the site's own domain it is at the root of the host, where crawlers read it. The
-  sitemap is also submitted by hand, in Google Search Console and Bing Webmaster Tools (a step of
-  phase 7), so that the first crawl doesn't wait to be found. Each asks for a verified property:
-  a DNS record of the domain, which needs nothing in the site, or a verification `<meta>` tag in
-  Home's `<head>` or a file in `public/`.
+  sitemap is also submitted by hand, so that the first crawl doesn't wait to be found. Google
+  Search Console has it since 2026-12-09, under a property for the whole domain, which the owner
+  verified by a DNS record and which needs nothing in the site. Bing Webmaster Tools is still to
+  do ([§19](#19-left-to-do)).
 - **Open Graph and Twitter tags** on the four pages: the type, the site's name, the title, the
   description, the page's address, the sharing picture of the page's language with its size and
   its alternative text (the brand and the tagline, which is what the picture says), `og:locale`
@@ -1160,8 +1152,8 @@ play by themselves.
   `img-src 'self'` and `font-src 'self'` would block; **`vite: { build: { assetsInlineLimit: 0 } }`**
   stops both. Nothing is styled from a script except through classes and custom properties set in
   the stylesheets. So `'self'` covers everything, and **one
-  policy, written once, serves both as Caddy's header and as the `<meta http-equiv>` on GitHub
-  Pages.** Astro's own hashed policy is not used: a header with `script-src 'self'` would block the
+  policy, written once, serves both as Caddy's header and as the pages' `<meta http-equiv>`.**
+  Astro's own hashed policy is not used: a header with `script-src 'self'` would block the
   inline code that Astro's hashed `<meta>` allows, since the browser applies both. A JSON-LD block is
   data, not a script, and the policy doesn't touch it.
   The policy:
@@ -1185,14 +1177,19 @@ play by themselves.
   times: the check over `dist/` fails on any inline script (JSON-LD aside), `<style>`, `style=` or
   `on…=` attribute and any `data:` address, and on a page whose two `<meta>` tags are missing,
   different or after something it loads; a browser test adds an inline script, an inline style
-  and a `style` attribute to every page and fails unless each is refused, on the preview, on the
-  build for Pages and on the image; and every page must load with nothing refused.
+  and a `style` attribute to every page and fails unless each is refused, on the preview and on
+  the image; and every page must load with nothing refused.
 - **What the language choice reads** ([§7.3](#73-picking-the-language-by-location)): the browser's
   time zone, read in the browser and sent nowhere; the visitor's own pick and a visit marker, in
   `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. The
   server is asked nothing about the visitor: the country by IP address is not built
-  ([§7.3](#73-picking-the-language-by-location)). Whether Caddy keeps an access log is decided in
-  phase 7 and written here then.
+  ([§7.3](#73-picking-the-language-by-location)).
+- **On the owner's server, the game's Caddy stands in front of the site's**
+  ([§14.3](#143-docker)). The site's own Caddy keeps no access log. The game's Caddy logs the
+  site's requests as it logs the game's, and keeps them for 30 days; its CrowdSec judges them
+  too. It holds the certificate and adds `Strict-Transport-Security`, which the site's Caddy, on
+  plain HTTP behind it, does not send. It takes out the `Via` header it would add, so an answer
+  still says nothing of what serves it.
 - **External links** go to known places only (`links.ts`). Every one that is not a download opens
   in a new tab, with `target="_blank"` and `rel="noopener"`, and says so to a screen reader (M23,
   [§10.1](#101-accessible-as-built)); a link inside the site, and a link that downloads a file,
@@ -1258,16 +1255,16 @@ play by themselves.
   leaves the site instead of returning to the page that moved; a `UTC` time zone is not moved. Every
   other test starts with the pick for the page's language already stored (an init script), so the
   language script never moves it;
-- **the English 404 on Pages:** against a small static server that, like Pages, answers every
-  missing path with the root `404.html`, a missing `/en/…` path ends on the English 404 page, and a
-  missing path outside `/en/` stays on the Romanian one;
+- **a 404 page at any depth:** a missing path three levels down gets its language's 404 page,
+  which finds its files and its links;
 - the header: the current page is marked; the language menu opens with the mouse and the keyboard
   and goes to the same page in the other language, `#section` kept; the phone menu at 390 px;
 - Downloads: each OS switch changes its card's button, file and start line, and the link is the
   file's; with JavaScript off, the three files are listed;
 - Screenshots: each filter shows its count of tiles; the viewer opens from a tile, moves with the
   buttons and the arrow keys, goes round at both ends, follows the filter, closes with Escape, the
-  button and a click on its ground, and gives focus back to the tile; on a phone, a swipe moves it;
+  button and a click on its ground, and gives focus back to the tile; on a phone, a swipe moves it,
+  and while the visitor is zoomed in a drag pans the picture and moves nothing;
   with JavaScript off, a tile opens the picture and the clips have their own controls; a clip plays
   on screen, stops off screen, stays paused when the visitor paused it, plays nothing by itself under
   reduced motion, and decodes no audio;
@@ -1308,8 +1305,7 @@ play by themselves.
   has no such box;
 - **the policy in force** (`csp.spec.ts`): on every page the two `<meta>` tags come before
   anything the page loads; an inline script, an inline style and a `style` attribute that the test
-  adds are each refused; and a click on Play Online sends no referrer. The build for Pages is held
-  to the same refusal;
+  adds are each refused; and a click on Play Online sends no referrer;
 - **what a page says of itself:** its sharing tags, with `og:url` its canonical address and the
   picture answering as a JPEG; none on a 404 page; `robots.txt` naming the sitemap; Home's
   structured data, which parses and names Home;
@@ -1351,8 +1347,10 @@ counters or its sub-pixel layout skip themselves there and say why. CI runs Chro
   running site's, asks GitHub for the latest release of each client, and checks every download
   link: its file's name, address, size and digest, and that the file answers. It needs the
   network, so it is a command of its own, not a part of the build; CI runs it on `dist/` and
-  against the container.
-- `tools/check_budgets.mjs` (run by `npm run build` and `build:pages`): the size budgets of
+  against the container. It prints every file of both releases. It ends with 20 when a link or a
+  file is wrong (a file that is gone, or of another length), and with another code when it could
+  not check, so that the daily refresh tells the two apart ([§14.6](#146-ci-and-automation)).
+- `tools/check_budgets.mjs` (run by `npm run build`): the size budgets of
   [§11](#11-search-engines-sharing-and-speed) for a page's HTML, CSS and JavaScript and for each
   clip. The pictures a page loads are counted in a browser ([§13.2](#132-in-the-browser-playwright)).
 
@@ -1369,6 +1367,12 @@ In CI, on every pull request ([§14.6](#146-ci-and-automation)):
   are not, `robots.txt` and the sharing pictures are served, and the pages the pictures are taken
   from are not in the image;
 - the browser tests run once more against the container, not just `astro preview`;
+- **the image behind another Caddy:** a stock Caddy with the lines of
+  `deploy/examples/ewhist.caddy` passes requests to the container, and the smoke script runs
+  through it, so the headers, the caching, the compression and both 404 pages are seen to arrive
+  whole, with no `Server` and no `Via` header;
+- **a strict build with GitHub out of reach must fail** (`RELEASES_STRICT=1`, with
+  `RELEASES_API_URL` pointed at a closed port): an image is never published from fallback data;
 - the image stays under its size budget (Caddy and the pages: 80 MB), summed from its layers as the
   browser client does.
 
@@ -1402,10 +1406,9 @@ of.
 | `npm run dev` | The dev server at `http://localhost:4321` |
 | `npm run check` | `astro check`: types in `.astro` and `.ts` |
 | `npm run build` | `astro build` into `dist/`, then the link check and the budgets. The script sets `UV_THREADPOOL_SIZE=2` and `VIPS_CONCURRENCY=1`: Astro's image step otherwise runs as many tasks at once as there are cores |
-| `npm run build:pages` | The same build as GitHub Pages serves it, with its address and base path, into `build/pages-dist/`, then the link check and the budgets |
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Vitest |
-| `npm run e2e` | Runs both builds, then Playwright's e2e tests |
+| `npm run e2e` | Runs the build, then Playwright's e2e tests |
 | `npm run shots` | The comparison pictures and their pairs ([§13.5](#135-comparing-with-the-mock-up)) |
 | `node tools/make_og.mjs` | Draws the two sharing pictures into `public/og/` ([§9.4](#94-fonts-icons-and-images-made-for-the-site)). It starts and stops the dev server, and refuses to run if something already answers on its port |
 | `npm run releases:update` | Refreshes `releases.fallback.json` |
@@ -1423,9 +1426,8 @@ absolute canonical or `hreflang` URLs, so the language script finds no twin
 | Build | `SITE_URL` | `BASE_PATH` | Set by |
 |---|---|---|---|
 | `npm run dev`, `build`, `preview`, `e2e` and `shots`, on a machine and in CI's `build` job | `http://localhost:4321` | `/` | the npm scripts, unless the variable is already set |
-| `npm run build:pages`, which `deploy.yml` and `npm run e2e` run, for GitHub Pages | `https://conectionist.github.io` | `/romanian_whist_site/` | `tools/pages.mjs`, the one place that names them |
 | The image built from compose, and CI's `docker` job | `http://127.0.0.1:8000` | `/` | the compose file's build argument |
-| The published image (phase 7) | the site's address at the owner's domain, the repository variable `SITE_URL` | `/` | the `publish` job |
+| The published image | `https://ewhist.ro`, the repository variable `SITE_URL` | `/` | the `publish` job and the daily refresh |
 | The image with no argument | none | | the Dockerfile fails |
 
 **Where the check lives:** `astro.config.mjs` throws when `SITE_URL` is unset, so a bare `astro
@@ -1436,25 +1438,24 @@ build` fails, and the Dockerfile tests its build argument (`test -n "$SITE_URL"`
 
 As the server and the browser client do:
 
-- **`package.json`'s `version` is the site's.** It stays `0.x` while the plan is built, and becomes
-  `1.0.0` when the feature branch is merged into `master` ([§15](#15-phases)).
+- **`package.json`'s `version` is the site's.** It was `0.x` while the plan was built, and became
+  `1.0.0` for the release ([§15](#15-phases)).
 - **Each release is a tag on `master`,** `v1.0.0` and so on, and the tag must be the version in
   `package.json`: CI checks it, as the browser client's does.
 - **The image has no address of its own:** its `SITE_URL` build argument
   has no default and the Dockerfile fails without it ([§14.1](#141-scripts)), and the canonical
-  links, `hreflang`, the sitemap and the sharing tags are built from it. So **publishing the image
-  waits for phase 7**, when the owner sets the site's address as a repository variable
-  (`SITE_URL`); the `publish` job runs only when that variable is set
-  ([§14.6](#146-ci-and-automation)). From then on, a tag publishes the image to
+  links, `hreflang`, the sitemap and the sharing tags are built from it. So the `publish` job runs
+  only when the repository variable `SITE_URL` is set, as it is since phase 7, to
+  `https://ewhist.ro` ([§14.6](#146-ci-and-automation)). A tag publishes the image to
   `ghcr.io/conectionist/romanian_whist_site`, as `1.0.0` and `1.0` (the version and `major.minor`);
   each push to `master` publishes `latest`; every build is also `sha-<commit>`. The VPS follows
-  `1.0`, so a patch release and a refreshed image reach it with the same two commands. **The merge
-  into `master` publishes the first image, `latest`,** which the owner's server runs first, so that
-  a fault of the server's setup is found before the release is tagged; **phase 7's tag, `v1.0.0`,
-  then publishes `1.0.0` and `1.0`,** and the server moves to `1.0`. An image is tested before it
-  is pushed: the `publish` job runs it, with the smoke script and the check of the downloads.
+  `1.0`, so a patch release and a refreshed image reach it with the same two commands. Nothing
+  follows `latest`: it is there to be tried before a release, as it was the first time, when the
+  server ran it before `v1.0.0` was tagged. An image is tested before it is pushed: the `publish`
+  job runs it, with the smoke script and the check of the downloads.
 - **`CHANGELOG.md`** starts at `1.0.0`, in the clients' style: a section per version, with
-  "Added", "Changed" and "Fixed".
+  "Added", "Changed" and "Fixed", written for visitors. CI fails a run whose version has no
+  section.
 - The footer shows the version, with the build's short commit in its `title` (M11).
 
 ### 14.3 Docker
@@ -1471,7 +1472,8 @@ As the server and the browser client do:
    token, and with no network it uses the fallback and says so. A build argument,
    `RELEASES_REFRESH`, sits just above the build's step: CI gives it a new value on each run, so a
    cached layer never keeps an older release. `RELEASES_STRICT` is a build argument too, which the
-   `publish` job sets to 1, so that a published image never carries fallback data unnoticed.
+   `publish` job and the daily refresh set to 1, so that a published image never carries fallback
+   data unnoticed, and so is `RELEASES_API_URL`, which lets CI put GitHub out of reach.
    **`SITE_URL` is a build argument with no default**: the Dockerfile
    fails without it, since the image has no address of its own
    ([§14.1](#141-scripts), [§14.2](#142-versions-tags-and-the-changelog)). `BASE_PATH` is one too,
@@ -1506,20 +1508,22 @@ As the server and the browser client do:
   `.env`). Phase 1 makes sure that user can write to the `node_modules` volume and to npm's cache,
   and writes down how.
 
-**`deploy/docker-compose.yml`**, for the VPS, as the browser client's: the published image at a
-pinned tag, `restart: unless-stopped`, the same hardening with `NET_BIND_SERVICE`, ports 80 and
-443 (and 443/udp), `SITE_ADDRESS` from `.env` (refusing to start without it), Caddy's two volumes,
-and log rotation. **`deploy/.env.example`** names the settings. **On the owner's VPS the
+**`deploy/docker-compose.yml`**, for the VPS: the published image at the tag `.env` names
+(`SITE_TAG`, refusing to start without it), `restart: unless-stopped`, the same hardening, no
+volume, and log rotation. **`deploy/.env.example`** names the settings. **On the owner's VPS the
 game's Caddy already holds ports 80 and 443** (a Caddy with CrowdSec, from Docker Compose), and it
 runs on the machine's own network, not on a Docker network: it reaches the game's server at
 `127.0.0.1:8080` (seen on the server, 2026-12-08). So the site's container listens on the loopback
 address too, `127.0.0.1:8081` unless `SITE_LISTEN` says otherwise, where only that Caddy reaches
 it. The game's Caddy answers for `ewhist.ro`, holds its certificate and passes each request there;
-the site's own Caddy serves the pages on plain HTTP, with their headers, their caching and their
-404 pages. The block for the game's Caddyfile is outside this repository; the lines it needs are in
-`deploy/examples/ewhist.caddy`, and CI runs the image behind a second Caddy with them.
+the site's own Caddy serves the pages on plain HTTP (`SITE_ADDRESS` is `:80`), with their headers,
+their caching and their 404 pages, and needs no right to bind a low port. The block for the game's
+Caddyfile is the owner's and outside this repository; the lines it needs are in
+`deploy/examples/ewhist.caddy`, and CI runs the image behind a second Caddy with them
+([§13.4](#134-the-image)).
 
-**Putting it on the VPS is phase 7** (D3).
+**It was put on the VPS in phase 7** (D3). Updating it is two commands in the site's folder, which
+the owner runs: `docker compose pull`, then `docker compose up -d`.
 
 ### 14.4 Hosting
 
@@ -1533,14 +1537,15 @@ language has its own 404 page ([§6.6](#66-the-404-pages)), and crawlers read `r
 **GitHub Pages is not used.** The plan first had the site on Pages until the VPS took it, with a
 build of redirects left on Pages afterwards. With the domain and the server ready, that would
 have been a second address to set up, to verify with the search engines, to link to from the
-other repositories and then to redirect, for nothing. Phase 7 takes out what was only for Pages:
+other repositories and then to redirect, for nothing. Phase 7 took out what was only for Pages:
 the second build (`npm run build:pages`, `tools/pages.mjs`), its browser tests, `deploy.yml`, and
-the rule that sends a missing English address to the English 404 page. `BASE_PATH` stays a
-setting, with its unit tests, for whoever serves the site under a path.
+the rule that sent a missing English address to the English 404 page. `BASE_PATH` stays a
+setting, with its unit tests, for whoever serves the site under a path; no browser test opens such
+a build any more ([§19](#19-left-to-do)).
 
-**The game moves to the same domain, right after the site** (D25, decided by the owner on
-2026-12-08). It is work in the game's repositories and on the server, not here, and it is written
-down because the site's links follow it:
+**The game is at the same domain since 2026-12-08, the day of the release** (D25, decided by the
+owner that day). It was work on the server, not here, and it is written down because the site's
+links follow it:
 
 - **`online.ewhist.ro` is the game's one address.** A visit to it with no language asked for uses
   the one the visitor chose before, or asks on a first visit.
@@ -1549,25 +1554,25 @@ down because the site's links follow it:
   `online.ewhist.ro/?lang=ro`. They only redirect. A browser keeps what the game stores (the
   player's name, the language, the token of a game in progress) for one host, so four hosts that
   each served the game would each have their own.
-- **The game needs no change for it:** the browser client reads `?lang=` before the choice it has
+- **The game needed no change for it:** the browser client reads `?lang=` before the choice it has
   kept, and does not keep what the address asked for.
-- **`whist.akdscloud.eu` then leads to `online.ewhist.ro`.** The game has no players but the owner
-  yet, so nothing kept in a browser is lost that matters.
-- **The site's Play Online links then carry the page's language:** `online.ewhist.ro/?lang=ro`
-  from a Romanian page and `?lang=en` from an English one, straight to the game and not through a
-  short name. `src/data/links.ts` has one address for the game today
-  ([Later](#later-when-there-is-a-reason)).
+- **`whist.akdscloud.eu` leads to `online.ewhist.ro`,** with the path kept. The game had no players
+  but the owner, so nothing kept in a browser was lost that matters.
+- **The site's Play Online links carry the page's language:** `online.ewhist.ro/?lang=ro` from a
+  Romanian page and `?lang=en` from an English one, straight to the game and not through a short
+  name. `src/data/links.ts` has an address for each language.
 
 ### 14.5 Branches
 
-See [§15](#15-phases): `master`, then the feature branch, then one branch per phase.
+See [§15.1](#151-branches-and-tags): a branch off `master`. While the plan was built it was
+`master`, then the feature branch, then one branch per phase.
 
 ### 14.6 CI and automation
 
 Modelled on the browser client's workflow.
 
-**`.github/workflows/ci.yml`**: on pull requests (to the feature branch and to `master`), on pushes
-to `master` and the feature branch, on version tags (`v*.*.*`), and by hand; `paths-ignore` for
+**`.github/workflows/ci.yml`**: on pull requests, on pushes to `master`, on version tags
+(`v*.*.*`), and by hand; `paths-ignore` for
 `**/*.md` (the site's text is in TypeScript, so no page is written in Markdown).
 
 - `permissions: contents: read`; `concurrency` that cancels a pull request's older run but never
@@ -1576,23 +1581,21 @@ to `master` and the feature branch, on version tags (`v*.*.*`), and by hand; `pa
   `npm test`, `npm run build` (link check and budgets included); Playwright's Chromium, then the
   e2e tests; on failure, the report as an artifact; the built `dist/` as an artifact, so a pull
   request's site can be downloaded and looked at.
-- **`docker`:** a tag must be `package.json`'s version; the compose files pass
-  `docker compose config`; the image builds with a local `SITE_URL` (with Buildx and the Actions
-  cache); then
-  [§13.4](#134-the-image): compose up, the smoke script, the browser tests against the container,
-  the size budget; the logs on failure.
+- **`docker`:** a tag must be `package.json`'s version, and `CHANGELOG.md` must have that
+  version's section; the compose files pass `docker compose config`; the image builds with a
+  local `SITE_URL` (with Buildx and the Actions cache); then [§13.4](#134-the-image): compose up,
+  the smoke script, the browser tests against the container, the image behind another Caddy, the
+  strict build that must fail, the size budget; the logs on failure.
 - **`publish`:** after both, on a push to `master` or a tag, or a manual run that asks for it, never
-  a pull request, and **only when the repository variable `SITE_URL` is set**, which is phase 7's
-  step: the image to `ghcr.io/conectionist/romanian_whist_site`, built with that variable as its
-  `SITE_URL`, with `docker/metadata-action`'s tags (`latest` from `master`, the version and
-  `major.minor` from a tag, `sha-<commit>`), with `packages: write`. Until then the job is skipped,
-  and the `docker` job builds the image with a local address, to test it.
+  a pull request, and **only when the repository variable `SITE_URL` is set**, as it is since
+  phase 7: the image to `ghcr.io/conectionist/romanian_whist_site`, built strictly with that
+  variable as its `SITE_URL`, with `docker/metadata-action`'s tags (`latest` from `master`, the
+  version and `major.minor` from a tag, `sha-<commit>`), with `packages: write`. It builds the
+  image, runs it with the smoke script and the check of the downloads, and pushes that same
+  build. The `docker` job builds the image with a local address, to test it.
 
-**`.github/workflows/deploy.yml`** was written for GitHub Pages, runs by hand only, and has never
-run. Phase 7 takes it out ([§14.4](#144-hosting)).
-
-**The daily refresh of the release data** ([§8](#8-release-data)) is built in phase 7, as
-`.github/workflows/refresh.yml`, which runs once a day and by hand:
+**The daily refresh of the release data** ([§8](#8-release-data)) is
+`.github/workflows/refresh.yml`, which is set to run once a day, at 03:17 UTC, and runs by hand:
 
 - it takes the code of the newest version tag, runs the image published for it, and checks that
   image's Downloads pages against GitHub with `tools/check_downloads.mjs`. It asks the published
@@ -1604,9 +1607,16 @@ run. Phase 7 takes it out ([§14.4](#144-hosting)).
 - **the owner updates the server by hand** (decided by the owner, 2026-12-08): `docker compose pull`
   and `docker compose up -d` in the site's folder. Nothing on the server does it. When the
   published image is current, the job looks at the live site, and fails when that is behind the
-  image, so that GitHub writes to the owner. If the server's CrowdSec turns GitHub's runners away,
-  that one step goes;
+  image, so that GitHub writes to the owner. The server's CrowdSec lets GitHub's runners through,
+  so the step stays;
+- a step that cannot do its work fails the run: a version tag that cannot be read, an image that
+  cannot be pulled and a check that could not be made are errors, never "nothing to do";
 - it shares a queue with the `publish` job, so that neither moves a version's tag under the other.
+
+**The schedule has not fired yet** ([§19](#19-left-to-do)): run by hand the job does all of the
+above, and the first run it was due to make by itself, on 2026-12-09, did not happen. GitHub also
+turns a scheduled workflow off after 60 days with no activity in the repository
+([§16](#16-risks)); the Actions tab then has a button that turns it on again.
 
 **`.github/dependabot.yml`**: npm, GitHub Actions, Docker (the two base images in the `Dockerfile`)
 and docker-compose, monthly, each grouped into one pull request, as the terminal client does for its
@@ -1614,10 +1624,11 @@ actions. Dependabot's `docker` ecosystem reads Dockerfiles only, so the `docker-
 keeps `compose.yaml`'s dev image (`node:26.14.0-trixie-slim`) from drifting from the Dockerfile's.
 It ignores TypeScript 7 while the exception of [§3.1](#31-always-the-latest-versions) stands.
 
-**Dependabot reads its configuration only from the default branch, `master`.** So the file goes to
-`master` by a small pull request of its own, at the start of phase 1, with `target-branch: site/v1`,
-which makes its pull requests go against the feature branch. When the feature branch is merged into
-`master`, a second small pull request takes `target-branch` out, so the updates go to `master`.
+**Dependabot reads its configuration only from the default branch, `master`.** So the file went
+to `master` by a small pull request of its own, at the start of phase 1, with `target-branch:
+site/v1`, which made its pull requests go against the feature branch. Once the feature branch was
+merged into `master`, a second small pull request (#20) took `target-branch` out, so the updates
+go to `master`.
 
 ---
 
@@ -1630,7 +1641,9 @@ M, L.
 
 ### 15.1 Branches and tags
 
-As in the desktop client's redesign, the branches are stacked (D12, decided by the owner):
+**Since the release, work goes on a branch off `master`, `site/<name>`, PR'd against `master`,
+and each release is a tag** (`CLAUDE.md` says the same). While the plan was built, the branches
+were stacked, as in the desktop client's redesign (D12, decided by the owner):
 
 ```
 master ─── site/v1 (the feature branch) ─┬─ site/phase-1-base
@@ -1638,19 +1651,20 @@ master ─── site/v1 (the feature branch) ─┬─ site/phase-1-base
                                           └─ …
 ```
 
-- **Phase 0,** this plan and the mock-up, is merged into `master` directly, so that the feature
-  branch and every phase start from them.
-- **The feature branch, `site/v1`,** is made from `master` once phase 0 is merged (D21).
-- **Each phase's branch** comes off the feature branch, `site/phase-N-<name>`, and its pull request
-  is **against the feature branch, never `master`**. When a phase is done it is merged into the
-  feature branch with a merge commit.
-- **When every phase is done,** the feature branch is merged into `master` by a pull request of its
-  own, `package.json` becomes `1.0.0`, and `master` is tagged `v1.0.0` ([§14.2](#142-versions-tags-and-the-changelog)).
-- After that, work goes on a branch off `master`, PR'd against `master`, and each release is a tag.
+- **Phase 0,** this plan and the mock-up, was merged into `master` directly, so that the feature
+  branch and every phase started from them.
+- **The feature branch, `site/v1`,** was made from `master` once phase 0 was merged (D21).
+- **Each phase's branch** came off the feature branch, `site/phase-N-<name>`, and its pull request
+  was **against the feature branch, never `master`**. A finished phase was merged into the feature
+  branch with a merge commit.
+- **With every phase's code in,** the feature branch was merged into `master` by a pull request of
+  its own (#18) at version `1.0.0`, and `master` was tagged `v1.0.0`
+  ([§14.2](#142-versions-tags-and-the-changelog)).
 
 ### 15.2 How each phase runs
 
 Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent running them.
+While the plan was built, "`master`" below was the feature branch.
 
 1. **Planning.** The phase starts in plan mode, with the main agent on opus at high or extra-high
    effort (fable, when the subscription offers it). It reads this plan, the phase's part of the
@@ -1660,12 +1674,12 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
 2. **Implementation.** A sub-agent on sonnet at extra-high effort builds the approved plan on the
    phase branch, commits, and runs the checks and tests (under `nice`, as `CLAUDE.md` says). The
    main agent checks the result against the plan and the mock-up.
-3. **The pull request.** The main agent opens it against the feature branch, with the comparison
+3. **The pull request.** The main agent opens it against `master`, with the comparison
    pictures ([§13.5](#135-comparing-with-the-mock-up)) for a visual phase.
 4. **The code review.** A separate sub-agent on opus at extra-high effort, which **starts cold**: a
    fresh agent, never a fork, with none of the main agent's or the implementer's context,
-   read-only. Its prompt holds only the repository, the phase branch and the feature branch, the
-   phase's requirements as they stand on the feature branch, `CLAUDE.md`, and the rating scales.
+   read-only. Its prompt holds only the repository, the phase branch and `master`, the
+   phase's requirements as they stand on `master`, `CLAUDE.md`, and the rating scales.
    The phase's outcome is not written yet, so it can't read anyone's account of the work.
 5. **The findings.** Each is rated 1 to 5 for **severity** (cosmetic 1, an edge case 3, a broken
    page or a wrong download 5) and for **fix complexity** (a line or two 1, a new test 3, a
@@ -1683,7 +1697,7 @@ Set by the owner on 2026-11-26. `CLAUDE.md` holds the same steps, for the agent 
    message. In the same commit, [§19](#19-left-to-do) is brought up to date: what the phase leaves
    open is added, and what it settled is taken out.
 10. **The merge.** The main agent asks the owner first, then merges the phase's pull request into
-   the feature branch.
+   `master`.
 
 ### Phase 0: the mock-up and the plan — S ✅ COMPLETE
 
@@ -2086,7 +2100,7 @@ Dependabot file by PR #2, merged into `master`):
   - the panel of a missing file has no test of its markup: the real releases have every file, and
     the unit tests don't draw components;
   - `deploy.yml`'s token and its strict mode can't run before phase 7, whose work now lists the
-    checks ([Phase 7](#phase-7-release-on-the-owners-server--m));
+    checks ([Phase 7](#phase-7-release-on-the-owners-server--m--complete));
   - the first note says "tot ce îi trebuie jocului e în arhivă", and the AppImage and the
     terminal's files are not archives. It is the mock-up's sentence;
   - the Rules links, `/about/#rules`, until phase 5.
@@ -2629,7 +2643,7 @@ Dependabot file by PR #2, merged into `master`):
   - the desktop screenshots and clips still show the menu bar from before the client's v2.3.0,
     and the client is now at v2.6.0.
 
-### Phase 7: release, on the owner's server — M
+### Phase 7: release, on the owner's server — M ✅ COMPLETE
 
 Phases 7 and 8 of the first plan, as one (decided by the owner, 2026-12-08): the site is released
 straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
@@ -2698,12 +2712,189 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
   image is published; the release data has been seen to work in the three ways above; the sitemap
   is submitted; and the owner approves.
 
+**Outcome** (the code on branch `site/phase-7-release`, PR #16, merged into `site/v1` with a merge
+commit; the feature branch into `master` by PR #18; the tag `v1.0.0` on `a2f37fd`):
+
+- **The site is live at `https://ewhist.ro/`,** as version 1.0.0, since 2026-12-08. The owner's
+  server runs the image `1.0`, behind the game's Caddy.
+- **The pull requests,** in order:
+  - #13, #14 and #15, of this plan only: the release straight onto the server, the domain, and
+    the phase's details;
+  - #16, the code, against `site/v1`;
+  - #17, after the owner looked at the server: the site listens on the loopback address;
+  - #18, `site/v1` into `master`. Its merge published the first image, `latest`;
+  - #19, against `master`: Play Online goes to the game's new address, and the viewer keeps its
+    swipes under a slight zoom. The tag is on its merge;
+  - #20, against `master`: Dependabot's updates go to `master`, and CI builds pushes to `master`
+    only.
+- **Built as listed:**
+  - **GitHub Pages is out:** `deploy.yml`, `npm run build:pages`, `tools/pages.mjs`, the Pages
+    build's browser tests and their server, and the rule for a missing English address.
+    `npm run e2e` builds once. One of those tests is kept in another form: a 404 page three levels
+    down finds its files and its links;
+  - **the desktop client's eight pictures and two clips** are the ones the client retook (M25).
+    The pictures are 1920×1080, where they were 1920×1043; the clips are shorter, 23.3 and 17.8
+    seconds. The test that holds a picture's height follows, and the two captions say what their
+    pictures now show, in both languages;
+  - the fallback release data is at the desktop's v2.6.0 and the terminal's v2.5.7;
+  - `deploy/docker-compose.yml` has one form, behind a proxy, and
+    `deploy/examples/ewhist.caddy` holds the lines that proxy needs ([§14.3](#143-docker)). The
+    smoke script also checks that no answer has a `Via` header;
+  - **CI's new steps** ([§13.4](#134-the-image), [§14.6](#146-ci-and-automation)): the image
+    behind another Caddy, with the smoke script through it; a strict build with GitHub out of
+    reach, which must fail; the changelog's section for the version; and a `publish` job that
+    builds the image, tries it, and pushes that same build;
+  - `refresh.yml`, the daily refresh ([§14.6](#146-ci-and-automation));
+  - `tools/check_downloads.mjs` prints every file of both releases, and ends with 20 when a link
+    or a file is wrong and with another code when it could not check;
+  - `CHANGELOG.md`, with `1.0.0` written for visitors, and the README: the status, how the site
+    is deployed, and what to do after a client's release;
+  - the version is 1.0.0, and the image is 73 MB of its 80 MB budget.
+- **Versions** ([§3.1](#31-always-the-latest-versions)): `vite` went from 8.4.1 to 8.4.2, with the
+  lock file written by the image's npm, 11.21.3. Everything else was already the latest, and
+  TypeScript stays at 6.0.3. Dependabot, pointed at `master` after the release, found nothing to
+  update.
+- **The owner's decisions:**
+  - **the domain,** `ewhist.ro`, bought on 2026-12-08 (D2), and the game's place in it (D25);
+  - **none of the desktop README's four new pictures is added,** so Screenshots keeps its 18;
+  - **the two captions,** as proposed: the round history's, and the desktop clip's;
+  - **the server is updated by hand:** nothing is installed there to do it;
+  - **the pictures, the Downloads card's new crop, the captions in place and the changelog's
+    text,** seen on a private page and accepted;
+  - **the defaults of the phase's plan, approved with it:**
+    - the daily refresh is strict, and publishes nothing when it cannot read whole data;
+    - it compares GitHub with the published image, and then the live site with that image;
+    - the server was brought up on `latest` and tried before the tag;
+    - the server follows `1.0`, not `1.0.0`;
+    - an image is tested before it is pushed;
+    - the mock-up keeps its old pictures;
+    - no browser opens a build under a base path any more;
+    - the live site gets the smoke script and the check of the downloads, not the browser tests:
+      that many requests from one address is what CrowdSec is there to stop;
+  - **all twelve of the two reviews' findings fixed,** and no third review, as recommended;
+  - for this phase too, the reviewer ran on Fable 5.2 at high effort.
+    [§15.2](#152-how-each-phase-runs) is unchanged;
+  - **the website's link in the browser client's About waits for that client's next release:**
+    it would take a release and a new start of the game for one link;
+  - **the phase closed before the refresh had run by itself** (below).
+- **What earlier phases left open, settled:**
+  - the `publish` job, which had never run, and the Compose file, which had never started the
+    site on a server, left by phases 1 and 3;
+  - the build for GitHub Pages and its workflow;
+  - the desktop pictures and clips with the old menu bar, left by phases 4 and 5;
+  - `target-branch: site/v1` in Dependabot's file, left by phase 1;
+  - Play Online's address;
+  - TalkBack, and the viewer on a real phone, left by phase 6 (below).
+- **Where the build departed from the phase's plan:**
+  - **the site listens on the loopback address,** not on a Docker network shared with the proxy
+    (PR #17): the game's Caddy runs on the machine's own network, which the owner's look at the
+    server showed;
+  - **Play Online's links changed in this phase,** not in a later release: the game moved the
+    same day, so 1.0.0 was tagged with them;
+  - **the refresh keeps its look at the live site:** the server's CrowdSec lets GitHub's runners
+    through;
+  - **the Dockerfile's `SITE_URL` check was not weighed.** It is still above `npm ci`
+    ([§19](#19-left-to-do));
+  - the phase was to close when the refresh had run once by itself, and closed without it.
+- **The server,** as the owner's read-only commands showed it:
+  - the game's Caddy, 2.11.9 with CrowdSec, runs on the machine's own network and reaches the
+    game at `127.0.0.1:8080`. Its Caddyfile is one mounted file, and a reload takes it in;
+  - what the game's own block imports serves the site too: HTTPS and its certificate,
+    `Strict-Transport-Security`, compression, CrowdSec, and an access log kept for 30 days
+    ([§12](#12-security-and-privacy));
+  - the owner put the site's folder beside the game's, with `deploy/docker-compose.yml` and an
+    `.env`, and added the blocks to the Caddyfile: `ewhist.ro`, with the lines of
+    `deploy/examples/ewhist.caddy`, and `www.ewhist.ro`, which leads to it. The Caddyfile is the
+    owner's and is not in this repository;
+  - Docker's commands need `sudo` there;
+  - the image's package was public from its first publication, as the repository is.
+- **The release, on 2026-12-08, in order:** the DNS records; the repository variable `SITE_URL`;
+  PR #18 merged, which published `latest`; the server on `latest`; the checks below; the game
+  moved; PR #19; the tag `v1.0.0`, which published `1.0.0` and `1.0`; the server on `1.0`; the
+  checks once more.
+- **The live site, checked:**
+  - the smoke script's 22 checks pass against `https://ewhist.ro`, and the check of the downloads
+    finds every file right;
+  - through the game's Caddy the site's headers, caching, compression and both 404 pages arrive
+    whole, with no `Server` and no `Via` header;
+  - `www.ewhist.ro` and plain HTTP lead to `https://ewhist.ro/`.
+- **The game's move,** which was the owner's work on the server: the game answers at
+  `online.ewhist.ro`; `play.` and `game.` lead to it in English, and `joaca.` and `joc.` in
+  Romanian; `whist.akdscloud.eu` leads to it with the path kept. The owner played a game at the
+  new address on a phone, over mobile data, and Play Online opens it in the page's language.
+- **On the owner's phone** (Android, Brave), on the live site:
+  - **the viewer showed a fault, now fixed** (PR #19): after the phone was turned, or after a tap
+    on the picture, swipes did nothing. The page was left zoomed by a few percent, which
+    nobody can see, and the viewer took any zoom for a visitor panning a picture. It now counts
+    the page as zoomed in from 1.15 times. The owner confirmed that the viewer works;
+  - **TalkBack reads the site,** and the owner reported nothing to fix.
+- **The refresh, seen to work:**
+  - **by hand:** it says the published image is current and that the live site is on it;
+  - **by hand, with `force`:** it built the image again, strictly, tried it, and published it as
+    `1.0.0` and `1.0`. The server went on running the build it had, with the same pages;
+  - its summary names both releases as read from GitHub, with every file;
+  - CI shows on every run that a strict build fails when GitHub cannot be asked;
+  - **by itself, not yet:** the first scheduled run was due on 2026-12-09 at 03:17 UTC, and
+    GitHub made none and gave no reason. The workflow is active and on `master`, and GitHub
+    reported no incident that night. The owner closed the phase with that open
+    ([§19](#19-left-to-do)).
+- **Two cold reviews** of PR #16, each by a fresh agent, read-only. Every finding held up against
+  the code:
+  - the first found 8, and all were fixed. Three were rated important, and each came from the
+    brief the implementer was given, not from a slip of its own:
+    - a failed read of the version tags was taken for "no version yet", so the refresh would
+      have ended green having done nothing;
+    - an image that could not be pulled was taken for "not published yet", in the same way;
+    - the queue the refresh shares with the `publish` job was not a queue: a waiting run could
+      be dropped. It now keeps every run (`queue: max`);
+    - the other five: the check of the downloads could not tell "wrong" from "could not check";
+      a note about `SITE_TAG` was not true; the comparison report's marks for M25; the
+      changelog's check read the dots of a version as "any character"; and a comment of four
+      lines;
+  - the second, after those fixes, found 4, and all were fixed:
+    - a file that GitHub refused to answer for (403, 429 or a server error) counted as a wrong
+      link. Only a file that is gone, or of another length, does now;
+    - the check's verdict ended with 1, which Node also ends with when a script crashes. It is
+      20 now;
+    - CI started the smoke script before the outer Caddy answered;
+    - a comment in `releases.ts` that no longer held.
+- **The tests:** the unit tests went from 437 to 456. The browser tests are 716, where they were
+  719: those of the Pages build went, and others came. All of them run against the image too.
+- **CI** passed on the head commit of PR #16 after the first build (`8ff9ebd`, run 48048074750),
+  after the first review's fixes (`c87e6fe`, run 48051997287) and after the second's (`436226f`,
+  run 48055730599); on `master` after PR #18 (run 48065081185); and on the tag (run 48084017405),
+  which published the release.
+  - One run was cancelled, with every test passing: Ubuntu's mirror took 15 minutes over the
+    browser's system packages, and the job passed its 20 minutes. Run again, it passed
+    ([§19](#19-left-to-do)).
+- **The pictures** (`build/shots/phase-7/`, and the private page the owner saw): the pages differ
+  from phase 6's where a desktop picture or clip is, in the two captions and in the footer's
+  version. The mock-up keeps the older pictures, so there the site differs from it by M25, and
+  nowhere else that earlier outcomes do not name.
+- **After the release:**
+  - **the sitemap** is in Google Search Console since 2026-12-09, under a property for the whole
+    domain that the owner verified by a DNS record. Bing Webmaster Tools is not done;
+  - **the other repositories link to the site:** the READMEs of the engine, the desktop, terminal
+    and browser clients and the server name `ewhist.ro` and `online.ewhist.ro`
+    (`romanian_whist_engine#47`, `romanian_whist_desktop#183`, `romanian_whist_terminal#56`,
+    `romanian_whist_web#41`, `romanian_whist_server#30`). None of them named the old address;
+  - `CLAUDE.md` describes work that starts from `master`.
+- **Left open:**
+  - the refresh's schedule has never fired;
+  - Bing Webmaster Tools does not have the sitemap;
+  - the browser client's About does not link to the site;
+  - CI downloads the browser and its system packages on every run, and a slow mirror can push
+    the job past its time;
+  - the Dockerfile's `SITE_URL` check is above `npm ci`;
+  - no browser opens a build under a base path;
+  - Firefox and WebKit have not run the tests since phase 6, a real Safari on iOS is untried,
+    and NVDA and VoiceOver have never read the site;
+  - the terminal client's `master` cannot take a pull request that changes only its README
+    without the administrator's override.
+
+
 ### Later, when there is a reason
 
-- **The game at `online.ewhist.ro`** ([§14.4](#144-hosting), D25): once the game has moved, the
-  site's Play Online links carry the page's language, `?lang=ro` and `?lang=en`, in a small
-  release of its own. `links.ts` gets an address for each language, and the build's check and the
-  tests of the links that leave the site follow.
 - **The language by IP address** ([§7.3](#73-picking-the-language-by-location), D23): put off by
   the owner on 2026-12-08, as worth a small effort and no more. The reason to build it would be
   visitors seen to land on the wrong language once the site is live.
@@ -2733,10 +2924,10 @@ straight to the owner's VPS, at `ewhist.ro`. GitHub Pages is not used
 | A client renames its release files | The mapping test, and the build's check that every system has its file, fail and say which |
 | The CSP and Astro's inline scripts and styles | There is none: stylesheets and scripts are files (`inlineStylesheets: 'never'` and `assetsInlineLimit: 0`), so one `'self'` policy serves as header and `<meta>`; a check over `dist/` fails on any inline code or `data:` address, and a browser test fails on any violation, against the image too ([§12](#12-security-and-privacy)) |
 | The gold page titles fail 3:1 on the lighter felt, in the mock-up | Measured in phase 1, and the owner accepted a lighter foot stop for the gradient, `#d6ab52` (M17); the check of §13.2 holds every gold title to 3:1 on the felt as rendered ([§5.1](#51-colours)). Home's `--gold-warm` heading is measured in phase 2 |
-| If the daily refresh is a scheduled workflow, GitHub turns it off after 60 days with no activity in the repository, so new releases would stop reaching the site | The refresh says which releases it found; the release trigger of §8 removes the need; until then, a push now and then keeps it on, and once it is off the Actions tab has a button that turns it on again, and phase 7's outcome says so |
+| The daily refresh is a scheduled workflow: GitHub turns it off after 60 days with no activity in the repository, and may drop a scheduled run with no word, so new releases would stop reaching the site | The refresh says which releases it found, and it can be run by hand after a client's release; the release trigger of §8 removes the need; until then, a push now and then keeps it on, and once it is off the Actions tab has a button that turns it on again ([§14.6](#146-ci-and-automation)) |
 | A time zone isn't a location: a traveller, or a Romanian abroad with a foreign time zone, is sent to English | A language picked in the menu always wins and is kept; the redirect happens only on the first page of a visit and never traps the back button; the IP address would be no better for a Romanian abroad, and is not built ([§7.3](#73-picking-the-language-by-location)) |
 | Search engines and redirects: a crawler moved away from the page it asked for, or both languages mistaken for one | The script skips crawlers by user agent; the pages are the same for everyone; `hreflang` and canonical URLs name both languages ([§11](#11-search-engines-sharing-and-speed)) |
-| Dependabot reads its configuration only from `master`, so a file on the feature branch does nothing | The file goes to `master` first, at the start of phase 1, with `target-branch: site/v1` ([§14.6](#146-ci-and-automation)) |
+| Dependabot reads its configuration only from `master`, so a file on the feature branch does nothing | The file went to `master` first, at the start of phase 1, with `target-branch: site/v1`, which was taken out after the release ([§14.6](#146-ci-and-automation)) |
 | The image's build takes every core of the owner's machine (Astro's image step) | The build script and the Dockerfile cap it (`UV_THREADPOOL_SIZE=2`, `VIPS_CONCURRENCY=1`), and the Docker build runs under `nice` ([§14.3](#143-docker)) |
 | The pages are heavy: 18 screenshots and two clips | The image pipeline's sizes, lazy loading, videos instead of GIFs, and the budgets in CI |
 | The Romanian drifts from the games' own words | The glossary of [§7.2](#72-the-romanian-words); the owner reads every page in Romanian in its phase |
@@ -2763,7 +2954,7 @@ The plan assumes each default until the owner decides otherwise.
 | D9 | How does a new release reach the site? | A daily job publishes the image again when a client has released, and the owner then updates the server by hand, with two commands (**decided by the owner, 2026-12-08**; [§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
 | D10 | The GIFs? | Short muted looping videos with a poster, not playing by themselves under reduced motion |
 | D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
-| D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags ([§15.1](#151-branches-and-tags)) |
+| D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags. Since the release, a branch off `master` ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
 | D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if the language is ever picked by IP address with it ([§6.5](#65-about)) |
 | D15 | Versions and releases? | `package.json`'s version, tags on `master` checked against it, the image published per tag, `CHANGELOG.md` from 1.0.0 ([§14.2](#142-versions-tags-and-the-changelog)) |
@@ -2776,7 +2967,7 @@ The plan assumes each default until the owner decides otherwise.
 | D22 | How does each phase run? | **Decided by the owner, 2026-11-26:** [§15.2](#152-how-each-phase-runs) |
 | D23 | If the language is ever picked by IP address, how is the country known, and where is the language decided? | **Decided by the owner, 2026-11-26, and put off with the feature itself on 2026-12-08:** a same-origin `/country` endpoint from Caddy with a GeoIP module, asked by the same script, so there is no cookie and one set of rules. Whoever builds it picks the database: DB-IP Lite Country (CC BY 4.0, no key) or MaxMind GeoLite2 (a free key) ([§7.3](#73-picking-the-language-by-location)) |
 | D24 | Which of the desktop client's two Linux files does the site offer? | **Decided by the owner, 2026-12-01:** both, from a split button: the button downloads the AppImage, and an arrow at its end opens a list of the AppImage, then the tarball (M19, [§6.3](#63-downloads)) |
-| D25 | Where is the game, once the site has its domain? | **Decided by the owner, 2026-12-08:** at `online.ewhist.ro`, right after the site is released. `play.` and `game.` lead to it in English, `joaca.` and `joc.` in Romanian, by a redirect that asks for the language (`?lang=`); `whist.akdscloud.eu` leads to it too. The site's Play Online links then ask for the page's language ([§14.4](#144-hosting)) |
+| D25 | Where is the game, once the site has its domain? | **Decided by the owner, 2026-12-08, and done that day:** at `online.ewhist.ro`. `play.` and `game.` lead to it in English, `joaca.` and `joc.` in Romanian, by a redirect that asks for the language (`?lang=`); `whist.akdscloud.eu` leads to it too. The site's Play Online links ask for the page's language ([§14.4](#144-hosting)) |
 
 ---
 
@@ -2819,26 +3010,18 @@ The plan assumes each default until the owner decides otherwise.
 ## 19. Left to do
 
 Everything a finished phase left open, in one place, so that it is not only in that phase's
-outcome. Last brought up to date on 2026-12-08, when the release was moved to the owner's server, the site got its domain and phase 7 was planned.
+outcome. Last brought up to date on 2026-12-09, when phase 7 closed, a day after the site went
+live.
 
 **How the list is kept.** When a phase closes, the commit that writes its outcome also adds what
 the phase leaves open here, and takes out what it settled
 ([§15.2](#152-how-each-phase-runs)). An item leaves the list when it is done, or when the owner
-says it will not be done. "Left by" names the phase whose outcome has the details.
-
-### Waiting for a phase
-
-| What | Left by | Where it is dealt with |
-|---|---|---|
-| The `publish` job has never run, and `deploy/docker-compose.yml` has never started the site on a server. Nothing refreshes the release data on a server yet | Phases 1 and 3 | Phase 7, whose work lists the three checks of the release data |
-| The build for GitHub Pages, its browser tests and `deploy.yml`, which has never run, are still in the repository, and GitHub Pages is not used | The owner's decision of 2026-12-08 | Phase 7, which takes them out |
-| The desktop screenshots and clips show the menu bar from before the client's v2.3.0, on Home, Downloads, Screenshots and About. The client retook its README's pictures and GIFs on 2026-12-07 | Phases 4 and 5 | Phase 7, which refreshes them (M25) |
-| `.github/dependabot.yml` on `master` still has `target-branch: site/v1` | Phase 1 | Phase 7, by a small pull request after the merge into `master` |
-| The Dockerfile asks for `SITE_URL` above `npm ci`, so the install runs again whenever the address differs | Phase 1 | Phase 7, which weighs it |
+says it will not be done. "Left by" names the phase whose outcome has the details. Every phase
+is complete now, so nothing here waits for one: work that comes up is planned from this list.
 
 ### Waiting for the owner's word
 
-No phase is waiting for these. Each is small, and the owner can settle any of them at any time.
+Each is small, and the owner can settle any of them at any time.
 
 | What | Left by | The choice |
 |---|---|---|
@@ -2851,23 +3034,28 @@ No phase is waiting for these. Each is small, and the owner can settle any of th
 | In Firefox, after Enter on the phone menu's Play Online, the Menu button has the focus and no ring: the new tab has the focus when the script moves it. Chromium and WebKit draw the ring | Phase 6 | Leave it, or have the script tell a key press from a touch |
 | There is no web manifest, and the 192 and 512 px icons in `public/` are linked from nowhere | Phase 6 | Leave them, add a manifest that names them, or take the two icons out |
 | CI downloads Chromium and its system packages on every run, in both jobs that run the browser tests (`npx playwright install --with-deps chromium`). When Ubuntu's mirror is slow the job passes its 20 minutes and is cancelled with every test passing: it happened once, when the download took 15 minutes. The tests themselves took between 6 and 11 minutes on the day of the release | Phase 7 | Keep the browser and its packages in CI's cache, or run the tests in Playwright's own image. Until then, run a cancelled job again |
+| The Dockerfile asks for `SITE_URL` above `npm ci`, so that a missing address fails at once. The cost is that the install runs again whenever the address differs, as it does in the `publish` job and the daily refresh, against npm's mounted cache. Phase 7 was to weigh it and did not | Phases 1 and 7 | Leave it, or put the check in a stage of its own |
+| Bing Webmaster Tools does not have the sitemap. Google Search Console has it, since 2026-12-09 | Phase 7 | The owner adds the site there. Importing it from Google Search Console needs no DNS record; adding it by hand needs a CNAME record that Bing gives |
 
 ### Not tested, or not traced
 
 | What | Left by | What it would take |
 |---|---|---|
+| **The daily refresh's schedule has never fired.** `refresh.yml` was due to run by itself on 2026-12-09 at 03:17 UTC, and GitHub made no run and gave no reason: the workflow is active and on `master`, and GitHub reported no incident. Run by hand it works, with and without `force`. The owner closed phase 7 with this open | Phase 7 | Look for a run of "Refresh the image" whose event is `schedule`, in the Actions tab. If none has come after a few days, change its time in a small pull request, which makes GitHub take the schedule in again. Until one has run, run it by hand after a client's release |
 | On Downloads, the panel of a system whose file is missing has no test of its markup: the real releases have every file, and the unit tests don't draw components | Phase 3 | A build from a recorded answer with a file missing, and a browser test on it |
 | On Downloads with macOS picked, the Desktop warning's first line breaks one word later than in the mock-up's picture, in a box of the same width. Phase 2 found the browser that drew the mock-up's pictures behind a difference of this kind | Phase 3 | Drawing the mock-up in the tests' browser, as `sections.spec` does for the pages |
 | Two fixes of the viewer and the clips have no test: the rule that hides a closed viewer in a browser without `<dialog>`, and a clip acting on its newest crossing of the screen | Phase 4 | Nothing practical: Chromium can't show the first, and the second can't be forced |
-| No screen reader has read the site on a phone: TalkBack is untested. The only one that has read it is Orca, in Firefox, on the owner's desktop; NVDA and VoiceOver are untried too | Phase 6 | TalkBack in Brave on the owner's phone, with phase 6's checklist. Phase 7's smoke test of the live site is a good moment |
-| A real Safari on iOS has never opened the site. Playwright's WebKit and Firefox ran the browser tests once, by hand, and are not in CI. The viewer as phase 6 left it was tried on no real phone | Phases 4, 5 and 6 | An iPhone or an iPad for Safari; the owner's phone for the viewer: open it and swipe through several pictures quickly |
+| NVDA and VoiceOver have never read the site. Orca in Firefox, on the owner's desktop, and TalkBack in Brave, on the owner's Android phone, have, and the owner reported nothing to fix with either | Phases 6 and 7 | A Windows machine for NVDA; a Mac or an iPhone for VoiceOver; phase 6's checklist |
+| A real Safari on iOS has never opened the site. Playwright's WebKit and Firefox ran the browser tests once, by hand, in phase 6, and not since; they are not in CI. The only real phone that has opened the site is the owner's, with Brave on Android | Phases 4 to 7 | An iPhone or an iPad for Safari. `BROWSERS=firefox,webkit` for the other two, after a change to a script or to the viewer |
+| No browser opens a build under a base path any more: the build for GitHub Pages was the only one, and it is gone. `BASE_PATH` is still a setting, with its unit tests and the build's own check | Phase 7 | A browser run of a build made with a `BASE_PATH`, if the site is ever to be served under a path |
 | `tools/make_og.mjs` does not always draw the same bytes: in about one run in six the Romanian picture came out 9 bytes larger, with 6 pixels of the card fan a few levels off | Phase 6 | Finding what differs between two runs, most likely when the picture is taken against when the cards are drawn. It matters only to someone who expects a redraw to leave no change |
 
 ### Waiting for something outside this repository
 
 | What | Left by | When |
 |---|---|---|
-| Play Online goes to `whist.akdscloud.eu`, in one address for both languages. The game is to move to `online.ewhist.ro` (D25) | The owner's decision of 2026-12-08 | When the game has moved: an address for each language in `links.ts`, in a small release ([Later](#later-when-there-is-a-reason)) |
+| The browser client's About does not link to the site. The five repositories' READMEs do | Phase 7 | With the browser client's next release (decided by the owner, 2026-12-09): the link, its Romanian text, the sheet's tests and pictures, and a new start of the game on the server |
+| The terminal client's `master` asks for its three builds, and its CI skips a pull request that changes only `.md` files. So a pull request of its README alone can be merged only with the administrator's override, as `romanian_whist_terminal#56` was, after its builds had passed in a run started by hand | Phase 7 | If the owner wants it: a small change to that repository's CI |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
 | About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
 
