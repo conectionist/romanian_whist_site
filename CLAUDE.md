@@ -73,14 +73,15 @@ check here still passes.
 
 ## Branch workflow
 
-Branches are stacked: `master` -> the feature branch, `site/v1` -> `site/phase-N-<name>`.
+Work goes on a branch off `master`, `site/<name>`, and its PR is against `master`. When running
+`/code-review` on a branch, diff against `master`, or pass the PR number so GitHub's base branch is
+used.
 
-- Each phase's branch comes off the feature branch, and its PR is against the feature branch,
-  never `master`. When running `/code-review` on a phase branch, diff against the feature branch,
-  or pass the PR number so GitHub's base branch is used.
-- When every phase is merged, the feature branch is PR'd into `master`, and `master` is tagged with
-  the version in `package.json` (`v1.0.0`). Each release after that is a tag on `master`, and the
-  tag must match `package.json`.
+- A merge into `master` publishes the image as `latest`. Nothing follows `latest`: it is there to
+  be tried before a release.
+- A release is a tag on `master`, `vX.Y.Z`, and the tag must match the version in `package.json`.
+  The tag publishes the image as `X.Y.Z` and `X.Y`. The server follows `X.Y`, and the owner
+  updates it by hand: give them the commands, with `sudo`.
 
 ## How each phase runs
 
@@ -90,12 +91,12 @@ Branches are stacked: `master` -> the feature branch, `site/v1` -> `site/phase-N
 2. **Implement.** A sub-agent on sonnet at xhigh effort (`model: "sonnet"`, `effort: "xhigh"`)
    builds the approved plan on the phase branch and runs the checks and tests. Use a better way if
    one comes along, and say so.
-3. **Open the PR** against the feature branch, with the comparison pictures for a visual phase.
+3. **Open the PR** against `master`, with the comparison pictures for a visual phase.
 4. **Review.** A separate sub-agent on opus at xhigh effort (`model: "opus"`, `effort: "xhigh"`)
    reviews the PR. It is a fresh agent, never a fork: it inherits none of the main agent's or the
-   implementer's context, and it is read-only. Its prompt holds only the repository, the phase
-   branch and the feature branch, the phase's requirements as they stand on the feature branch,
-   this file, and the rating scales: severity from cosmetic (1) through an edge case (3) to a
+   implementer's context, and it is read-only. Its prompt holds only the repository, the phase's
+   branch and `master`, the phase's requirements as they stand on `master`, this file, and the
+   rating scales: severity from cosmetic (1) through an edge case (3) to a
    broken page or a wrong download (5); fix complexity from a line or two (1) through a new test
    (3) to a redesign (5).
 5. **Report.** Put the findings in a table with both ratings, check each one against the code, and
@@ -111,8 +112,8 @@ Branches are stacked: `master` -> the feature branch, `site/v1` -> `site/phase-N
    an account of the work. In the same commit, bring the plan's section 19, "Left to do", up to
    date: add what the phase leaves open, and take out what it settled. Something left open that is
    only in an outcome will not be seen again.
-9. **Merge.** Ask the owner first, every time, then merge the phase's PR into the feature branch
-   with a merge commit.
+9. **Merge.** Ask the owner first, every time, then merge the phase's PR into `master` with a
+   merge commit.
 
 ## Changing a PR: never `gh pr edit`
 
