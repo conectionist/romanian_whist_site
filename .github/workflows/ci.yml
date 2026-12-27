@@ -280,6 +280,28 @@ jobs:
           npx playwright install --with-deps chromium
           SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts
 
+      # The same image, its container made again with the two settings. Only stand-ins answer for Rybbit.
+      - name: The image with visit statistics on
+        env:
+          RYBBIT_SITE_ID: ci-site
+          RYBBIT_SCRIPT_URL: https://rybbit.example.org/api/script.js
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 60 site
+          answer=$(curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/analytics.json)
+          test "$answer" = "{\"siteId\":\"$RYBBIT_SITE_ID\",\"scriptUrl\":\"$RYBBIT_SCRIPT_URL\"}"
+          node tools/smoke.mjs --url http://127.0.0.1:8000
+          SITE_URL=http://127.0.0.1:8000 npx playwright test --config playwright.docker.config.ts analytics
+
+      - name: The image with a wrong setting, which starts and keeps statistics off
+        env:
+          RYBBIT_SITE_ID: ci-site
+          RYBBIT_SCRIPT_URL: http://rybbit.example.org/api/script.js
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 60 site
+          answer=$(curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/analytics.json)
+          test "$answer" = '"invalid"'
+          node tools/smoke.mjs --url http://127.0.0.1:8000
+
       # The sum of the layers: the size docker image inspect gives depends on the runner's image store.
       - name: Check the image's size against its budget
         run: |
