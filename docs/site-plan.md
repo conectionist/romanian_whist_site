@@ -690,7 +690,8 @@ and `ro.ts`.
    browser), each with its licence. Android has none: its repository is private, with no app yet, so
    it is not on the page and nothing links to it.
 6. **Credits** (`#credits`; "Mulțumiri" in Romanian), new (M7, D14), as the owner decided on
-   2026-12-02: four rows in a quiet box, each with its label, and three links.
+   2026-12-02: rows in a quiet box, each with its label, and three links. There are four, and a
+   fifth, **Visits**, only where visits are counted ([§12](#12-security-and-privacy)).
    - **Card art:** "Vector Playing Cards" by Byron Knoll, in the public domain, linked to its page
      on OpenGameArt.
    - **Fonts:** Playfair Display, Cormorant Garamond and Alegreya Sans, under the "SIL Open Font
@@ -1153,8 +1154,11 @@ play by themselves.
   when both are empty, and `"invalid"` otherwise. Only in the first case does it add Rybbit's origin
   after `'self'` in `script-src` and `connect-src`. The build ships `null` there too, for a dev
   server, a preview or a mirror. A page's script (`src/scripts/analytics.ts`) waits for `load`, reads
-  the answer and adds Rybbit's script, and About's Credits then say that visits are counted, and at
-  which host. Nothing on the page waits for any of it, and a failure is one warning in the console.
+  the answer and adds Rybbit's script, and About's Credits then say that visits are counted, at which
+  host, and what is counted: the pages opened, the links to other sites followed, the site the
+  visitor came from, the browser and its language, the system, the screen size and, from the IP
+  address, the approximate location and the internet provider. Nothing on the page waits for any of
+  it, and a failure is one warning in the console.
 - **One content-security-policy, and no inline code at all.** The site has no inline `<script>` and
   no inline `<style>`, no `style=` attribute and no event-handler attribute, and no `data:` address.
   Every stylesheet is a file (`build.inlineStylesheets: 'never'`), and every script is a file (the
@@ -2989,7 +2993,7 @@ The plan assumes each default until the owner decides otherwise.
 | D8 | Which system do the OS switches start on? | **Decided by the owner, 2026-11-26:** Linux for a Linux visitor; Windows for everyone else, a Mac and an iPad included, as the mock-up does. They never start on macOS, so that most people don't install the experimental builds; a Mac user picks it themselves ([§6.3](#63-downloads)) |
 | D9 | How does a new release reach the site? | A daily job publishes the image again when a client has released, and the owner then updates the server by hand, with two commands (**decided by the owner, 2026-12-08**; [§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
 | D10 | The GIFs? | Short muted looping videos with a poster, not playing by themselves under reduced motion |
-| D11 | Analytics? | **Decided by the owner, 2026-12-27:** the owner's own Rybbit, without cookies, page views only, off unless `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL` are set when the container starts; About's Credits say so when it is on ([§12](#12-security-and-privacy)) |
+| D11 | Analytics? | **Decided by the owner, 2026-12-27:** the owner's own Rybbit, without cookies: page views and the links followed to other sites, off unless `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL` are set when the container starts; About's Credits say so when it is on ([§12](#12-security-and-privacy)) |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags. Since the release, a branch off `master` ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
 | D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if the language is ever picked by IP address with it ([§6.5](#65-about)) |

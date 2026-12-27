@@ -269,7 +269,7 @@ export const ro: Dictionary = {
       },
       visits: {
         label: "Vizite",
-        text: "Numărate cu Rybbit, la {host}, fără cookie-uri: browserul, sistemul, mărimea ecranului, țara și site-ul de pe care ai venit.",
+        text: "Numărate cu Rybbit, la {host}, fără cookie-uri: paginile pe care le deschizi, linkurile spre alte site-uri pe care le urmezi, site-ul de pe care ai venit, browserul și limba lui, sistemul, mărimea ecranului și, după adresa IP, locul aproximativ și furnizorul de internet.",
       },
     },
   },
