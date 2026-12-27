@@ -210,6 +210,10 @@ The latest on 2026-12-08:
 |---|---|---|---|---|
 | TypeScript | 6.0.3 | 7.0.2 | `@astrojs/check`, the only checker of `.astro` files, asks for TypeScript 5 or 6, in its latest and in its beta; npm refuses to install it beside 7. Dependabot ignores TypeScript 7 while this stands ([§14.6](#146-ci-and-automation)) | A release of `@astrojs/check` that accepts 7 |
 
+**The overrides.** `package.json` overrides `css-select`, `css-what` and `domutils`, under the svgo
+that Astro brings, to 7.0.0, 8.1.0 and 4.1.2: the versions svgo asks for have advisories, which fail
+CI's `npm audit`. They go once svgo itself asks for versions without the advisories.
+
 **Check Astro's own documentation in phase 1** before relying on a feature by name. This plan names
 what is needed (i18n routing with Romanian unprefixed, the image pipeline, stylesheets and scripts
 built as files, the sitemap), not the exact API, which moves between major versions.
@@ -3089,6 +3093,7 @@ Each is small, and the owner can settle any of them at any time.
 | The browser client's About does not link to the site. The five repositories' READMEs do | Phase 7 | With the browser client's next release (decided by the owner, 2026-12-09): the link, its Romanian text, the sheet's tests and pictures, and a new start of the game on the server |
 | The terminal client's `master` asks for its three builds, and its CI skips a pull request that changes only `.md` files. So a pull request of its README alone can be merged only with the administrator's override, as `romanian_whist_terminal#56` was, after its builds had passed in a run started by hand | Phase 7 | If the owner wants it: a small change to that repository's CI |
 | TypeScript is held at 6.0.3 | Phase 1 | When `@astrojs/check` accepts TypeScript 7. Each phase checks ([§3.1](#31-always-the-latest-versions)) |
+| `package.json` overrides three packages under svgo, for their advisories | — | When svgo asks for versions without them, the overrides go ([§3.1](#31-always-the-latest-versions)) |
 | About's rules, scoring and computer players are written by hand from the engine's `docs/RULES.md` and the desktop README. Nothing reads them when the site is built | Phase 5 | When either changes: compare them with About's text, whose sources are named in phase 5's outcome |
 
 The things that wait for a reason of their own, such as the Android app, a news page and the
