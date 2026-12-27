@@ -1,6 +1,5 @@
 // Counts visits with the Rybbit that the server in front names, when it names one. Nothing is asked for before
-// the page has loaded, nothing in the page waits for this, and a failure ends in a warning: a Rybbit that is
-// down, slow or broken costs the page nothing.
+// the page has loaded, nothing in the page waits for this, and a failure costs the page nothing.
 import { readSettings, type AnalyticsSettings } from "./analytics-settings";
 import { referrerToShow, takeReferrer } from "./referrer";
 
@@ -11,16 +10,23 @@ const TIMEOUT_MS = 5000;
 const kept = takeReferrer(() => sessionStorage);
 
 async function askServer(): Promise<AnalyticsSettings | null> {
-  const response = await fetch(SETTINGS_PATH, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok) {
-    throw new Error(`${SETTINGS_PATH} answered ${response.status}`);
+  // AbortSignal.timeout is missing in browsers the site still opens in.
+  const gaveUp = new AbortController();
+  const timer = setTimeout(() => gaveUp.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(SETTINGS_PATH, { signal: gaveUp.signal });
+    if (!response.ok) {
+      throw new Error(`${SETTINGS_PATH} answered ${response.status}`);
+    }
+    const answer: unknown = await response.json();
+    const settings = readSettings(answer);
+    if (settings === undefined) {
+      throw new Error(answer === "invalid" ? "RYBBIT_SITE_ID and RYBBIT_SCRIPT_URL are not usable" : `${SETTINGS_PATH} says nothing usable`);
+    }
+    return settings;
+  } finally {
+    clearTimeout(timer);
   }
-  const answer: unknown = await response.json();
-  const settings = readSettings(answer);
-  if (settings === undefined) {
-    throw new Error(answer === "invalid" ? "RYBBIT_SITE_ID and RYBBIT_SCRIPT_URL are not usable" : `${SETTINGS_PATH} says nothing usable`);
-  }
-  return settings;
 }
 
 // About's Credits say that visits are counted, which the server in front alone knows.
@@ -66,8 +72,17 @@ function run(): void {
 }
 
 // Waiting for load keeps a host that hangs from holding the page back.
-if (document.readyState === "complete") {
-  run();
+function runOnceLoaded(): void {
+  if (document.readyState === "complete") {
+    run();
+  } else {
+    addEventListener("load", run, { once: true });
+  }
+}
+
+// A browser may prepare a page ahead of a visit that never comes, and such a page loads unseen.
+if ((document as Document & { prerendering?: boolean }).prerendering === true) {
+  document.addEventListener("prerenderingchange", runOnceLoaded, { once: true });
 } else {
-  addEventListener("load", run, { once: true });
+  runOnceLoaded();
 }

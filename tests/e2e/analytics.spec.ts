@@ -25,6 +25,7 @@ declare global {
     __counted?: { siteId: string; referrer: string };
     __addedWhile: string[];
     __tagsAtLoad?: number;
+    __show(): void;
   }
 }
 
@@ -124,6 +125,48 @@ test.describe("with analytics off", () => {
     await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key), REFERRER_KEY)).toBeNull();
     expect(await page.evaluate(() => document.referrer)).toBe("");
   });
+});
+
+test("a page prepared ahead of a visit asks for nothing until it is shown, and keeps the referrer", async ({ browser, baseURL, request }) => {
+  await skipWhereRefused(request);
+  const context = await browser.newContext({ timezoneId: "America/New_York", baseURL });
+  const asked = await deploy(context, baseURL);
+  const settings: string[] = [];
+  context.on("request", (sent) => {
+    if (sent.url().endsWith("/analytics.json")) {
+      settings.push(sent.url());
+    }
+  });
+  await context.addInitScript(() => {
+    let prerendering = true;
+    Object.defineProperty(document, "prerendering", { configurable: true, get: () => prerendering });
+    window.__show = () => {
+      prerendering = false;
+      document.dispatchEvent(new Event("prerenderingchange"));
+    };
+  });
+  const page = await context.newPage();
+  // Moved to the other language's page, which keeps the referrer for the visit.
+  await page.goto("/", { referer: SEARCH });
+  await expect(page).toHaveURL(/\/en\/$/);
+  await page.waitForLoadState("networkidle");
+  expect(settings).toEqual([]);
+  expect(asked).toEqual([]);
+
+  await page.evaluate(() => window.__show());
+  await expect.poll(() => page.evaluate(() => window.__counted)).toEqual({ siteId: SETTINGS.siteId, referrer: SEARCH });
+  await context.close();
+});
+
+test("a browser without AbortSignal.timeout is counted all the same", async ({ page, context, baseURL, request }) => {
+  await skipWhereRefused(request);
+  const asked = await deploy(context, baseURL);
+  await page.addInitScript(() => {
+    delete (AbortSignal as { timeout?: unknown }).timeout;
+  });
+  await page.goto("/about/");
+  await expect.poll(() => asked).toEqual(["/api/script.js", "/api/track"]);
+  await expect(credit(page)).toBeVisible();
 });
 
 test.describe("with an answer that cannot be used", () => {
