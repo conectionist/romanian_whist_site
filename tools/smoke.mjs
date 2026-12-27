@@ -5,8 +5,9 @@
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { META_CSP, SITE_CSP } from "../src/data/csp.ts";
+import { META_CSP, SITE_CSP, allowing } from "../src/data/csp.ts";
 import { wanted } from "../src/data/release-files.ts";
+import { originOf, readSettings } from "../src/scripts/analytics-settings.ts";
 import { pageFacts } from "./check_downloads.mjs";
 
 const ROUTES = ["/", "/downloads/", "/screenshots/", "/about/"];
@@ -66,8 +67,10 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
       throw new Error(`${what} is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
     }
   };
+  // The policy a deployment sends follows its analytics settings, so its own answer says which to expect.
+  let policy = SITE_CSP;
   const securityHeaders = (path, headers) => {
-    equal(`${path} Content-Security-Policy`, headers.get("content-security-policy"), SITE_CSP);
+    equal(`${path} Content-Security-Policy`, headers.get("content-security-policy"), policy);
     equal(`${path} X-Content-Type-Options`, headers.get("x-content-type-options"), "nosniff");
     equal(`${path} Referrer-Policy`, headers.get("referrer-policy"), "no-referrer");
     equal(`${path} Server`, headers.get("server"), null);
@@ -81,6 +84,29 @@ export async function checkSite(baseUrl, { dev = false, timeoutMs = 30000, log =
   };
 
   await waitFor(baseUrl, timeoutMs);
+
+  await check("GET /analytics.json says whether visits are counted", async () => {
+    const answer = await get(baseUrl, "/analytics.json");
+    equal("/analytics.json status", answer.status, 200);
+    equal("/analytics.json type", (answer.headers.get("content-type") ?? "").split(";")[0], "application/json");
+    const said = JSON.parse(answer.text);
+    const settings = readSettings(said);
+    if (settings) {
+      policy = allowing(SITE_CSP, originOf(settings.scriptUrl));
+    }
+    if (!dev) {
+      equal("/analytics.json Cache-Control", answer.headers.get("cache-control"), "no-cache");
+      securityHeaders("/analytics.json", answer.headers);
+    }
+    // A wrong setting leaves analytics off, which is no fault of the site.
+    if (said === "invalid") {
+      return "off: a setting is wrong";
+    }
+    if (settings === undefined) {
+      throw new Error(`/analytics.json says ${answer.text.trim()}`);
+    }
+    return settings === null ? "off" : `on, by ${settings.scriptUrl}`;
+  });
 
   let home = "";
   const shots = {};
