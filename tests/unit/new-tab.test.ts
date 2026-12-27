@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { leavesSite, newTab } from "../../src/data/new-tab";
+import { links } from "../../src/data/links";
+import { gameTab, leavesSite, newTab, tabAttributes } from "../../src/data/new-tab";
 
 const SITE = "https://whist.example";
 
@@ -41,5 +42,20 @@ describe("leavesSite", () => {
 describe("newTab", () => {
   it("opens a tab that has no hold on the page", () => {
     expect(newTab).toEqual({ target: "_blank", rel: "noopener" });
+  });
+});
+
+describe("the attributes of a link", () => {
+  it("of the game send the site's origin, and keep the new tab's with no noreferrer", () => {
+    expect(gameTab).toEqual({ target: "_blank", rel: "noopener", referrerpolicy: "origin" });
+  });
+
+  it("are the game's, a new tab's or none, by where it leads", () => {
+    for (const game of Object.values(links.game)) {
+      expect(tabAttributes(game, game, SITE)).toBe(gameTab);
+      expect(tabAttributes(game, game, null)).toBe(gameTab);
+    }
+    expect(tabAttributes("https://github.com/o/r", links.game.ro, SITE)).toBe(newTab);
+    expect(tabAttributes("/en/about/", links.game.ro, SITE)).toEqual({});
   });
 });

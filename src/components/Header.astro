@@ -3,7 +3,7 @@ import Icon from "./Icon.astro";
 import LanguageMenu from "./LanguageMenu.astro";
 import NewTab from "./NewTab.astro";
 import { links } from "../data/links";
-import { leavesSite, newTab } from "../data/new-tab";
+import { leavesSite, tabAttributes } from "../data/new-tab";
 import { pagePaths, type PageId } from "../data/pages";
 import { localizedPath, t, type Lang } from "../i18n";
 
@@ -36,7 +36,7 @@ const items = [
       {
         items.map((item) => (
           <li>
-            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
+            <a class="nav-link" href={item.href} aria-current={item.current ? "page" : undefined} {...tabAttributes(item.href, links.game[lang], site)}>
               {item.label}
               {leavesSite(item.href, site) && <NewTab lang={lang} />}
             </a>
@@ -62,7 +62,7 @@ const items = [
             {
               items.map((item) => (
                 <li>
-                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...(leavesSite(item.href, site) ? newTab : {})}>
+                  <a href={item.href} aria-current={item.current ? "page" : undefined} {...tabAttributes(item.href, links.game[lang], site)}>
                     {item.label}
                     {leavesSite(item.href, site) && <NewTab lang={lang} />}
                   </a>

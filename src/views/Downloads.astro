@@ -15,7 +15,7 @@ import Ornament from "../components/Ornament.astro";
 import OsSwitch from "../components/OsSwitch.astro";
 import ReleaseFacts from "../components/ReleaseFacts.astro";
 import { links } from "../data/links";
-import { newTab } from "../data/new-tab";
+import { gameTab, newTab } from "../data/new-tab";
 import { systems } from "../data/release-files";
 import { getReleases, type ClientRelease, type ReleaseFile, type System } from "../data/releases";
 import Base from "../layouts/Base.astro";
@@ -107,7 +107,7 @@ const cards = [
         </Fragment>
         <p class="more">{page.browser.more}</p>
         <div class="foot">
-          <Button href={links.game[lang]} variant="outline" block {...newTab}>
+          <Button href={links.game[lang]} variant="outline" block {...gameTab}>
             {page.browser.play}
             <Icon name="arrow-up-right" size={18} />
             <NewTab lang={lang} />
