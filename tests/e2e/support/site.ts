@@ -44,6 +44,15 @@ export async function answerOutsiders(context: BrowserContext, baseURL: string |
   );
 }
 
+/** The settings of visit statistics, at the root or under a base path. */
+export const SETTINGS_URLS = "**/analytics.json";
+
+// The image may be set to a real Rybbit, so each context is told that no visit is counted. A route that a test adds
+// later wins over this one.
+async function countNothing(context: BrowserContext): Promise<void> {
+  await context.route(SETTINGS_URLS, (route) => route.fulfill({ contentType: "application/json", headers: { "x-answered-by": "the tests" }, body: "null" }));
+}
+
 export const PICK_KEY = "whist-site-lang";
 export const VISIT_KEY = "whist-site-visit";
 
@@ -91,6 +100,20 @@ export function watchErrors(page: Page, { missingPage = false } = {}): string[] 
 }
 
 export const test = base.extend({
+  // Every context of a test, the ones it makes itself included.
+  browser: [
+    async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await countNothing(context);
+        return context;
+      };
+      await use(browser);
+      browser.newContext = newContext;
+    },
+    { scope: "worker" },
+  ],
   context: async ({ context }, use) => {
     await keepLanguage(context);
     await use(context);

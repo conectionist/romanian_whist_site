@@ -3,7 +3,7 @@ import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { readSettings } from "../../src/scripts/analytics-settings";
 import { REFERRER_KEY } from "../../src/scripts/referrer";
-import { address, answerOutsiders, expect, langs, test } from "./support/site";
+import { address, answerOutsiders, expect, langs, SETTINGS_URLS, test } from "./support/site";
 
 // Rybbit and the server's /analytics.json are stand-ins, answered by the test: no test asks a real Rybbit for anything.
 const ORIGIN = "https://rybbit.example.org";
@@ -69,7 +69,9 @@ function watchConsole(page: Page) {
   const said: { type: string; text: string }[] = [];
   page.on("console", (message) => said.push({ type: message.type(), text: message.text() }));
   page.on("pageerror", (error) => said.push({ type: "pageerror", text: String(error) }));
-  return { said, warnings: () => said.filter((message) => message.type === "warning").map((message) => message.text) };
+  // A browser warns of things of its own too, so only the site's warnings of analytics count.
+  const ours = (message: { type: string; text: string }) => message.type === "warning" && message.text.startsWith("Analytics is off");
+  return { said, warnings: () => said.filter(ours).map((message) => message.text) };
 }
 
 const tag = (page: Page) => page.locator("script[data-site-id]");
@@ -147,7 +149,6 @@ test.describe("with an answer that cannot be used", () => {
       await page.waitForLoadState("networkidle");
 
       expect(warnings()).toHaveLength(1);
-      expect(warnings()[0]).toContain("Analytics is off");
       await expect(tag(page)).toHaveCount(0);
       await expect(credit(page)).toBeHidden();
       expect(asked).toEqual([]);
@@ -284,7 +285,22 @@ test.describe("with Rybbit broken", () => {
   }
 });
 
+// An image set to a real Rybbit must count no test's visit.
+test("a test that names no Rybbit has its pages told that no visit is counted", async ({ page, browser, baseURL }) => {
+  const own = await browser.newContext({ baseURL });
+  for (const each of [page, await own.newPage()]) {
+    await answerOutsiders(each.context(), baseURL);
+    const answered = each.waitForResponse((response) => response.url().endsWith("/analytics.json"));
+    await each.goto("/about/");
+    expect((await answered).headers()["x-answered-by"]).toBe("the tests");
+    await each.waitForLoadState("networkidle");
+    await expect(tag(each)).toHaveCount(0);
+  }
+  await own.close();
+});
+
 test("what the server in front says is what the page does", async ({ page, context, baseURL, request }) => {
+  await context.unroute(SETTINGS_URLS);
   await answerOutsiders(context, baseURL);
   const asked = await standIn(context);
   const answer: unknown = await (await request.get("/analytics.json")).json();
