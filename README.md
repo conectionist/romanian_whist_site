@@ -65,14 +65,16 @@ The published image, `ghcr.io/conectionist/romanian_whist_site`, runs behind a p
 80 and 443 and the HTTPS certificates, as another Caddy does on the owner's server. That proxy runs
 on the machine's own network, so the site's container listens on the loopback address, where only
 the proxy reaches it. In the site's own folder on the server, put `deploy/docker-compose.yml` and a
-`.env` made from `deploy/.env.example`, which names the two settings:
+`.env` made from `deploy/.env.example`, which names the settings:
 
 - `SITE_TAG`, the image to run: the line of the newest version, such as `1.0`. It follows that
   version's patch releases and the image's daily refresh with the same two commands, and `.env` does
   not change for them. A version that is no longer the newest is not refreshed, so when a new minor
   version is released (1.1.0), `SITE_TAG` moves to its line (`1.1`);
 - `SITE_LISTEN`, the address the site listens on, `127.0.0.1:8081` unless it is set. Keep it on
-  `127.0.0.1`, and change the port if that one is taken.
+  `127.0.0.1`, and change the port if that one is taken;
+- `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL`, both optional, which turn on
+  [visit statistics](#visit-statistics).
 
 Then `docker compose pull && docker compose up -d`, and the same two commands each time the image is
 new. The proxy's Caddyfile gets two blocks. The lines the first needs are in
@@ -92,6 +94,39 @@ www.ewhist.ro {
 `header -Via` is there because a Caddy that proxies adds `Via: 1.1 Caddy` to every answer, and the
 site says nothing of what serves it. The site sends its own headers, so the proxy adds no other.
 Check it with `node tools/smoke.mjs --url https://ewhist.ro`.
+
+### Visit statistics
+
+The site can have its visits counted by your own Rybbit, with no cookies.
+It is off unless both of these are set, in the `.env` file beside the compose file, or in the shell:
+
+| Variable | Is |
+|---|---|
+| `RYBBIT_SITE_ID` | The site's ID, from Rybbit's dashboard: letters, digits, `_` and `-` |
+| `RYBBIT_SCRIPT_URL` | The address of Rybbit's script: `https://`, a host, an optional port and a path ending in `/script.js`, such as `https://rybbit.example.org/api/script.js`. No query, quotes or spaces |
+
+Then `docker compose up -d`, which makes the container again. They are read when it starts, so no new
+image is needed. `compose.yaml` passes them on too, to try it on this machine.
+
+- **What happens.** The site's Caddy answers `/analytics.json` with the two values, and allows
+  Rybbit's origin, and only that, in the policy's `script-src` and `connect-src`. A page asks for it
+  once it has loaded, then adds Rybbit's script, and About's Credits say that visits are counted,
+  and where. With the variables unset, `/analytics.json` answers `null`, the policy is as it is
+  without analytics, and the pages ask nobody else for anything.
+- **When Rybbit is down, slow or broken,** the site is not affected: nothing of it starts before a
+  page has loaded and nothing on the page waits for it. The browser's console gets a warning.
+  Visits are counted again from the next page once Rybbit is back. The container never contacts
+  Rybbit, so its state cannot stop it from starting.
+- **A wrong value,** such as only one of the two, or an `http://` address, never stops the
+  container. Analytics stays off, the policy is as it is without it, `/analytics.json` answers
+  `"invalid"` and the browser's console says so. `curl https://ewhist.ro/analytics.json` shows which
+  of the three it is: the two values, `null` or `"invalid"`.
+- **Where a visitor came from.** The language script may move a visitor to the other language's page
+  before Rybbit starts, so it keeps the referrer for the next page. The links to the game send the site's origin,
+  `https://ewhist.ro/`, so that the game's statistics can tell; no other link sends a referrer.
+
+A host that only serves the built pages answers `/analytics.json` with the `null` the build ships,
+so analytics is off there.
 
 ### The daily refresh
 
@@ -141,7 +176,7 @@ Node 22.23.4 or later (CI and the image use 26), then `npm ci`.
 | `npm run dev` | The dev server at <http://localhost:4321> |
 | `npm run check` | The types, in `.astro` and `.ts` files |
 | `npm test` | The unit tests |
-| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language, that nothing is inline, each head (the policy and the referrer policy first, then the sharing tags, and none on a 404 page), `robots.txt` and the structured data, and then each page's weight and each clip's size |
+| `npm run build` | Builds into `dist/`, then checks every link, each page's twin in the other language, that only the links to the game send a referrer, that nothing is inline, each head (the policy and the referrer policy first, then the sharing tags, and none on a 404 page), `robots.txt` and the structured data, and then each page's weight and each clip's size |
 | `npm run preview` | Serves `dist/` |
 | `npm run e2e` | Builds once, then runs the browser tests. `npx playwright install chromium` once first |
 | `npm run shots` | Takes the pictures that are compared with the mock-up's, into `build/shots/`. It needs Python 3 with Pillow |
