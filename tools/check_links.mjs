@@ -9,12 +9,16 @@ import { parseArgs } from "node:util";
 import { en } from "../src/i18n/en.ts";
 import { ro } from "../src/i18n/ro.ts";
 import { META_CSP } from "../src/data/csp.ts";
+import { links } from "../src/data/links.ts";
 import { leavesSite } from "../src/data/new-tab.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 // Links to sections that the pages don't have yet. Each is printed, and a link that isn't here fails.
 export const KNOWN_MISSING_ANCHORS = [];
+
+// The game's origins: the only links that send a referrer.
+const GAME_ORIGINS = new Set(Object.values(links.game).map((address) => new URL(address).origin));
 
 // What a link that opens a new tab says to a screen reader, in the language of the page.
 const NEW_TAB = { en: en.newTab, ro: ro.newTab };
@@ -335,6 +339,32 @@ export function newTabProblems(html, lang, origin) {
   return problems;
 }
 
+/**
+ * What is wrong with what the links of a page send along. The pages send no referrer, and a link to the game,
+ * alone, overrides that with the site's origin, so that the game can tell where a visitor came from.
+ */
+export function referrerProblems(html) {
+  const problems = [];
+  for (const [, rest] of html.matchAll(ANCHOR)) {
+    const attributes = attributesOf(rest);
+    const href = attributes.get("href");
+    if (href === undefined) {
+      continue;
+    }
+    // An address that cannot be read is reported with the links that open a new tab.
+    const origin = URL.canParse(href, "http://site.invalid") ? new URL(href, "http://site.invalid").origin : null;
+    const game = origin !== null && GAME_ORIGINS.has(origin);
+    const policy = attributes.get("referrerpolicy");
+    if (game && policy !== "origin") {
+      problems.push(`the link ${href} leads to the game and has no referrerpolicy="origin"`);
+    }
+    if (!game && policy !== undefined) {
+      problems.push(`the link ${href} has a referrerpolicy, which only a link to the game has`);
+    }
+  }
+  return problems;
+}
+
 /** The problems of the site built in `dir` and served under `base`, and the known ones it has. */
 export function checkSite(dir, base) {
   const problems = [];
@@ -503,6 +533,7 @@ export function checkSite(dir, base) {
       }
     }
     newTabProblems(page.html, lang, origin).forEach(fail);
+    referrerProblems(page.html).forEach(fail);
   }
 
   for (const file of files.filter((path) => path.endsWith(".css"))) {

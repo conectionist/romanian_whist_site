@@ -1,4 +1,5 @@
 import { META_CSP } from "../../src/data/csp";
+import { links } from "../../src/data/links";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { tags } from "../../tools/check_links.mjs";
@@ -30,7 +31,7 @@ for (const { url } of everyPage) {
 for (const lang of langs) {
   const text = { en, ro }[lang];
 
-  test(`${address(lang, "/")}: a click on Play Online sends no referrer`, async ({ page, context, baseURL }) => {
+  test(`${address(lang, "/")}: a click on Play Online sends the site's origin and nothing more`, async ({ page, context, baseURL }) => {
     await answerOutsiders(context, baseURL);
     const asked: { url: string; headers: Record<string, string> }[] = [];
     // Tried before the route that answers outsiders, which it hands each request on to.
@@ -47,9 +48,27 @@ for (const lang of langs) {
       const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);
       await expect(popup).toHaveURL(gameAddress[lang]);
       expect(asked.map((request) => request.url)).toEqual([gameAddress[lang]]);
-      expect(asked[0].headers.referer, "the Referer header").toBeUndefined();
-      expect(asked[0].headers["user-agent"], "the headers are the whole request's").toBeDefined();
+      expect(asked[0].headers.referer, "the Referer header").toBe(`${new URL(baseURL!).origin}/`);
       await popup.close();
     }
+  });
+
+  test(`${address(lang, "/")}: a click on another link that leaves the site sends no referrer`, async ({ page, context, baseURL }) => {
+    await answerOutsiders(context, baseURL);
+    const asked: Record<string, string>[] = [];
+    await context.route(
+      (url) => url.hostname === "github.com",
+      async (route) => {
+        asked.push(await route.request().allHeaders());
+        await route.fallback();
+      },
+    );
+    await page.goto(address(lang, "/"));
+    const [popup] = await Promise.all([context.waitForEvent("page"), page.locator(".site-footer").getByRole("link", { name: text.footer.engine }).click()]);
+    await expect(popup).toHaveURL(links.repos.engine);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].referer, "the Referer header").toBeUndefined();
+    expect(asked[0]["user-agent"], "the headers are the whole request's").toBeDefined();
+    await popup.close();
   });
 }

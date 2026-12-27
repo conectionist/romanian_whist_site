@@ -12,6 +12,7 @@ const { lang } = Astro.props;
 const credits = t(lang).about.credits;
 // The names of the work and its licences, and Google's sentence, are English, on the Romanian page too.
 const foreign = lang === "ro" ? "en" : undefined;
+const [visitsBefore, visitsAfter] = credits.visits.text.split("{host}");
 ---
 
 <dl class="credits">
@@ -31,6 +32,10 @@ const foreign = lang === "ro" ? "en" : undefined;
     <dt>{credits.android.label}</dt>
     <dd lang={foreign}>{credits.android.before}<a class="link-inline" href={links.credits.android} hreflang="en" {...newTab}>{credits.android.link}<NewTab lang={lang} /></a>{credits.android.after}</dd>
   </div>
+  <div class="row" data-analytics-credit hidden>
+    <dt>{credits.visits.label}</dt>
+    <dd>{visitsBefore}<span data-analytics-host></span>{visitsAfter}</dd>
+  </div>
 </dl>
 
 <style>
@@ -49,6 +54,11 @@ const foreign = lang === "ro" ? "en" : undefined;
     align-items: baseline;
     gap: 6px 22px;
     padding: 16px 0;
+  }
+
+  /* A grid's display would otherwise win over the hidden attribute. */
+  .row[hidden] {
+    display: none;
   }
 
   .row + .row {

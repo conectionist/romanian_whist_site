@@ -19,6 +19,9 @@ services:
       secrets: [github_token]
     environment:
       SITE_ADDRESS: ":80"
+      # Both, from the shell or .env, turn on visit statistics: see the README.
+      RYBBIT_SITE_ID: ${RYBBIT_SITE_ID:-}
+      RYBBIT_SCRIPT_URL: ${RYBBIT_SCRIPT_URL:-}
     ports: ["127.0.0.1:${SITE_PORT:-8000}:80"]
     # Caddy writes only its own state, which a container that is thrown away has no use for.
     read_only: true

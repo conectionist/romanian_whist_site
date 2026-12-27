@@ -18,6 +18,8 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       SITE_ADDRESS: ":80"
+      RYBBIT_SITE_ID: ${RYBBIT_SITE_ID:-}
+      RYBBIT_SCRIPT_URL: ${RYBBIT_SCRIPT_URL:-}
     # On the loopback address only: the proxy runs on the machine's own network and reaches the site
     # there, and nothing else can.
     ports: ["${SITE_LISTEN:-127.0.0.1:8081}:80"]

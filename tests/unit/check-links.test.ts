@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import { ro } from "../../src/i18n/ro";
 import { META_CSP } from "../../src/data/csp";
-import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, structuredDataProblems, tags } from "../../tools/check_links.mjs";
+import { KNOWN_MISSING_ANCHORS, checkSite, headProblems, newTabProblems, robotsProblems, structuredDataProblems, tags, referrerProblems } from "../../tools/check_links.mjs";
 
 const dirs: string[] = [];
 
@@ -503,5 +503,27 @@ describe("check_links, the links that open a new tab", () => {
 
   it("is not made to look for the phrase on a page that is in no language the site has", () => {
     expect(newTabProblems('<a href="https://example.org/">z</a>', "fr", null)).toEqual([]);
+  });
+});
+
+describe("check_links, what a link sends along", () => {
+  const game = '<a href="https://online.ewhist.ro/?lang=ro" target="_blank" rel="noopener" referrerpolicy="origin">z</a>';
+
+  it("passes a link to the game that sends the site's origin, and any other link that says nothing of it", () => {
+    expect(referrerProblems(`${game}<a href="https://example.org/">x</a><a href="/en/">y</a><a href="#top">w</a>`)).toEqual([]);
+  });
+
+  it.each([
+    ["a link to the game with no policy", '<a href="https://online.ewhist.ro/?lang=en">z</a>', "has no referrerpolicy"],
+    ["a link to the game with another", '<a href="https://online.ewhist.ro/" referrerpolicy="unsafe-url">z</a>', "has no referrerpolicy"],
+    ["another site's link with the game's", '<a href="https://github.com/o/r" referrerpolicy="origin">z</a>', "only a link to the game"],
+    ["a page's link with one", '<a href="/en/" referrerpolicy="origin">z</a>', "only a link to the game"],
+    ["a host that only starts like the game's", '<a href="https://online.ewhist.ro.example/" referrerpolicy="origin">z</a>', "only a link to the game"],
+  ])("fails %s", (_name, body, message) => {
+    expect(referrerProblems(body).join("\n")).toContain(message);
+  });
+
+  it("is run on a site's pages, and names the page", () => {
+    expect(problemsOf('<a href="/en/" referrerpolicy="origin">x</a>').join("\n")).toContain("index.html: the link /en/ has a referrerpolicy");
   });
 });

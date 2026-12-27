@@ -265,6 +265,11 @@ export const en = {
         link: "Creative Commons 3.0 Attribution License",
         after: ".",
       },
+      // Shown only where the server says visits are counted; {host} is where its Rybbit is.
+      visits: {
+        label: "Visits",
+        text: "Counted with Rybbit, at {host}, without cookies: the pages you open, the links to other sites you follow, the site you came from, your browser and its language, your system and screen size and, from your IP address, your approximate location and internet provider.",
+      },
     },
   },
   notFound: {

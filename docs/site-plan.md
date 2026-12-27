@@ -690,7 +690,8 @@ and `ro.ts`.
    browser), each with its licence. Android has none: its repository is private, with no app yet, so
    it is not on the page and nothing links to it.
 6. **Credits** (`#credits`; "Mulțumiri" in Romanian), new (M7, D14), as the owner decided on
-   2026-12-02: four rows in a quiet box, each with its label, and three links.
+   2026-12-02: rows in a quiet box, each with its label, and three links. There are four, and a
+   fifth, **Visits**, only where visits are counted ([§12](#12-security-and-privacy)).
    - **Card art:** "Vector Playing Cards" by Byron Knoll, in the public domain, linked to its page
      on OpenGameArt.
    - **Fonts:** Playfair Display, Cormorant Garamond and Alegreya Sans, under the "SIL Open Font
@@ -1143,9 +1144,22 @@ play by themselves.
 
 ## 12. Security and privacy
 
-- **No cookies, no analytics, no third-party requests** (D11). Fonts, pictures and scripts are the
-  site's own. The only things a visitor's browser asks of anyone else are the links they click: the
-  game, GitHub.
+- **No cookies, and nothing from third parties** (D11). Fonts, pictures and scripts are the site's
+  own. A visitor's browser asks anyone else only for the links they click (the game, GitHub) and,
+  where the server names one, the owner's own Rybbit.
+- **Visit statistics are optional, and off unless two variables say otherwise** (D11):
+  `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL`, read when the container starts, with no default. Caddy's
+  `map` checks them against one pattern, which is what keeps a value from breaking out of a header
+  or of JSON, and answers `/analytics.json`, never kept: the two values when both are usable, `null`
+  when both are empty, and `"invalid"` otherwise. Only in the first case does it add Rybbit's origin
+  after `'self'` in `script-src` and `connect-src`. The build ships `null` there too, for a dev
+  server, a preview or a mirror. A page's script (`src/scripts/analytics.ts`) waits for `load`, and
+  on a page the browser only prepares ahead of a visit for the visit too, reads the answer and adds
+  Rybbit's script, and About's Credits then say that visits are counted, at which host, and what is
+  counted: the pages opened, the links to other sites followed, the site the visitor came from, the
+  browser and its language, the system, the screen size and, from the IP address, the approximate
+  location and the internet provider. Nothing on the page waits for any of it. Most failures leave
+  one warning in the console; a host that hangs gives none until the browser gives up.
 - **One content-security-policy, and no inline code at all.** The site has no inline `<script>` and
   no inline `<style>`, no `style=` attribute and no event-handler attribute, and no `data:` address.
   Every stylesheet is a file (`build.inlineStylesheets: 'never'`), and every script is a file (the
@@ -1155,12 +1169,13 @@ play by themselves.
   `build.assetsInlineLimit`, and Vite turns small `url()` assets into `data:` URIs, which
   `img-src 'self'` and `font-src 'self'` would block; **`vite: { build: { assetsInlineLimit: 0 } }`**
   stops both. Nothing is styled from a script except through classes and custom properties set in
-  the stylesheets. So `'self'` covers everything, and **one
+  the stylesheets. So `'self'` covers everything the site has, and **one
   policy, written once, serves both as Caddy's header and as the pages' `<meta http-equiv>`.**
   Astro's own hashed policy is not used: a header with `script-src 'self'` would block the
   inline code that Astro's hashed `<meta>` allows, since the browser applies both. A JSON-LD block is
   data, not a script, and the policy doesn't touch it.
-  The policy:
+  The policy, to which Rybbit's origin is added in `script-src` and `connect-src` when statistics are
+  on:
 
   ```
   default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
@@ -1175,8 +1190,11 @@ play by themselves.
   preview or a mirror, without
   `frame-ancestors`, which a `<meta>` ignores, and the referrer policy as `<meta name="referrer"
   content="no-referrer">`, both before anything the page loads. They are in the image's pages too,
-  where the browser applies the header and the `<meta>`, which say the same; the dev server's
-  pages have neither, since Vite's own code is inline. The policy is written once, in
+  where the browser applies the header and the `<meta>` together; the dev server's
+  pages have neither, since Vite's own code is inline. The `<meta>` is fixed when the image is built,
+  before Rybbit's address is known, so its `script-src` and `connect-src` also allow `https:`: the
+  header, which names Rybbit's origin alone, is what limits a visitor, and a host that sends no
+  header allows any https script. The policy is written once, in
   `src/data/csp.ts`, and the `<meta>`'s is derived from it. Checked three
   times: the check over `dist/` fails on any inline script (JSON-LD aside), `<style>`, `style=` or
   `on…=` attribute and any `data:` address, and on a page whose two `<meta>` tags are missing,
@@ -1185,7 +1203,10 @@ play by themselves.
   the image; and every page must load with nothing refused.
 - **What the language choice reads** ([§7.3](#73-picking-the-language-by-location)): the browser's
   time zone, read in the browser and sent nowhere; the visitor's own pick and a visit marker, in
-  `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. The
+  `localStorage` and `sessionStorage`, which are not cookies and are never sent to a server. When it
+  moves a visitor who came from another site, it also keeps that page's referrer in `sessionStorage`
+  (`whist-site-referrer`), since the pages send none: the next page's analytics script removes it,
+  statistics on or off, and hands it to Rybbit in place of an empty `document.referrer`. The
   server is asked nothing about the visitor: the country by IP address is not built
   ([§7.3](#73-picking-the-language-by-location)).
 - **On the owner's server, the game's Caddy stands in front of the site's**
@@ -1198,7 +1219,9 @@ play by themselves.
   in a new tab, with `target="_blank"` and `rel="noopener"`, and says so to a screen reader (M23,
   [§10.1](#101-accessible-as-built)); a link inside the site, and a link that downloads a file,
   opens no tab. Behind Caddy the site sends no referrer, and by the referrer policy `<meta>` above
-  it sends none from any other host either, so `noreferrer` is not added to the links. The
+  it sends none from any other host either, so `noreferrer` is not added to the links. The links to
+  the game alone have `referrerpolicy="origin"`, which sends the site's origin and no more, so that
+  the game's statistics can tell that a visitor came from the site. The
   build checks all of it ([§13.3](#133-after-the-build)).
 - **The release data** is read at build time only; the visitor's browser never calls GitHub's API.
 - **Dependencies** are pinned, updated by Dependabot ([§14.6](#146-ci-and-automation)), and `npm
@@ -1236,8 +1259,12 @@ play by themselves.
   zone the test runs in) and sizes in both locales;
 - **`localizedPath`:** both languages, with and without a base path and a `#section`; Romanian adds
   nothing and English adds `/en`;
-- **the policy:** the Caddyfile sends the policy of `src/data/csp.ts`, once, and the `<meta>`'s is
-  the same without `frame-ancestors`;
+- **the policy:** the Caddyfile sends the policy of `src/data/csp.ts`, once, with Rybbit's origin
+  only in `script-src` and `connect-src`, and the `<meta>`'s is the same without `frame-ancestors`
+  and with `https:` in those two;
+- **visit statistics:** the reading of `/analytics.json` and its bad shapes, the Caddyfile's pattern
+  over the same good and bad values, the kept referrer and a storage that refuses it, and both
+  compose files passing the two variables on;
 - **the sharing pictures:** each is a JPEG of 1200×630 under 300 KB, and the pages they are taken
   from are added for the dev server and for no build;
 - **the structured data:** the whole object in both languages, with an address for every licence
@@ -1309,7 +1336,15 @@ play by themselves.
   has no such box;
 - **the policy in force** (`csp.spec.ts`): on every page the two `<meta>` tags come before
   anything the page loads; an inline script, an inline style and a `style` attribute that the test
-  adds are each refused; and a click on Play Online sends no referrer;
+  adds are each refused; and a click on Play Online sends the site's origin, while another link that
+  leaves the site sends nothing;
+- **visit statistics** (`analytics.spec.ts`), with stand-ins for `/analytics.json` and for Rybbit:
+  off, nothing is added, asked of anyone else or said; an answer that cannot be used is one warning;
+  up, one script is added after `load`, with the id, the Credits say so and a moved visitor keeps the
+  referrer; a page prepared ahead of a visit asks for nothing until it is shown; refused, never
+  answering, answering 500 or throwing, the page loads and its own controls work. No other test's
+  pages ask the server's `/analytics.json`: each context is told `null`, so that an image set to a
+  real Rybbit counts no test;
 - **what a page says of itself:** its sharing tags, with `og:url` its canonical address and the
   picture answering as a JPEG; none on a 404 page; `robots.txt` naming the sitemap; Home's
   structured data, which parses and names Home;
@@ -1371,6 +1406,10 @@ In CI, on every pull request ([§14.6](#146-ci-and-automation)):
   are not, `robots.txt` and the sharing pictures are served, and the pages the pictures are taken
   from are not in the image;
 - the browser tests run once more against the container, not just `astro preview`;
+- **the container with statistics on,** and then **with a wrong setting:** started again with the two
+  variables, `/analytics.json` answers them, and the smoke script and the statistics tests run
+  against it; started with an `http://` address, it still starts, answers `"invalid"` and sends the
+  policy without Rybbit;
 - **the image behind another Caddy:** a stock Caddy with the lines of
   `deploy/examples/ewhist.caddy` passes requests to the container, and the smoke script runs
   through it, so the headers, the caching, the compression and both 404 pages are seen to arrive
@@ -2957,7 +2996,7 @@ The plan assumes each default until the owner decides otherwise.
 | D8 | Which system do the OS switches start on? | **Decided by the owner, 2026-11-26:** Linux for a Linux visitor; Windows for everyone else, a Mac and an iPad included, as the mock-up does. They never start on macOS, so that most people don't install the experimental builds; a Mac user picks it themselves ([§6.3](#63-downloads)) |
 | D9 | How does a new release reach the site? | A daily job publishes the image again when a client has released, and the owner then updates the server by hand, with two commands (**decided by the owner, 2026-12-08**; [§14.6](#146-ci-and-automation)). A trigger from the client repositories later, if wanted |
 | D10 | The GIFs? | Short muted looping videos with a poster, not playing by themselves under reduced motion |
-| D11 | Analytics? | None. If wanted later, a cookieless one the site hosts or that keeps no personal data, named in this plan first |
+| D11 | Analytics? | **Decided by the owner, 2026-12-27:** the owner's own Rybbit, without cookies: page views and the links followed to other sites, off unless `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL` are set when the container starts; About's Credits say so when it is on ([§12](#12-security-and-privacy)) |
 | D12 | Branches? | **Decided by the owner, 2026-11-26:** stacked: `master`, a feature branch, a branch per phase off it; phases merge into the feature branch, the feature branch into `master`; releases are tags. Since the release, a branch off `master` ([§15.1](#151-branches-and-tags)) |
 | D13 | The header on a phone? | The links fold behind a Menu button at 880 px and below, as in the mock-up; the logo and the language menu stay |
 | D14 | Credits? | **Decided by the owner, 2026-12-02:** a short Credits section at the end of About, "Mulțumiri" in Romanian: the card art, the fonts, the portraits (the tools named as the desktop README names them), and the Android robot. Google's sentence ("reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License") stays in English on both pages. Three links: the card art, the fonts' licence and Creative Commons'. DB-IP's credit, if the language is ever picked by IP address with it ([§6.5](#65-about)) |
