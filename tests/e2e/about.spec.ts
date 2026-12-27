@@ -254,9 +254,10 @@ for (const lang of langs) {
 
     test("has the four credits, with three links, and Google's sentence in English", async ({ page }) => {
       const { credits } = about;
-      const rows = page.locator("#credits dl > div");
+      // The row on counting visits is in the page too, shown only where the server says visits are counted.
+      const rows = page.locator("#credits dl > div:not([data-analytics-credit])");
       await expect(rows).toHaveCount(4);
-      await expect(page.locator("#credits dt")).toHaveText([credits.cards.label, credits.fonts.label, credits.portraits.label, credits.android.label]);
+      await expect(page.locator("#credits dl > div:not([data-analytics-credit]) > dt")).toHaveText([credits.cards.label, credits.fonts.label, credits.portraits.label, credits.android.label]);
       const sentence = (index: number) => rows.nth(index).locator("dd");
       // Exactly, so that a space between the words and a link can't go missing.
       expect(await drawnText(sentence(0))).toBe(credits.cards.link + credits.cards.after);
@@ -284,15 +285,15 @@ for (const lang of langs) {
       expect(await found.nth(2).evaluate((element) => element.closest("[lang]")?.getAttribute("lang"))).toBe("en");
     });
 
-    test("has no script of its own: the language script and the header's two are all it loads", async ({ page }) => {
+    test("has no script of its own: the language script, the header's two and the one that counts visits are all it loads", async ({ page }) => {
       const scripts = await page.locator("script").evaluateAll((all) => all.map((script) => ({ src: script.getAttribute("src") ?? "", type: script.getAttribute("type") })));
       expect(scripts.filter((script) => script.type === null)).toHaveLength(1);
       const modules = scripts.filter((script) => script.type === "module").map((script) => script.src);
-      expect(modules).toHaveLength(2);
+      expect(modules).toHaveLength(3);
       for (const src of modules) {
-        expect(src).toMatch(/\/(Header|LanguageMenu)\.astro_/);
+        expect(src).toMatch(/\/(Header|LanguageMenu|Base)\.astro_/);
       }
-      expect(scripts).toHaveLength(3);
+      expect(scripts).toHaveLength(4);
     });
 
     test("loads with no error and no refused file", async ({ page }) => {
@@ -365,7 +366,7 @@ for (const lang of langs) {
         await page.evaluate(() => document.fonts.ready);
         const rows = await page.evaluate(() => {
           const top = (document.querySelector("#credits") as HTMLElement).getBoundingClientRect().top + scrollY;
-          return [...document.querySelectorAll("#credits dl > div")].map((row) => {
+          return [...document.querySelectorAll("#credits dl > div:not([data-analytics-credit])")].map((row) => {
             const label = (row.querySelector("dt") as HTMLElement).getBoundingClientRect();
             const sentence = (row.querySelector("dd") as HTMLElement).getBoundingClientRect();
             return { label: { x: label.x, y: label.y + scrollY - top, bottom: label.bottom + scrollY - top }, sentence: { x: sentence.x, y: sentence.y + scrollY - top, width: sentence.width }, height: row.getBoundingClientRect().height };

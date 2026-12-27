@@ -3,6 +3,7 @@
 // download switches start on, so that Downloads is drawn once, with the right file.
 import { asLang, chooseLanguage, PICK_KEY, VISIT_KEY } from "./language-choice";
 import { detectOs, startingOs } from "./os-detect";
+import { keepReferrer } from "./referrer";
 
 function attempt<T>(read: () => T): T | null {
   try {
@@ -50,6 +51,7 @@ function run(): void {
     timeZone: attempt(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
   });
   if (target !== null) {
+    keepReferrer(() => sessionStorage, document.referrer);
     location.replace(target + location.search + location.hash);
   }
 }

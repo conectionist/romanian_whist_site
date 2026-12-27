@@ -267,6 +267,10 @@ export const ro: Dictionary = {
         link: "Creative Commons 3.0 Attribution License",
         after: ".",
       },
+      visits: {
+        label: "Vizite",
+        text: "Numărate cu Rybbit, la {host}, fără cookie-uri: browserul, sistemul, mărimea ecranului, țara și site-ul de pe care ai venit.",
+      },
     },
   },
   notFound: {
