@@ -105,18 +105,32 @@ It is off unless both of these are set, in the `.env` file beside the compose fi
 | `RYBBIT_SITE_ID` | The site's ID, from Rybbit's dashboard: letters, digits, `_` and `-` |
 | `RYBBIT_SCRIPT_URL` | The address of Rybbit's script: `https://`, a host, an optional port and a path ending in `/script.js`, such as `https://rybbit.example.org/api/script.js`. No query, quotes or spaces |
 
-Then `docker compose up -d`, which makes the container again. They are read when it starts, so no new
-image is needed. `compose.yaml` passes them on too, to try it on this machine.
+Then `docker compose up -d`, which makes the container again. They are read when it starts, so changing
+them needs no new image. `compose.yaml` passes them on too, to try it on this machine.
+
+A server that already runs the site needs more than the two variables. Download
+`deploy/docker-compose.yml` again, which passes them to the container, and run an image that reads
+them, from 1.1.0 on: a `SITE_TAG` pinned in `.env` to an older one, such as `1.0`, has to be raised
+first. Then `docker compose pull && docker compose up -d`.
 
 - **What happens.** The site's Caddy answers `/analytics.json` with the two values, and allows
   Rybbit's origin, and only that, in the policy's `script-src` and `connect-src`. A page asks for it
   once it has loaded, then adds Rybbit's script, and About's Credits say that visits are counted,
   and where. With the variables unset, `/analytics.json` answers `null`, the policy is as it is
   without analytics, and the pages ask nobody else for anything.
+- **What is counted.** The pages opened, the links to other sites followed, the site the visitor
+  came from, the browser and its language, the system, the screen size and, from the IP address, the
+  approximate location and internet provider. In Rybbit's dashboard, leave the site's other options
+  off: session replay, feature flags, error, button, copy and form tracking, web vitals, "Track IP
+  Address" and URL fragment tracking. About speaks of none of them, and feature flags would also keep
+  an id in the browser. Turn "User ID Salting" on: without it Rybbit gives a visitor the same ID on
+  every visit, made from the IP address and browser, which About doesn't say. The cost is that people
+  who come back on another day count as new.
 - **When Rybbit is down, slow or broken,** the site is not affected: nothing of it starts before a
-  page has loaded and nothing on the page waits for it. The browser's console gets a warning.
-  Visits are counted again from the next page once Rybbit is back. The container never contacts
-  Rybbit, so its state cannot stop it from starting.
+  page has loaded and nothing on the page waits for it. Most failures leave a warning in the browser's
+  console; a host that hangs gives none until the browser gives up. Visits are counted again from the
+  next page once Rybbit is back. The container never contacts Rybbit, so its state cannot stop it
+  from starting.
 - **A wrong value,** such as only one of the two, or an `http://` address, never stops the
   container. Analytics stays off, the policy is as it is without it, `/analytics.json` answers
   `"invalid"` and the browser's console says so. `curl https://ewhist.ro/analytics.json` shows which

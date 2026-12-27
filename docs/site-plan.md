@@ -1153,12 +1153,13 @@ play by themselves.
   or of JSON, and answers `/analytics.json`, never kept: the two values when both are usable, `null`
   when both are empty, and `"invalid"` otherwise. Only in the first case does it add Rybbit's origin
   after `'self'` in `script-src` and `connect-src`. The build ships `null` there too, for a dev
-  server, a preview or a mirror. A page's script (`src/scripts/analytics.ts`) waits for `load`, reads
-  the answer and adds Rybbit's script, and About's Credits then say that visits are counted, at which
-  host, and what is counted: the pages opened, the links to other sites followed, the site the
-  visitor came from, the browser and its language, the system, the screen size and, from the IP
-  address, the approximate location and the internet provider. Nothing on the page waits for any of
-  it, and a failure is one warning in the console.
+  server, a preview or a mirror. A page's script (`src/scripts/analytics.ts`) waits for `load`, and
+  on a page the browser only prepares ahead of a visit for the visit too, reads the answer and adds
+  Rybbit's script, and About's Credits then say that visits are counted, at which host, and what is
+  counted: the pages opened, the links to other sites followed, the site the visitor came from, the
+  browser and its language, the system, the screen size and, from the IP address, the approximate
+  location and the internet provider. Nothing on the page waits for any of it. Most failures leave
+  one warning in the console; a host that hangs gives none until the browser gives up.
 - **One content-security-policy, and no inline code at all.** The site has no inline `<script>` and
   no inline `<style>`, no `style=` attribute and no event-handler attribute, and no `data:` address.
   Every stylesheet is a file (`build.inlineStylesheets: 'never'`), and every script is a file (the
@@ -1340,8 +1341,10 @@ play by themselves.
 - **visit statistics** (`analytics.spec.ts`), with stand-ins for `/analytics.json` and for Rybbit:
   off, nothing is added, asked of anyone else or said; an answer that cannot be used is one warning;
   up, one script is added after `load`, with the id, the Credits say so and a moved visitor keeps the
-  referrer; refused, never answering, answering 500 or throwing, the page loads and its own controls
-  work;
+  referrer; a page prepared ahead of a visit asks for nothing until it is shown; refused, never
+  answering, answering 500 or throwing, the page loads and its own controls work. No other test's
+  pages ask the server's `/analytics.json`: each context is told `null`, so that an image set to a
+  real Rybbit counts no test;
 - **what a page says of itself:** its sharing tags, with `og:url` its canonical address and the
   picture answering as a JPEG; none on a 404 page; `robots.txt` naming the sitemap; Home's
   structured data, which parses and names Home;
