@@ -8,7 +8,7 @@ x-logging: &logging
 
 services:
   site:
-    image: ghcr.io/conectionist/romanian_whist_site:${SITE_TAG:?set SITE_TAG in .env, such as 1.0}
+    image: ghcr.io/conectionist/romanian_whist_site:${SITE_TAG:?set SITE_TAG in .env, such as 1.1}
     restart: unless-stopped
     # The proxy holds ports 80 and 443 and the certificates, so the site serves plain HTTP and needs no
     # volume and no right to bind a low port. Caddy writes only to /tmp, /data and /config.

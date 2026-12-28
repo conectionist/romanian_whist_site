@@ -10,6 +10,23 @@ changed in the code. CI fails a run without it. A section runs to the next line 
 two hashes and a space, so its own headings take three.
 -->
 
+## 1.1.0
+
+**The site can now count its visits, without cookies, and says so where it does.**
+
+### Added
+
+- **Visit statistics, without cookies:** visits can be counted with Rybbit, on a server of the
+  site's own. Where they are, the Credits at the end of About say so, with the address they go to and
+  everything that is recorded. The site works the same when that server is down or blocked.
+
+### Changed
+
+- **One script can now come from another address:** Rybbit's, and only where visits are counted.
+  Everything else still comes from the site itself.
+- **The links to the online game tell it that you came from this site,** and nothing more. Links to
+  other sites still say nothing.
+
 ## 1.0.0
 
 **The website of Romanian Whist: where to play the game, download it, see it, and learn its rules,

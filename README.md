@@ -8,7 +8,7 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
-**Status:** released, as version 1.0.0, at <https://ewhist.ro/>. The four pages are built and
+**Status:** released, as version 1.1.0, at <https://ewhist.ro/>. The four pages are built and
 finished: Home, Downloads, Screenshots and About, in both languages and the choice between them,
 with their sharing pictures and tags, `robots.txt`, structured data and the content-security-policy
 in every page, and walked by keyboard, with reduced motion and at six widths.
@@ -67,10 +67,10 @@ on the machine's own network, so the site's container listens on the loopback ad
 the proxy reaches it. In the site's own folder on the server, put `deploy/docker-compose.yml` and a
 `.env` made from `deploy/.env.example`, which names the settings:
 
-- `SITE_TAG`, the image to run: the line of the newest version, such as `1.0`. It follows that
+- `SITE_TAG`, the image to run: the line of the newest version, such as `1.1`. It follows that
   version's patch releases and the image's daily refresh with the same two commands, and `.env` does
   not change for them. A version that is no longer the newest is not refreshed, so when a new minor
-  version is released (1.1.0), `SITE_TAG` moves to its line (`1.1`);
+  version is released (1.2.0), `SITE_TAG` moves to its line (`1.2`);
 - `SITE_LISTEN`, the address the site listens on, `127.0.0.1:8081` unless it is set. Keep it on
   `127.0.0.1`, and change the port if that one is taken;
 - `RYBBIT_SITE_ID` and `RYBBIT_SCRIPT_URL`, both optional, which turn on

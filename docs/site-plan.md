@@ -1492,8 +1492,8 @@ As the server and the browser client do:
   `https://ewhist.ro` ([§14.6](#146-ci-and-automation)). A tag publishes the image to
   `ghcr.io/conectionist/romanian_whist_site`, as `1.0.0` and `1.0` (the version and `major.minor`);
   each push to `master` publishes `latest`; every build is also `sha-<commit>`. The VPS follows
-  `1.0`, so a patch release and a refreshed image reach it with the same two commands. Nothing
-  follows `latest`: it is there to be tried before a release, as it was the first time, when the
+  the newest `major.minor`, so a patch release and a refreshed image reach it with the same two
+  commands. Nothing follows `latest`: it is there to be tried before a release, as it was the first time, when the
   server ran it before `v1.0.0` was tagged. An image is tested before it is pushed: the `publish`
   job runs it, with the smoke script and the check of the downloads.
 - **`CHANGELOG.md`** starts at `1.0.0`, in the clients' style: a section per version, with
