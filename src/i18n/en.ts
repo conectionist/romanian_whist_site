@@ -231,10 +231,10 @@ export const en = {
         lowRisk: { name: "Low risk", how: "Bids the tricks its hand will take anyway, then wins them cheaply." },
         ducking: { name: "Ducking", how: "Bids 0 no matter what, and gets rid of its high cards whenever they can't win." },
         cyborg: { name: "Cyborg", how: "Works out exact odds for every card, bids the count with the best expected score, and re-plans every trick." },
-        reckonerAlpha: { name: "Reckoner Alpha", how: "Imagines no deals and plays by rule, but sometimes plays a random card." },
+        reckonerAlpha: { name: "Reckoner Alpha", how: "Imagines possible deals before each card and bid, ignores the other players' points, and often settles for a choice that isn't the best." },
         reckonerOthers: {
           name: "Reckoner Beta, Gamma, Delta",
-          how: "Imagine possible deals before each card and play what does best across them. Beta sometimes plays at random; Gamma and Delta never do.",
+          how: "Imagine possible deals before each card and bid. Beta settles for a good choice rather than the best when there is one, Gamma plays the best one most of the time, and Delta always does. From Alpha to Delta, each plays stronger than the one before.",
         },
       },
     },
