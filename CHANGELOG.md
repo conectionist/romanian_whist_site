@@ -10,6 +10,16 @@ changed in the code. CI fails a run without it. A section runs to the next line 
 two hashes and a space, so its own headings take three.
 -->
 
+## 1.1.1
+
+**About describes the Reckoners as they play now.**
+
+### Changed
+
+- **The Reckoners in the computer players table:** in the apps' newest versions, no Reckoner plays at
+  random any more, and Alpha imagines possible deals too. Beta settles for a good choice, Gamma plays
+  the best one most of the time, and Delta always does.
+
 ## 1.1.0
 
 **The site can now count its visits, without cookies, and says so where it does.**

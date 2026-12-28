@@ -8,7 +8,7 @@ default, and English. A visitor from outside Romania and Moldova is sent to the 
 
 ![The home page, from the mock-up](docs/site-mockup/screenshots/en-home.jpg)
 
-**Status:** released, as version 1.1.0, at <https://ewhist.ro/>. The four pages are built and
+**Status:** released, as version 1.1.1, at <https://ewhist.ro/>. The four pages are built and
 finished: Home, Downloads, Screenshots and About, in both languages and the choice between them,
 with their sharing pictures and tags, `robots.txt`, structured data and the content-security-policy
 in every page, and walked by keyboard, with reduced motion and at six widths.

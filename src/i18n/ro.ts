@@ -232,10 +232,10 @@ export const ro: Dictionary = {
         lowRisk: { name: "Risc mic", how: "Licitează mâinile pe care cărțile lui le fac oricum, apoi le câștigă ieftin." },
         ducking: { name: "Eschivă", how: "Licitează 0 orice ar fi și scapă de cărțile mari ori de câte ori nu pot câștiga." },
         cyborg: { name: "Cyborg", how: "Calculează șansele exacte ale fiecărei cărți, licitează numărul cu cel mai bun scor așteptat și își reface planul la fiecare mână." },
-        reckonerAlpha: { name: "Socotitor Alfa", how: "Nu își imaginează împărțiri și joacă după reguli, dar uneori joacă o carte la întâmplare." },
+        reckonerAlpha: { name: "Socotitor Alfa", how: "Își imaginează împărțiri posibile înaintea fiecărei cărți, dar se mulțumește adesea cu o alegere care nu e cea mai bună." },
         reckonerOthers: {
           name: "Socotitor Beta, Gama, Delta",
-          how: "Își imaginează împărțiri posibile înaintea fiecărei cărți și joacă ce iese cel mai bine în ele. Beta joacă uneori la întâmplare; Gama și Delta niciodată.",
+          how: "Își imaginează împărțiri posibile înaintea fiecărei cărți. Beta se mulțumește cu o alegere bună în locul celei mai bune, Gama o face pe cea mai bună de cele mai multe ori, iar Delta întotdeauna.",
         },
       },
     },
