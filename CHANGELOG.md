@@ -17,8 +17,8 @@ two hashes and a space, so its own headings take three.
 ### Changed
 
 - **The Reckoners in the computer players table:** in the apps' newest versions, no Reckoner plays at
-  random any more, and Alpha imagines possible deals too. Beta settles for a good choice, Gamma plays
-  the best one most of the time, and Delta always does.
+  random any more, and Alpha imagines possible deals too. Beta settles for a good choice when there
+  is one, Gamma plays the best one most of the time, and Delta always does.
 
 ## 1.1.0
 

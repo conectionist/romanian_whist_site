@@ -235,7 +235,7 @@ export const ro: Dictionary = {
         reckonerAlpha: { name: "Socotitor Alfa", how: "Își imaginează împărțiri posibile înaintea fiecărei cărți, dar se mulțumește adesea cu o alegere care nu e cea mai bună." },
         reckonerOthers: {
           name: "Socotitor Beta, Gama, Delta",
-          how: "Își imaginează împărțiri posibile înaintea fiecărei cărți. Beta se mulțumește cu o alegere bună în locul celei mai bune, Gama o face pe cea mai bună de cele mai multe ori, iar Delta întotdeauna.",
+          how: "Își imaginează împărțiri posibile înaintea fiecărei cărți. Beta se mulțumește cu o alegere bună în locul celei mai bune, când există una; Gama o face pe cea mai bună de cele mai multe ori, iar Delta întotdeauna.",
         },
       },
     },

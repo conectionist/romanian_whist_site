@@ -234,7 +234,7 @@ export const en = {
         reckonerAlpha: { name: "Reckoner Alpha", how: "Imagines possible deals before each card, but often settles for a choice that isn't the best." },
         reckonerOthers: {
           name: "Reckoner Beta, Gamma, Delta",
-          how: "Imagine possible deals before each card. Beta settles for a good choice rather than the best, Gamma plays the best one most of the time, and Delta always does.",
+          how: "Imagine possible deals before each card. Beta settles for a good choice rather than the best when there is one, Gamma plays the best one most of the time, and Delta always does.",
         },
       },
     },
